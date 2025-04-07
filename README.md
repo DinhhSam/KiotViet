@@ -26,8 +26,19 @@ We follow the conventional commits specification for our commit messages:
 - chore: Tooling changes, e.g. change logging config.
 - BREAKING CHANGE: For changes that break existing usage, e.g. change API of third-party module.
 
+## Attention
+Contact your administrator to get configs folder
 
-## Step 1: Start the Metro Server
+## Step 1: Prebuild project
+
+Prebuild project will link native dependencies for Android and IOS (only prebuild after clone this project in the first time).
+For libraries without native depencies, you don't need to run this script.
+
+```bash
+npx expo prebuild
+```
+
+## Step 2: Start the Metro Server
 
 First, you will need to start **Metro**, the JavaScript _bundler_ that ships _with_ React Native.
 
@@ -35,15 +46,6 @@ To start Metro, run the following command from the _root_ of your React Native p
 
 ```bash
 yarn start
-```
-
-## Step 2: Prebuild project
-
-Prebuild project will link native dependencies for Android and IOS (only prebuild after clone this project in the first time).
-For libraries without native depencies, you don't need to run this script.
-
-```bash
-npx expo prebuild
 ```
 
 ## Step 3: Start your Application
