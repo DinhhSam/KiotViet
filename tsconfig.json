@@ -1,0 +1,31 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+
+    "baseUrl": "./src",
+    "paths": {
+      "@common": ["common"],
+      "@components": ["components"],
+      "@hooks": ["hooks"],
+      "@navigation": ["navigation"],
+      "@utils": ["utils"],
+      "@reduxs": ["reduxs"],
+      "@themes": ["themes"],
+      "@config": ["config"],
+      "@services": ["services"],
+      "@screens": ["screens"],
+
+      "@common/*": ["common/*"],
+      "@components/*": ["components/*"],
+      "@hooks/*": ["hooks/*"],
+      "@navigation/*": ["navigation/*"],
+      "@utils/*": ["utils/*"],
+      "@reduxs/*": ["reduxs/*"],
+      "@themes/*": ["themes/*"],
+      "@config/*": ["config/*"],
+      "@services/*": ["services/*"],
+      "@screens/*": ["screens/*"]
+    }
+  }
+}
