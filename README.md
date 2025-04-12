@@ -1,6 +1,6 @@
 # 😎 Introducing The Project
 
-This is a front-end project for the OM Application. The project is built with the following technologies:
+This is a front-end project for the KiotViet Application. The project is built with the following technologies:
 
 - [React Native](https://reactnative.dev/)
 - [Expo](https://docs.expo.dev/)
