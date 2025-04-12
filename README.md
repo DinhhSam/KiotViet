@@ -26,7 +26,7 @@ We follow the conventional commits specification for our commit messages:
 - chore: Tooling changes, e.g. change logging config.
 - BREAKING CHANGE: For changes that break existing usage, e.g. change API of third-party module.
 
-## Attention
+## Attention!!
 Contact your administrator to get configs folder
 
 ## Step 1: Prebuild project
