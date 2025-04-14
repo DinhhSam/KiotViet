@@ -8,9 +8,14 @@ import {
   diachi, 
   mail, 
   use 
-} from '../../config/images';  
+} from '../../config/images'; 
 
-const Header = ({ onMenuPress }: { onMenuPress: () => void }) => {
+interface HeaderProps {
+  onMenuPress: () => void; // Hàm cho nút menu trái
+  onUserPress?: () => void; // Hàm cho nút user bên phải (có thể đặt tên khác)
+}
+
+const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
   return (
     <View style={styles.header}>
       {/* Nút 3 gạch để mở menu */}
@@ -29,7 +34,6 @@ const Header = ({ onMenuPress }: { onMenuPress: () => void }) => {
             source={vietNam}
             style={styles.icon}
           />
-
           <Text style={styles.languageText}>Tiếng Việt</Text>
           <Image
             source={arrow}
@@ -48,7 +52,8 @@ const Header = ({ onMenuPress }: { onMenuPress: () => void }) => {
         </TouchableOpacity>
 
         {/* User */}
-        <TouchableOpacity style={styles.iconContainer}>
+        {/* ---> GẮN onPress VÀO NÚT USER <--- */}
+        <TouchableOpacity onPress={onUserPress} style={styles.iconContainer}>
           <Image source={use} style={styles.icon} />
         </TouchableOpacity>
       </View>

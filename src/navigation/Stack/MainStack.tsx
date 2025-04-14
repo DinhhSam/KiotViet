@@ -1,36 +1,23 @@
 import React, { useState } from 'react';
-import { TouchableOpacity, StyleSheet } from 'react-native';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { NavigatorScreenParams } from '@react-navigation/native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-
 import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 import routes from '@navigation/routes';
-import { colors } from '@themes';
-import { RightDrawerModal } from '../../components/common/RightDrawerModal'; 
-import LeftDrawerContent from '../../components/common/LeftDrawerContent'; 
+import { RightDrawerModal } from '../../components/common/RightDrawerModal';
+import LeftDrawerContent from '../../components/common/LeftDrawerContent';
+import Header from '../../components/common/Header'; // <-- Import Header bạn vừa sửa
 
-
-import { RightDrawerPressTypes } from '@config/drawer';
-import { requestNavigate } from '@services/NavigationService';
-
-import { useAppDispatch } from '@hooks';
-import { setLoginStatus } from '@reduxs';
-import { Dashboard } from '@screens/main';
 
 export type DrawerParamList = {
-  [routes.MAIN]: NavigatorScreenParams<BottomTabParamList>;
-  [routes.ACCOUNT]: undefined; 
-  [routes.DASHBOARD]: undefined;
- 
+  [routes.MAIN]: NavigatorScreenParams<BottomTabParamList>; // Chỉ còn route MAIN
+  // Bỏ ACCOUNT và DASHBOARD
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
 
 export const MainStack = () => {
   const [isRightDrawerVisible, setIsRightDrawerVisible] = useState(false);
-  const dispatch = useAppDispatch();
-  
+  // const dispatch = useAppDispatch(); // Bỏ nếu không dùng
 
   const toggleRightDrawer = () => {
     setIsRightDrawerVisible(!isRightDrawerVisible);
@@ -38,29 +25,38 @@ export const MainStack = () => {
 
   return (
     <>
-      <Drawer.Navigator
-        drawerContent={(props) => <LeftDrawerContent {...props} />}
-        screenOptions={({ navigation }) => ({
-          drawerStyle: {
-            width: '70%',
-          },
+    <Drawer.Navigator
+      drawerContent={(props) => <LeftDrawerContent {...props} />}
+      screenOptions={{
+        drawerStyle: {
+          width: '70%',
+         },
+         headerShown: true,
+      }}
+    >
+      <Drawer.Screen
+        name={routes.MAIN}
+        component={HomeContainer}
+        options={({ navigation }) => ({
+          header: (props) => (
+            <Header
+              onMenuPress={() => navigation.openDrawer()}
+              onUserPress={toggleRightDrawer}
+            />
+          ),
+          headerTitle: '',
         })}
-      >
-        <Drawer.Screen
-          name={routes.DASHBOARD}
-          component={Dashboard}
-        />
-       
-      </Drawer.Navigator>
+      />
+    </Drawer.Navigator>
 
-      
-      {/* <RightDrawerModal
-        isVisible={isRightDrawerVisible}
-        onClose={toggleRightDrawer}
-        onMenuItemPress={handleRightMenuItemPress}
-       
-      /> */}
-    </>
+    {/* ---> THÊM LẠI KHỐI NÀY VÀO ĐÂY <--- */}
+    <RightDrawerModal
+      isVisible={isRightDrawerVisible} // <-- Điều khiển hiển thị bằng state
+      onClose={toggleRightDrawer}      // <-- Truyền hàm đóng
+      // username="Tên User" // Truyền nếu cần
+    />
+    {/* ---> Kết thúc thêm RightDrawerModal <--- */}
+  </>
   );
 };
 
