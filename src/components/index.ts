@@ -17,3 +17,4 @@ export * from './common/Icons/EyeIcon';
 export * from './common/Icons/EyeOffIcon';
 export * from './common/Header';
 export * from './common/Layout';
+export * from './common/Table';
