@@ -12,8 +12,7 @@ import {
 } from 'react-native';
 import { metrics } from '@themes'; 
 
-const DEVICE_HEIGHT = metrics?.HEIGHT || Dimensions.get('window').height; 
-const DEVICE_WIDTH = metrics?.WIDTH || Dimensions.get('window').width;  
+const { WIDTH, HEIGHT } = metrics;
 const MODAL_ANIM_DURATION = 300;
 const MODAL_BACKDROP_OPACITY = 0.4;
 
@@ -107,7 +106,7 @@ export const Modal = ({
             {
               translateX: animatedValue.interpolate({
                 inputRange: [0, 1],
-                outputRange: [DEVICE_WIDTH, 0], // Trượt từ phải vào 
+                outputRange: [WIDTH, 0], // Trượt từ phải vào 
                 extrapolate: 'clamp',
               }),
             },
@@ -120,7 +119,7 @@ export const Modal = ({
             {
               translateY: animatedValue.interpolate({
                 inputRange: [0, 1],
-                outputRange: [DEVICE_HEIGHT, 0], 
+                outputRange: [HEIGHT, 0], 
                 extrapolate: 'clamp',
               }),
             },

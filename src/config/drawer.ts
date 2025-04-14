@@ -14,7 +14,7 @@ export interface RightDrawerItemConfig {
 }
 
 
-export const rightDrawerPressTypes = {
+export const RightDrawerPressTypes = {
   NAVIGATE_ACCOUNT: 'NAVIGATE_ACCOUNT',
   NAVIGATE_STORE_SETTINGS: 'NAVIGATE_STORE_SETTINGS',
   NAVIGATE_PRINT_TEMPLATES: 'NAVIGATE_PRINT_TEMPLATES',
@@ -30,43 +30,43 @@ export const rightDrawerMenuItems: RightDrawerItemConfig[] = [
     key: 'account',
     iconName: 'account-circle-outline',
     title: 'Tài khoản',
-    pressType: rightDrawerPressTypes.NAVIGATE_ACCOUNT,
+    pressType: RightDrawerPressTypes.NAVIGATE_ACCOUNT,
   },
   {
     key: 'storeSettings',
     iconName: 'cog-outline',
     title: 'Thiết lập cửa hàng',
-    pressType: rightDrawerPressTypes.NAVIGATE_STORE_SETTINGS,
+    pressType: RightDrawerPressTypes.NAVIGATE_STORE_SETTINGS,
   },
   {
     key: 'printTemplates',
     iconName: 'printer-outline',
     title: 'Quản lý mẫu in',
-    pressType: rightDrawerPressTypes.NAVIGATE_PRINT_TEMPLATES,
+    pressType: RightDrawerPressTypes.NAVIGATE_PRINT_TEMPLATES,
   },
   {
     key: 'userManagement',
     iconName: 'account-multiple-outline',
     title: 'Quản lý người dùng',
-    pressType: rightDrawerPressTypes.NAVIGATE_USER_MANAGEMENT,
+    pressType: RightDrawerPressTypes.NAVIGATE_USER_MANAGEMENT,
   },
   {
     key: 'branchManagement',
     iconName: 'map-marker-outline',
     title: 'Quản lý chi nhánh',
-    pressType: rightDrawerPressTypes.NAVIGATE_BRANCH_MANAGEMENT,
+    pressType: RightDrawerPressTypes.NAVIGATE_BRANCH_MANAGEMENT,
   },
   {
     key: 'actionHistory',
     iconName: 'history',
     title: 'Lịch sử thao tác',
-    pressType: rightDrawerPressTypes.NAVIGATE_ACTION_HISTORY,
+    pressType: RightDrawerPressTypes.NAVIGATE_ACTION_HISTORY,
   },
   {
     key: 'logout',
     iconName: 'logout',
     title: 'Đăng xuất',
-    pressType: rightDrawerPressTypes.ACTION_LOGOUT,
+    pressType: RightDrawerPressTypes.ACTION_LOGOUT,
     iconColor: colors.black, 
   },
 ];
