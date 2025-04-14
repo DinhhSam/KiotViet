@@ -1,3 +1,4 @@
+// src/components/index.ts
 export * from './base/Container';
 export * from './base/Loading';
 export * from './base/Modal';
@@ -12,6 +13,7 @@ export * from './base/Image';
 export * from './base/Skeleton';
 
 export * from './common/Spacer';
-
 export * from './common/Icons/EyeIcon';
 export * from './common/Icons/EyeOffIcon';
+export * from './common/Header';
+export * from './common/Layout';
