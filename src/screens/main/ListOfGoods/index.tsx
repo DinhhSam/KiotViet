@@ -11,19 +11,7 @@ import {
 import React from 'react';
 
 export const ListOfGoods = () => {
-  const orders = [
-    { id: '001', customer: 'Nam', total: 120000, age: '18' },
-    { id: '002', customer: 'Linh', total: 85000, age: '18' },
-    { id: '001', customer: 'Nam', total: 120000, age: '18' },
-    { id: '002', customer: 'Linh', total: 85000, age: '18' },
-  ];
 
-  const columns = [
-    { key: 'id', title: 'Mã đơn' },
-    { key: 'customer', title: 'Khách hàng' },
-    { key: 'total', title: 'Tổng tiền', render: (value: number) => `${value.toLocaleString()}₫` },
-    { key: 'age', title: 'Tuoi' },
-  ];
   return (
     <Block>
       <Table
