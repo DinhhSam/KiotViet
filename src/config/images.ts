@@ -6,3 +6,6 @@ export const vietNam = require('../components/common/Icons/viet-nam.png');
 export const diachi = require('../components/common/Icons/diachi.png');
 export const mail = require('../components/common/Icons/mail.png');
 export const use = require('../components/common/Icons/user.png');
+export const imgaquanly = require('../../assets/images/quanly.png');
+export const imgbanhang = require('../../assets/images/banhang.png');
+export const imgBackground = require('../../assets/images/background.png');
