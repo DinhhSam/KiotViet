@@ -1,93 +1,83 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet, Image, Text } from 'react-native';
+import { View, TouchableOpacity, Image } from 'react-native';
 import { menu, LOGO, arrow, vietNam, diachi, mail, use } from '../../config/images';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Block } from '@components/base/Block';
+import { Text } from '@components/base/Text';
 
 interface HeaderProps {
-  onMenuPress: () => void; // Hàm cho nút menu trái
-  onUserPress?: () => void; // Hàm cho nút user bên phải (có thể đặt tên khác)
+  onMenuPress: () => void;
+  onUserPress?: () => void;
 }
 
 const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
   const { top } = useSafeAreaInsets();
   return (
-    <View style={[styles.header, { paddingTop: top }]}>
+    <Block style={{ paddingTop: top }} className="flex-row items-center justify-between bg-white ">
       {/* Nút 3 gạch để mở menu */}
-      <TouchableOpacity onPress={onMenuPress} style={styles.iconContainer}>
-        <Image source={menu} style={styles.icon} />
+      <TouchableOpacity onPress={onMenuPress} className="p-[3px]">
+        <Image
+          source={menu}
+          style={{ width: 18, height: 18, resizeMode: 'contain' }}
+          className="m-[5px]"
+        />
       </TouchableOpacity>
 
       {/* Logo ở giữa */}
-      <Image source={LOGO} style={styles.logo} />
+      <Image
+        source={LOGO}
+        style={{ width: 100, height: 40, resizeMode: 'contain' }}
+        className="mx-[10px]"
+      />
 
       {/* Các biểu tượng và thông tin phía bên phải */}
-      <View style={styles.rightSection}>
+      <Block className="flex-row items-center">
         {/* Lựa chọn ngôn ngữ */}
-        <TouchableOpacity style={styles.languageContainer}>
-          <Image source={vietNam} style={styles.icon} />
-          <Text style={styles.languageText}>Tiếng Việt</Text>
-          <Image source={arrow} style={styles.icon} />
+        <TouchableOpacity className="mr-4 flex-row items-center">
+          <Image
+            source={vietNam}
+            style={{ width: 18, height: 15, resizeMode: 'contain' }}
+            className="m-[5px]"
+          />
+          <Text type="bold14" className="ml-[5px] text-base">
+            Tiếng Việt
+          </Text>
+          <Image
+            source={arrow}
+            style={{ width: 18, height: 18, resizeMode: 'contain' }}
+            className="m-[5px]"
+          />
         </TouchableOpacity>
 
         {/* Địa điểm */}
-        <TouchableOpacity style={styles.iconContainer}>
-          <Image source={diachi} style={styles.icon} />
+        <TouchableOpacity className="p-[3px]">
+          <Image
+            source={diachi}
+            style={{ width: 18, height: 18, resizeMode: 'contain' }}
+            className="m-[5px]"
+          />
         </TouchableOpacity>
 
         {/* Email */}
-        <TouchableOpacity style={styles.iconContainer}>
-          <Image source={mail} style={styles.icon} />
+        <TouchableOpacity className="p-[3px]">
+          <Image
+            source={mail}
+            style={{ width: 18, height: 18, resizeMode: 'contain' }}
+            className="m-[5px]"
+          />
         </TouchableOpacity>
 
         {/* User */}
-        {/* ---> GẮN onPress VÀO NÚT USER <--- */}
-        <TouchableOpacity onPress={onUserPress} style={styles.iconContainer}>
-          <Image source={use} style={styles.icon} />
+        <TouchableOpacity onPress={onUserPress} className="p-[3px]">
+          <Image
+            source={use}
+            style={{ width: 18, height: 18, resizeMode: 'contain' }}
+            className="m-[5px]"
+          />
         </TouchableOpacity>
-      </View>
-    </View>
+      </Block>
+    </Block>
   );
 };
-
-const styles = StyleSheet.create({
-  header: {
-    height: 64,
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  iconContainer: {
-    padding: 3,
-  },
-  icon: {
-    width: 18,
-    height: 18,
-    resizeMode: 'contain',
-    margin: 5,
-  },
-  logo: {
-    width: 100,
-    height: 40,
-    resizeMode: 'contain',
-    marginRight: 10,
-    marginLeft: 10,
-  },
-  rightSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  languageContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  languageText: {
-    marginLeft: 5,
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-});
 
 export default Header;

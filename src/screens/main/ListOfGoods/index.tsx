@@ -352,8 +352,8 @@ export const ListOfGoods = () => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <Block className="mt-10 flex-1">
+    <Block className="flex-1 bg-white">
+      <Block className=" mt-2 flex-1">
         <Table
           columns={columns}
           data={sortedProducts}
@@ -366,7 +366,7 @@ export const ListOfGoods = () => {
           renderRowDetail={renderRowDetail} // Truyền hàm render chi tiết
         />
       </Block>
-    </SafeAreaView>
+    </Block>
   );
 };
 
