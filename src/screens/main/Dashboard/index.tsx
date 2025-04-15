@@ -8,17 +8,15 @@ export const Dashboard = () => {
   const dispatch = useAppDispatch();
 
   return (
-    
-      <View>
-        <Button
-          onPress={() => {
-            dispatch(setLoginStatus(false));
-          }}
-          title="Logout"
-        />
+    <View>
+      <Button
+        onPress={() => {
+          dispatch(setLoginStatus(false));
+        }}
+        title="Logout"
+      />
 
-        <Button onPress={requestOpenDrawer} title="Open drawer" />
-      </View>
-   
+      <Button onPress={requestOpenDrawer} title="Open drawer" />
+    </View>
   );
 };

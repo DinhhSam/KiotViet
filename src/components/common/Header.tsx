@@ -1,14 +1,7 @@
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet, Image, Text } from 'react-native';
-import { 
-  menu, 
-  LOGO, 
-  arrow, 
-  vietNam, 
-  diachi, 
-  mail, 
-  use 
-} from '../../config/images'; 
+import { menu, LOGO, arrow, vietNam, diachi, mail, use } from '../../config/images';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface HeaderProps {
   onMenuPress: () => void; // Hàm cho nút menu trái
@@ -16,8 +9,9 @@ interface HeaderProps {
 }
 
 const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
+  const { top } = useSafeAreaInsets();
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { paddingTop: top }]}>
       {/* Nút 3 gạch để mở menu */}
       <TouchableOpacity onPress={onMenuPress} style={styles.iconContainer}>
         <Image source={menu} style={styles.icon} />
@@ -30,15 +24,9 @@ const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
       <View style={styles.rightSection}>
         {/* Lựa chọn ngôn ngữ */}
         <TouchableOpacity style={styles.languageContainer}>
-          <Image
-            source={vietNam}
-            style={styles.icon}
-          />
+          <Image source={vietNam} style={styles.icon} />
           <Text style={styles.languageText}>Tiếng Việt</Text>
-          <Image
-            source={arrow}
-            style={styles.icon}
-          />
+          <Image source={arrow} style={styles.icon} />
         </TouchableOpacity>
 
         {/* Địa điểm */}
@@ -80,8 +68,8 @@ const styles = StyleSheet.create({
     margin: 5,
   },
   logo: {
-    width: 100,  
-    height: 40,  
+    width: 100,
+    height: 40,
     resizeMode: 'contain',
     marginRight: 10,
     marginLeft: 10,
@@ -93,10 +81,10 @@ const styles = StyleSheet.create({
   languageContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 16,  
+    marginRight: 16,
   },
   languageText: {
-    marginLeft: 5, 
+    marginLeft: 5,
     fontSize: 16,
     fontWeight: 'bold',
   },
