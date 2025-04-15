@@ -1,8 +1,9 @@
 import React from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
-import { CustomCheckBox } from './Checkbox';
+
 import { Text } from '@components/base/Text';
+import { CheckBox } from '@components';
 
 type Column = {
   key: string;
@@ -109,7 +110,7 @@ export const TableColumns = ({
     {
       key: 'checkbox',
       title: (
-        <CustomCheckBox
+        <CheckBox
           value={selected.length === products.length}
           onValueChange={() => {
             if (selected.length === products.length) {
@@ -125,10 +126,7 @@ export const TableColumns = ({
         />
       ),
       render: (_: any, row: any) => (
-        <CustomCheckBox
-          value={selected.includes(row.id)}
-          onValueChange={() => toggleSelect(row.id)}
-        />
+        <CheckBox value={selected.includes(row.id)} onValueChange={() => toggleSelect(row.id)} />
       ),
     },
     {

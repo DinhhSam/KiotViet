@@ -17,6 +17,7 @@ const generateProducts = (count: number) => {
       id: `SP1251152${i}`,
       name: `PRODUCT ${i}`,
       salePrice: 50000 + i * 1000,
+      capitalPrice: 50000 + i * 500,
       costPrice: 0,
       stock: 0,
       createdAt: `11/04/2025 07:${i < 10 ? '0' + i : i}`,
@@ -188,65 +189,111 @@ export const ListOfGoods = () => {
 
         {/* Thông tin chi tiết */}
         <Block className="mb-4">
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Mã hàng: {row.id}
-          </Text>
-          <Block style={styles.line} />
+          {row?.id && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Mã hàng: {row.id}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
 
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Mô tả: {row.description}
-          </Text>
-          <Block style={styles.line} />
+          {row?.description && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Mô tả: {row.description}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
 
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Nhóm hàng: {row.group}
-          </Text>
-          <Block style={styles.line} />
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Loại hàng: {row.type}
-          </Text>
-          <Block style={styles.line} />
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Thuong hiệu: {row.brand}
-          </Text>
-          <Block style={styles.line} />
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Ghi chú đặt hàng: {row.note}
-          </Text>
-          <Block style={styles.line} />
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Mã hàng: {row.id}
-          </Text>
-          <Block style={styles.line} />
+          {row?.group && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Nhóm hàng: {row.group}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
+          {row?.type && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Loại hàng: {row.type}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
 
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Mô tả: {row.description}
-          </Text>
-          <Block style={styles.line} />
+          {row?.brand && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Thuong hiệu: {row.brand}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
 
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Định mức tồn: {row.stockLimit}
-          </Text>
-          <Block style={styles.line} />
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Giá bán: {row.salePrice.toLocaleString()}
-          </Text>
-          <Block style={styles.line} />
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Giá vốn: 0
-          </Text>
-          <Block style={styles.line} />
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Nhà cung cấp: {row.supplier}
-          </Text>
-          <Block style={styles.line} />
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Trọng lượng: {row.weight}
-          </Text>
-          <Block style={styles.line} />
-          <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-            Vị trí: {row.position}
-          </Text>
+          {row?.note && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Ghi chú đặt hàng: {row.note}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
+
+          {row?.stockLimit && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Định mức tồn: {row.stockLimit}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
+
+          {row?.salePrice && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Giá bán: {row.salePrice.toLocaleString()}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
+
+          {row?.capitalPrice && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Giá vốn: {row.capitalPrice.toLocaleString()}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
+
+          {row?.supplier && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Nhà cung cấp: {row.supplier}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
+
+          {row?.weight && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Trọng lượng: {row.weight}
+              </Text>
+              <Block style={styles.line} />
+            </>
+          )}
+
+          {row?.position && (
+            <>
+              <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
+                Vị trí: {row.position}
+              </Text>
+            </>
+          )}
         </Block>
 
         <Block className="flex-row flex-wrap justify-center">
