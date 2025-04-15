@@ -1,107 +1,296 @@
+import { useState } from 'react';
+import {
+  SafeAreaView,
+  ScrollView,
+  TouchableOpacity,
+  ViewStyle,
+  Pressable,
+  ImageBackground,
+  KeyboardAvoidingView,
+  Platform,
+  Keyboard,
+  TouchableWithoutFeedback,
+} from 'react-native';
+import Checkbox from 'expo-checkbox';
+import clsx from 'clsx';
+import { 
+  imgaquanly,
+  imgbanhang,
+  imgbackgrou,
+  LOGO
+} from '@config/images'; 
 import {
   Block,
-  Switch,
   Text,
   TextField,
   Button as CustomButton,
   Image,
-  Skeleton,
 } from '@components';
 import { useAppDispatch } from '@hooks';
-import { GoogleSigninButton, GoogleSignin } from '@react-native-google-signin/google-signin';
 import { setLoginStatus } from '@reduxs';
-import { metrics } from '@themes';
-import { checkPermission, requestPermission } from '@utils';
-import clsx from 'clsx';
-import { useEffect, useState } from 'react';
-import { Facebook } from 'react-content-loader/native';
-import { Button, Platform, SafeAreaView, Image as RNImage, ScrollView } from 'react-native';
-import { Permission, PERMISSIONS } from 'react-native-permissions';
-const permissions: Permission[] =
-  Platform.OS === 'ios'
-    ? [PERMISSIONS.IOS.LOCATION_WHEN_IN_USE]
-    : [PERMISSIONS.ANDROID.ACCESS_FINE_LOCATION, PERMISSIONS.ANDROID.ACCESS_COARSE_LOCATION];
-
-GoogleSignin.configure({
-  webClientId: process.env.EXPO_PUBLIC_WEB_CLIENT_ID,
-});
 
 export const LoginScreen = () => {
   const dispatch = useAppDispatch();
+  const [currentScreen, setCurrentScreen] = useState<'login' | 'forgot' | 'reset'>('login');
 
-  const [value, setValue] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  useEffect(() => {
-    setTimeout(() => {
-      setLoading(true);
-    }, 3000);
-  }, []);
+  const handleLogin = (mode: 'manager' | 'seller') => {
+    // if (!username || !password) {
+    //   setErrorMessage('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu');
+    //   return;
+    // }
 
-  const handleRequestPermission = async () => {
-    const isPermissionGranted = await checkPermission(permissions);
-    if (!isPermissionGranted) {
-      await requestPermission(permissions);
-    }
+    setErrorMessage('');
+    console.log('Đăng nhập:', { username, mode });
+    dispatch(setLoginStatus(true));
   };
 
-  const handleGoogleSignin = async () => {
-    try {
-      await GoogleSignin.hasPlayServices();
-      const userInfo = await GoogleSignin.signIn();
-      console.log(userInfo);
-    } catch (error) {
-      console.log(error);
+  const handleForgotPassword = () => {
+    if (!username) {
+      setErrorMessage('Vui lòng nhập tên tài khoản');
+      return;
     }
+
+    setErrorMessage('');
+    setCurrentScreen('reset');
+  };
+
+  const handleResetPassword = () => {
+    if (!newPassword || !confirmPassword) {
+      setErrorMessage('Vui lòng nhập đầy đủ mật khẩu');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setErrorMessage('Mật khẩu xác nhận không khớp');
+      return;
+    }
+
+    setErrorMessage('');
+    console.log('Đổi mật khẩu cho:', username);
+    setCurrentScreen('login');
   };
 
   return (
-    <SafeAreaView className={clsx('flex-1 items-center', 'justify-center gap-4 bg-white')}>
-      <ScrollView contentContainerClassName="items-center justify-center gap-4">
-        <Text type="semiBold32">Hello World</Text>
-        <Text type="semiBold24" className="bg-purple-400 p-6">
-          Hello World
-        </Text>
+    <SafeAreaView className="flex-1">
+      <ImageBackground
+        source={imgbackgrou}
+        style={{ flex: 1 }}
+      >
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <ScrollView
+              contentContainerStyle={{ flexGrow: 1 } as ViewStyle}
+              contentContainerClassName="justify-center items-center p-4"
+              keyboardShouldPersistTaps="handled"
+            >
+              {currentScreen === 'login' && (
+                <Block className="bg-white rounded-2xl w-full max-w-md p-6 shadow-md">
+                  <Block className="items-center mb-6">
+                    <Image
+                      source={LOGO}
+                      className="w-32 h-12"
+                      resizeMode="contain"
+                    />
+                  </Block>
 
-        <Button title="Signin" onPress={() => dispatch(setLoginStatus(true))} />
-        <Button title="Click me" onPress={handleRequestPermission} />
-        <GoogleSigninButton onPress={handleGoogleSignin} />
-        <Switch textType="semiBold18" value={value} onValueChange={setValue} />
-        <Block className="w-full px-4">
-          <TextField
-            label="Email"
-            placeholder="Please enter email"
-            error="Error"
-            secureTextEntry
-            containerClassName="bg-green-500"
-          />
-        </Block>
+                  <Block className="mb-4">
+                    <TextField
+                      value={username}
+                      onChangeText={setUsername}
+                      placeholder="Tên đăng nhập"
+                      containerClassName="border-b border-gray-300"
+                    />
+                  </Block>
 
-        <Block className="w-full px-4">
-          <CustomButton
-            onTap={() => {
-              console.log('Button clicked');
-            }}
-            title="Click me"
-            mode="outlined"
-          />
-        </Block>
+                  <Block className="mb-4">
+                    <TextField
+                      value={password}
+                      onChangeText={setPassword}
+                      placeholder="Mật khẩu"
+                      secureTextEntry
+                      containerClassName="border-b border-gray-300"
+                    />
+                  </Block>
 
-        <Image
-          className="h-44 w-14 rounded-lg"
-          source={{
-            uri: 'https://reactnativeev/img/tiny_logo.png',
-          }}
-        />
+                  <Block className="flex-row justify-between items-center mb-2">
+                    <Pressable
+                      onPress={() => setRememberMe(!rememberMe)}
+                      className="flex-row items-center gap-2"
+                    >
+                      <Checkbox
+                        value={rememberMe}
+                        onValueChange={setRememberMe}
+                        color={rememberMe ? '#2563eb' : undefined}
+                        style={{ width: 18, height: 18 }}
+                      />
+                      <Text type="regular14" className="text-gray-700">
+                        Duy trì đăng nhập
+                      </Text>
+                    </Pressable>
 
-        <Skeleton
-          width={metrics.WIDTH / 2}
-          height={metrics.WIDTH / 2 - 40}
-          contentLoaderProps={{
-            speed: 2,
-          }}
-        />
-      </ScrollView>
+                    <TouchableOpacity onPress={() => {
+                      setErrorMessage('');
+                      setCurrentScreen('forgot');
+                    }}>
+                      <Text type="regular14" className="text-blue-600">
+                        Quên mật khẩu?
+                      </Text>
+                    </TouchableOpacity>
+                  </Block>
+
+                  {errorMessage ? (
+                    <Text className="text-red-500 text-sm mb-2" type="regular12">
+                      {errorMessage}
+                    </Text>
+                  ) : null}
+
+                  <Block className="flex-row mt-2 w-full overflow-hidden rounded-xl">
+                    <Block className="w-1/2">
+                      <TouchableOpacity
+                        onPress={() => handleLogin('manager')}
+                        className="bg-blue-600 flex-row items-center justify-center py-3 rounded-none rounded-l-xl"
+                      >
+                        <Image
+                          source={imgaquanly}
+                          className="w-5 h-5 mr-2"
+                        />
+                        <Text className="text-white text-base font-bold" type="regular16">
+                          Quản lý
+                        </Text>
+                      </TouchableOpacity>
+                    </Block>
+                    <Block className="w-1/2">
+                      <TouchableOpacity
+                        onPress={() => handleLogin('seller')}
+                        className="bg-green-500 flex-row items-center justify-center py-3 rounded-none rounded-r-xl"
+                      >
+                        <Image
+                          source={imgbanhang}
+                          className="w-5 h-5 mr-2"
+                        />
+                        <Text className="text-white text-base font-bold" type="regular16">
+                          Bán hàng
+                        </Text>
+                      </TouchableOpacity>
+                    </Block>
+                  </Block>
+                </Block>
+              )}
+
+              {currentScreen === 'forgot' && (
+                <Block className="bg-white rounded-2xl w-full max-w-md p-6 shadow-md">
+                  <Block className="items-center mb-6">
+                    <Text className="text-3xl font-bold text-center text-gray-800" type={'regular12'}>
+                      Quên mật khẩu
+                    </Text>
+                  </Block>
+
+                  <Block className="mb-4">
+                    <TextField
+                      value={username}
+                      onChangeText={setUsername}
+                      placeholder="Nhập tên tài khoản"
+                      containerClassName="border-b border-gray-300"
+                    />
+                  </Block>
+
+                  {errorMessage ? (
+                    <Text className="text-red-500 text-sm mb-4" type="regular12">
+                      {errorMessage}
+                    </Text>
+                  ) : null}
+
+                  <TouchableOpacity
+                    onPress={handleForgotPassword}
+                    className="bg-blue-600 py-3 rounded-xl items-center mb-4"
+                  >
+                    <Text className="text-white font-bold text-base" type={'regular12'}>Lấy lại mật khẩu</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity onPress={() => setCurrentScreen('login')} className="items-center">
+                    <Text className="text-blue-600" type={'regular12'}>← Quay lại đăng nhập</Text>
+                  </TouchableOpacity>
+                </Block>
+              )}
+
+              {currentScreen === 'reset' && (
+                <Block className="bg-white rounded-2xl w-full max-w-md p-6 shadow-md">
+                  <Block className="items-center mb-6">
+                    <Text className="text-xl font-bold text-center text-gray-700" type={'regular12'}>
+                      Đặt lại mật khẩu
+                    </Text>
+                  </Block>
+
+                  <Block className="mb-4">
+                    <TextField
+                      value={newPassword}
+                      onChangeText={setNewPassword}
+                      placeholder="Mật khẩu mới"
+                      secureTextEntry
+                      containerClassName="border-b border-gray-300"
+                    />
+                  </Block>
+
+                  <Block className="mb-4">
+                    <TextField
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      placeholder="Xác nhận mật khẩu"
+                      secureTextEntry
+                      containerClassName="border-b border-gray-300"
+                    />
+                  </Block>
+
+                  {errorMessage ? (
+                    <Text className="text-red-500 text-sm mb-4" type="regular12">
+                      {errorMessage}
+                    </Text>
+                  ) : null}
+
+                  <TouchableOpacity
+                    onPress={handleResetPassword}
+                    className="bg-blue-600 py-3 rounded-xl items-center mb-4"
+                  >
+                    <Text className="text-white font-bold text-base" type={'regular12'}>Xác nhận</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity onPress={() => setCurrentScreen('login')} className="items-center">
+                    <Text className="text-blue-600" type={'regular12'}>← Quay lại đăng nhập</Text>
+                  </TouchableOpacity>
+                </Block>
+              )}
+
+              {/* Footer */}
+              <Block className="mt-6 items-center">
+                <Text type="regular14" className="text-white">
+                  Hỗ trợ: 1900 6522
+                </Text>
+                <TouchableOpacity className="flex-row items-center mt-2">
+                  <Image
+                    source={{
+                      uri: 'https://upload.wikimedia.org/wikipedia/commons/2/21/Flag_of_Vietnam.svg',
+                    }}
+                    className="w-5 h-4 mr-2"
+                  />
+                  <Text className="text-white" type="regular12">
+                    Tiếng Việt
+                  </Text>
+                </TouchableOpacity>
+              </Block>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </TouchableWithoutFeedback>
+      </ImageBackground>
     </SafeAreaView>
   );
 };
