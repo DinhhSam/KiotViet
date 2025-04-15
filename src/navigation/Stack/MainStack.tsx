@@ -6,9 +6,11 @@ import routes from '@navigation/routes';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
 import Header from '../../components/common/Header';
+import { ListOfGoods } from '@screens/main';
 
 export type DrawerParamList = {
   [routes.MAIN]: NavigatorScreenParams<BottomTabParamList>;
+  [routes.LISTOFGOODS]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -32,6 +34,16 @@ export const MainStack = () => {
         <Drawer.Screen
           name={routes.MAIN}
           component={HomeContainer}
+          options={({ navigation }) => ({
+            header: (props) => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+        <Drawer.Screen
+          name={routes.LISTOFGOODS}
+          component={ListOfGoods}
           options={({ navigation }) => ({
             header: (props) => (
               <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />

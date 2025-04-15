@@ -3,7 +3,7 @@ import { Block, Text, Table, Button } from '@components';
 import { TableColumns } from './components/colums';
 import Layout from '@components/common/Layout';
 import Header from '@components/common/Header';
-import { Alert, TouchableOpacity, Image, View, StyleSheet } from 'react-native';
+import { Alert, TouchableOpacity, Image, View, StyleSheet, SafeAreaView } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
@@ -352,24 +352,21 @@ export const ListOfGoods = () => {
   };
 
   return (
-    <Block className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-white">
       <Block className="mt-10 flex-1">
-        <Header onMenuPress={handleMenuPress} onUserPress={handleUserPress} />
-        <Block className="flex-1">
-          <Table
-            columns={columns}
-            data={sortedProducts}
-            containerClassName="px-2"
-            headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
-            headerCellClassName="text-xs font-bold text-gray-700 px-2"
-            rowClassName="border-b border-gray-200 py-2"
-            cellClassName="text-xs text-gray-800 px-2"
-            itemsPerPage={15}
-            renderRowDetail={renderRowDetail} // Truyền hàm render chi tiết
-          />
-        </Block>
+        <Table
+          columns={columns}
+          data={sortedProducts}
+          containerClassName="px-2"
+          headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
+          headerCellClassName="text-xs font-bold text-gray-700 px-2"
+          rowClassName="border-b border-gray-200 py-2"
+          cellClassName="text-xs text-gray-800 px-2"
+          itemsPerPage={15}
+          renderRowDetail={renderRowDetail} // Truyền hàm render chi tiết
+        />
       </Block>
-    </Block>
+    </SafeAreaView>
   );
 };
 
