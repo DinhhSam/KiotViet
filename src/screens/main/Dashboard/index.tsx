@@ -8,7 +8,7 @@ export const Dashboard = () => {
   const dispatch = useAppDispatch();
 
   return (
-    <Layout title="Dashboard">
+    
       <View>
         <Button
           onPress={() => {
@@ -19,6 +19,6 @@ export const Dashboard = () => {
 
         <Button onPress={requestOpenDrawer} title="Open drawer" />
       </View>
-    </Layout>
+   
   );
 };

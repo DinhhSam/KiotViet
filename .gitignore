@@ -107,3 +107,4 @@ android/app/google-services.json
 
 # GoogleService-Info.plist (iOS)
 ios/omapplication/GoogleService-Info.plist
+package-lock.json

@@ -4,7 +4,7 @@ import { Account, Dashboard, Notification, Setting } from '@screens/main';
 import { Suspense } from 'react';
 import { Text, View } from 'react-native';
 
-type BottomTabParamList = {
+export type BottomTabParamList = {
   [routes.DASHBOARD]: undefined;
   [routes.SETTINGS]: undefined;
   [routes.NOTIFICATIONS]: undefined;
