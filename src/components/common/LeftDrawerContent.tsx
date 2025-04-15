@@ -138,9 +138,6 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
         { key: 'item-banonline-banonline', icon: <MaterialCommunityIcons name="cart-outline" size={spacing.xvi} color={colors.black} />, title: 'Bán Online', onPress: () => console.log('Bán Online con') },
         { key: 'item-banonline-website', icon: <MaterialCommunityIcons name="laptop" size={spacing.xvi} color={colors.black} />, title: 'Website bán hàng', onPress: () => console.log('Website bán hàng') },
       ]
-    },
-    { //  9: Bán hàng
-      title: { key: 'section-banhang', icon: <MaterialCommunityIcons name="basket-outline" size={spacing.xxiv} color={colors.black}/>, title: 'Bán hàng', onPress: () => { /* navigateTo nếu có route */ } },
     }
   ];
 

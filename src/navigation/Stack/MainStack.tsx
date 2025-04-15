@@ -5,20 +5,17 @@ import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 import routes from '@navigation/routes';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
-import Header from '../../components/common/Header'; // <-- Import Header bạn vừa sửa
+import Header from '../../components/common/Header'; 
 
 
 export type DrawerParamList = {
-  [routes.MAIN]: NavigatorScreenParams<BottomTabParamList>; // Chỉ còn route MAIN
-  // Bỏ ACCOUNT và DASHBOARD
+  [routes.MAIN]: NavigatorScreenParams<BottomTabParamList>; 
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
 
 export const MainStack = () => {
   const [isRightDrawerVisible, setIsRightDrawerVisible] = useState(false);
-  // const dispatch = useAppDispatch(); // Bỏ nếu không dùng
-
   const toggleRightDrawer = () => {
     setIsRightDrawerVisible(!isRightDrawerVisible);
   };
@@ -49,13 +46,12 @@ export const MainStack = () => {
       />
     </Drawer.Navigator>
 
-    {/* ---> THÊM LẠI KHỐI NÀY VÀO ĐÂY <--- */}
+   
     <RightDrawerModal
-      isVisible={isRightDrawerVisible} // <-- Điều khiển hiển thị bằng state
-      onClose={toggleRightDrawer}      // <-- Truyền hàm đóng
-      // username="Tên User" // Truyền nếu cần
+      isVisible={isRightDrawerVisible} 
+      onClose={toggleRightDrawer}      
     />
-    {/* ---> Kết thúc thêm RightDrawerModal <--- */}
+   
   </>
   );
 };

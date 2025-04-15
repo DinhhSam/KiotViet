@@ -37,7 +37,6 @@ export const RightDrawerModal = ({
   );
 };
 
-// --- Styles giữ nguyên ---
 const styles = StyleSheet.create({
   modalContainer: {
     width: metrics.WIDTH * DRAWER_WIDTH_PERCENT,
@@ -47,9 +46,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: -2, height: 0 },
     shadowOpacity: 0.15,
     shadowRadius: 5,
-    elevation: 10, // Cho Android
+    elevation: 10, 
   },
 });
 
-// Export default nếu cần thiết cho cách import của bạn
-// export default RightDrawerModal;
