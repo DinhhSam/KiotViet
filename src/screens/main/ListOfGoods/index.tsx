@@ -1,14 +1,18 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { Block, Text, Table, Button } from '@components';
 import { TableColumns } from './components/colums';
 import Layout from '@components/common/Layout';
 import Header from '@components/common/Header';
-import { Alert, TouchableOpacity, Image, View, StyleSheet, SafeAreaView } from 'react-native';
+import { Alert, TouchableOpacity, Image, Platform, Modal, TextInput, Keyboard } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import Entypo from '@expo/vector-icons/Entypo';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as XLSX from 'xlsx';
+import RNFS from 'react-native-fs';
+import DocumentPicker from 'react-native-document-picker';
+
 // Hàm tạo dữ liệu sản phẩm mẫu
 const generateProducts = (count: number) => {
   const products = [];
@@ -23,17 +27,17 @@ const generateProducts = (count: number) => {
       createdAt: `11/04/2025 07:${i < 10 ? '0' + i : i}`,
       outOfStockDate: '---',
       image: 'https://cdn-app.kiotviet.vn/retailler/Content/img/default-product.png',
-      group: 'PHÂN BÓN LÁ', // Thêm thông tin nhóm hàng
-      type: 'Hàng hóa', // Thêm thông tin loại hàng
-      note: `note${i}`, // Ghi chú đặt hàng
-      stockLimit: '0 > 999,999,999', // Định mức tồn
-      weight: `${i}kg`, // Trọng lượng
+      group: 'PHÂN BÓN LÁ',
+      type: 'Hàng hóa',
+      note: `note${i}`,
+      stockLimit: '0 > 999,999,999',
+      weight: `${i}kg`,
       supplier: `shoppe${i}`,
-      position: `${i}`, // Vị trí
-      brand: `Thuong hieu ${i}`, // thuong hieu
-      description: `Mo ta ${i}`, // mo ta
-      isDirectSale: true, // Bán trực tiếp
-      isPointAccumulated: false, // Không tích điểm
+      position: `${i}`,
+      brand: `Thuong hieu ${i}`,
+      description: `Mo ta ${i}`,
+      isDirectSale: true,
+      isPointAccumulated: false,
     });
   }
   return products;
@@ -56,6 +60,9 @@ export const ListOfGoods = () => {
     salePrice: 'none',
     star: 'none',
   });
+  const [modalVisible, setModalVisible] = useState(false);
+  const [fileName, setFileName] = useState('');
+  const textInputRef = useRef<TextInput>(null);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
@@ -80,7 +87,6 @@ export const ListOfGoods = () => {
     });
   };
 
-  // Sử dụng useMemo để tính toán danh sách đã sắp xếp
   const sortedProducts = useMemo(() => {
     let updatedProducts = [...initialProducts];
 
@@ -127,15 +133,104 @@ export const ListOfGoods = () => {
     sortState,
   });
 
-  const handleMenuPress = () => {
-    Alert.alert('Menu Pressed', 'You clicked the menu button!');
+  const handleExportWithFileName = async (customFileName: string) => {
+    try {
+      const exportData = sortedProducts.map((product) => ({
+        ID: product.id,
+        Name: product.name,
+        SalePrice: product.salePrice,
+        CapitalPrice: product.capitalPrice,
+        Stock: product.stock,
+        CreatedAt: product.createdAt,
+        OutOfStockDate: product.outOfStockDate,
+        Group: product.group,
+        Type: product.type,
+        Note: product.note,
+        StockLimit: product.stockLimit,
+        Weight: product.weight,
+        Supplier: product.supplier,
+        Position: product.position,
+        Brand: product.brand,
+        Description: product.description,
+        IsDirectSale: product.isDirectSale ? 'Yes' : 'No',
+        IsPointAccumulated: product.isPointAccumulated ? 'Yes' : 'No',
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(exportData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Products');
+
+      const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' });
+
+      const sanitizedFileName =
+        customFileName.trim() === ''
+          ? `Products_${Date.now()}`
+          : customFileName.replace(/[^a-zA-Z0-9-_]/g, '_');
+      const finalFileName = sanitizedFileName.endsWith('.xlsx')
+        ? sanitizedFileName
+        : `${sanitizedFileName}.xlsx`;
+
+      const tempFilePath = `${RNFS.DocumentDirectoryPath}/${finalFileName}`;
+      await RNFS.writeFile(tempFilePath, excelBuffer, 'base64');
+
+      try {
+        const res = await DocumentPicker.pickDirectory();
+        if (res.uri) {
+          let destinationPath = `${res.uri}/${finalFileName}`;
+          await RNFS.copyFile(tempFilePath, destinationPath);
+
+          // Xóa file tạm sau khi sao chép thành công
+          await RNFS.unlink(tempFilePath);
+
+          Alert.alert(
+            'Success',
+            `File "${finalFileName}" has been saved to the selected location.`
+          );
+        }
+      } catch (err) {
+        if (DocumentPicker.isCancel(err)) {
+          // Xóa file tạm nếu người dùng hủy
+          await RNFS.unlink(tempFilePath).catch((unlinkErr) => {
+            console.error('Error deleting temp file:', unlinkErr);
+          });
+          Alert.alert('Cancelled', 'File save cancelled.');
+        } else {
+          throw err;
+        }
+      }
+    } catch (error) {
+      console.error('Error exporting to Excel:', error);
+      Alert.alert('Error', 'Failed to export data to Excel.');
+    }
   };
 
-  const handleUserPress = () => {
-    Alert.alert('User Pressed', 'You clicked the user button!');
+  const exportDataToExcel = () => {
+    setFileName('');
+    setModalVisible(true);
   };
 
-  // Hàm render chi tiết của dòng
+  const handleConfirmExport = () => {
+    textInputRef.current?.blur();
+    Keyboard.dismiss();
+    setTimeout(() => {
+      setModalVisible(false);
+      handleExportWithFileName(fileName);
+    }, 300);
+  };
+
+  const handleCancel = () => {
+    textInputRef.current?.blur();
+    Keyboard.dismiss();
+    setTimeout(() => {
+      setModalVisible(false);
+    }, 300);
+  };
+
+  const handleSubmitEditing = () => {
+    textInputRef.current?.blur();
+    Keyboard.dismiss();
+  };
+
   const renderRowDetail = (row: any) => {
     const handleUpdate = () => {
       Alert.alert('Cập nhật', `Cập nhật sản phẩm ${row.id}`);
@@ -159,12 +254,9 @@ export const ListOfGoods = () => {
 
     return (
       <Block className="p-4">
-        {/* Tiêu đề sản phẩm */}
         <Text type="bold12" className="mb-2 text-center text-lg font-bold">
           {row.name}
         </Text>
-
-        {/* Trạng thái */}
         <Block className="mb-4 flex-row justify-center">
           <Block className="mx-1 flex-row items-center rounded bg-green-500 px-2 py-1">
             <AntDesign name="check" size={16} color="#fff" />
@@ -179,40 +271,34 @@ export const ListOfGoods = () => {
             </Text>
           </Block>
         </Block>
-
-        {/* Hình ảnh sản phẩm */}
         <Image
           source={{ uri: row.image }}
           className="mb-4 h-32 w-32 self-center"
           resizeMode="contain"
         />
-
-        {/* Thông tin chi tiết */}
         <Block className="mb-4">
           {row?.id && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Mã hàng: {row.id}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
-
           {row?.description && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Mô tả: {row.description}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
-
           {row?.group && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Nhóm hàng: {row.group}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
           {row?.type && (
@@ -220,73 +306,65 @@ export const ListOfGoods = () => {
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Loại hàng: {row.type}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
-
           {row?.brand && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Thuong hiệu: {row.brand}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
-
           {row?.note && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Ghi chú đặt hàng: {row.note}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
-
           {row?.stockLimit && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Định mức tồn: {row.stockLimit}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
-
           {row?.salePrice && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Giá bán: {row.salePrice.toLocaleString()}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
-
           {row?.capitalPrice && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Giá vốn: {row.capitalPrice.toLocaleString()}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
-
           {row?.supplier && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Nhà cung cấp: {row.supplier}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
-
           {row?.weight && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
                 Trọng lượng: {row.weight}
               </Text>
-              <Block style={styles.line} />
+              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
           )}
-
           {row?.position && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
@@ -295,7 +373,6 @@ export const ListOfGoods = () => {
             </>
           )}
         </Block>
-
         <Block className="flex-row flex-wrap justify-center">
           <TouchableOpacity
             className="m-1 flex-row items-center justify-center rounded bg-green-500 px-4 py-2"
@@ -305,7 +382,6 @@ export const ListOfGoods = () => {
               Cập nhật
             </Text>
           </TouchableOpacity>
-
           <TouchableOpacity
             className="m-1 flex-row items-center justify-center rounded bg-gray-500 px-4 py-2"
             onPress={handlePrintLabel}>
@@ -353,7 +429,58 @@ export const ListOfGoods = () => {
 
   return (
     <Block className="flex-1 bg-white">
-      <Block className=" mt-2 flex-1">
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={modalVisible}
+        onRequestClose={handleCancel}>
+        <Block className="flex-1 items-center justify-center bg-black/50">
+          <Block className="w-[300px] items-center rounded-lg bg-white p-5">
+            <Text type="bold12" className="mb-4 text-lg font-bold">
+              Enter File Name
+            </Text>
+            <TextInput
+              ref={textInputRef}
+              className="mb-5 w-full rounded-md border border-gray-300 p-3"
+              placeholder="Enter file name (without .xlsx)"
+              value={fileName}
+              onChangeText={setFileName}
+              onSubmitEditing={handleSubmitEditing}
+              returnKeyType="done"
+              blurOnSubmit={true}
+            />
+            <Block className="w-full flex-row justify-between">
+              <TouchableOpacity
+                className="w-[45%] items-center rounded-md bg-red-500 p-3"
+                onPress={handleCancel}>
+                <Text type="bold12" className="font-bold text-white">
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                className="w-[45%] items-center rounded-md bg-green-500 p-3"
+                onPress={handleConfirmExport}>
+                <Text type="bold12" className="font-bold text-white">
+                  Export
+                </Text>
+              </TouchableOpacity>
+            </Block>
+          </Block>
+        </Block>
+      </Modal>
+
+      <Block className="p-4">
+        <TouchableOpacity
+          className="flex-row items-center justify-center rounded bg-blue-500 px-4 py-2"
+          onPress={exportDataToExcel}>
+          <AntDesign name="download" size={18} color="#fff" />
+          <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
+            Export to Excel
+          </Text>
+        </TouchableOpacity>
+      </Block>
+
+      <Block className="mt-2 flex-1">
         <Table
           columns={columns}
           data={sortedProducts}
@@ -363,18 +490,9 @@ export const ListOfGoods = () => {
           rowClassName="border-b border-gray-200 py-2"
           cellClassName="text-xs text-gray-800 px-2"
           itemsPerPage={15}
-          renderRowDetail={renderRowDetail} // Truyền hàm render chi tiết
+          renderRowDetail={renderRowDetail}
         />
       </Block>
     </Block>
   );
 };
-
-const styles = StyleSheet.create({
-  line: {
-    height: 1,
-    backgroundColor: '#D1D5DB',
-    width: '100%',
-    marginTop: 5,
-  },
-});
