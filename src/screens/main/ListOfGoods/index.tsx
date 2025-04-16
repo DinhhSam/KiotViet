@@ -9,7 +9,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import Entypo from '@expo/vector-icons/Entypo';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import ProductHeader from '@components/common/ProductHeader';
+import { ProductHeader } from '@components';
 
 // Hàm tạo dữ liệu sản phẩm mẫu
 const generateProducts = (count: number) => {

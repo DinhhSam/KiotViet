@@ -7,7 +7,7 @@ import {
   Button as CustomButton,
   Container,
 } from '@components';
-import AddressPicker from '@components/common/AddressPicker';
+import { AddressPicker } from '@components';
 
 export const Account = () => {
   const [form, setForm] = useState({

@@ -12,7 +12,7 @@ import { DrawerParamList } from '../../navigation/Stack/MainStack';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import { Text } from '@components/base/Text';
 import { Block } from '@components/base/Block';
-
+import { requestNavigate } from '@services/NavigationService';
 // Interface
 interface RightMenuItemProps {
   config: RightDrawerItemConfig;
@@ -58,7 +58,7 @@ export const RightDrawerContent = ({
 
     switch (type) {
       case RightDrawerPressTypes.NAVIGATE_ACCOUNT:
-        navigation.navigate(routes.ACCOUNT);
+        requestNavigate(routes.ACCOUNT);
         break;
       case RightDrawerPressTypes.NAVIGATE_STORE_SETTINGS:
         console.log('Navigate to Store Settings (implementation needed)');
