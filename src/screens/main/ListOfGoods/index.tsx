@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { Block, Text, Table, Button } from '@components';
+import { Block, Text, Table } from '@components';
 import { TableColumns } from './components/colums';
 import Layout from '@components/common/Layout';
 import Header from '@components/common/Header';
@@ -8,7 +8,6 @@ import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import Entypo from '@expo/vector-icons/Entypo';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as XLSX from 'xlsx';
 import RNFS from 'react-native-fs';
 import DocumentPicker from 'react-native-document-picker';
@@ -134,33 +133,40 @@ export const ListOfGoods = () => {
   });
 
   const handleExportWithFileName = async (customFileName: string) => {
+    let tempFilePath = '';
     try {
+      console.log('Bắt đầu export dữ liệu...');
       const exportData = sortedProducts.map((product) => ({
-        ID: product.id,
-        Name: product.name,
-        SalePrice: product.salePrice,
-        CapitalPrice: product.capitalPrice,
-        Stock: product.stock,
-        CreatedAt: product.createdAt,
-        OutOfStockDate: product.outOfStockDate,
-        Group: product.group,
-        Type: product.type,
-        Note: product.note,
-        StockLimit: product.stockLimit,
-        Weight: product.weight,
-        Supplier: product.supplier,
-        Position: product.position,
-        Brand: product.brand,
-        Description: product.description,
+        ID: product.id || '',
+        Name: product.name || '',
+        SalePrice: product.salePrice || 0,
+        CapitalPrice: product.capitalPrice || 0,
+        Stock: product.stock || 0,
+        CreatedAt: product.createdAt || '',
+        OutOfStockDate: product.outOfStockDate || '',
+        Group: product.group || '',
+        Type: product.type || '',
+        Note: product.note || '',
+        StockLimit: product.stockLimit || '',
+        Weight: product.weight || '',
+        Supplier: product.supplier || '',
+        Position: product.position || '',
+        Brand: product.brand || '',
+        Description: product.description || '',
         IsDirectSale: product.isDirectSale ? 'Yes' : 'No',
         IsPointAccumulated: product.isPointAccumulated ? 'Yes' : 'No',
       }));
+
+      console.log('Dữ liệu export:', exportData.length, 'bản ghi');
 
       const worksheet = XLSX.utils.json_to_sheet(exportData);
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, 'Products');
 
+      console.log('Đã tạo workbook Excel');
+
       const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' });
+      console.log('Đã tạo buffer Excel, kích thước:', excelBuffer.length);
 
       const sanitizedFileName =
         customFileName.trim() === ''
@@ -170,37 +176,59 @@ export const ListOfGoods = () => {
         ? sanitizedFileName
         : `${sanitizedFileName}.xlsx`;
 
-      const tempFilePath = `${RNFS.DocumentDirectoryPath}/${finalFileName}`;
-      await RNFS.writeFile(tempFilePath, excelBuffer, 'base64');
+      tempFilePath = `${RNFS.DocumentDirectoryPath}/${finalFileName}`;
+      console.log('Đường dẫn file tạm:', tempFilePath);
 
-      try {
+      await RNFS.writeFile(tempFilePath, excelBuffer, 'base64');
+      console.log('Đã ghi file tạm thành công');
+
+      if (Platform.OS === 'ios') {
+        // Trên iOS, mở DocumentPicker để chọn thư mục
+        console.log('Mở DocumentPicker để chọn thư mục trên iOS...');
         const res = await DocumentPicker.pickDirectory();
         if (res.uri) {
+          console.log('URI thư mục được chọn trên iOS:', res.uri);
           let destinationPath = `${res.uri}/${finalFileName}`;
+          console.log('Đường dẫn đích trên iOS:', destinationPath);
           await RNFS.copyFile(tempFilePath, destinationPath);
-
-          // Xóa file tạm sau khi sao chép thành công
+          console.log('Đã sao chép file trên iOS');
           await RNFS.unlink(tempFilePath);
-
-          Alert.alert(
-            'Success',
-            `File "${finalFileName}" has been saved to the selected location.`
-          );
+          console.log('Đã xóa file tạm trên iOS');
+          Alert.alert('Thành công', `File "${finalFileName}" đã được lưu.`);
         }
-      } catch (err) {
-        if (DocumentPicker.isCancel(err)) {
-          // Xóa file tạm nếu người dùng hủy
-          await RNFS.unlink(tempFilePath).catch((unlinkErr) => {
-            console.error('Error deleting temp file:', unlinkErr);
-          });
-          Alert.alert('Cancelled', 'File save cancelled.');
-        } else {
-          throw err;
-        }
+      } else {
+        // Trên Android, lưu mặc định vào thư mục Download
+        const downloadPath = `${RNFS.DownloadDirectoryPath}/${finalFileName}`;
+        console.log('Lưu file vào thư mục Download trên Android:', downloadPath);
+        await RNFS.copyFile(tempFilePath, downloadPath);
+        console.log('Đã sao chép file trên Android');
+        await RNFS.unlink(tempFilePath);
+        console.log('Đã xóa file tạm trên Android');
+        Alert.alert(
+          'Thành công',
+          `File "${finalFileName}" đã được lưu vào thư mục Download.\nĐường dẫn: ${downloadPath}`
+        );
       }
     } catch (error) {
-      console.error('Error exporting to Excel:', error);
-      Alert.alert('Error', 'Failed to export data to Excel.');
+      console.error('Lỗi chi tiết khi export file Excel:', error);
+      if (DocumentPicker.isCancel(error)) {
+        const fileToDelete = customFileName.endsWith('.xlsx')
+          ? customFileName
+          : `${customFileName}.xlsx`;
+        const filePathToDelete = `${RNFS.DocumentDirectoryPath}/${fileToDelete}`;
+        console.log('Xóa file tạm khi hủy:', filePathToDelete);
+        await RNFS.unlink(filePathToDelete).catch((unlinkErr) => {
+          console.error('Lỗi khi xóa file tạm:', unlinkErr);
+        });
+        Alert.alert('Đã hủy', 'Hủy lưu file.');
+      } else {
+        if (tempFilePath) {
+          await RNFS.unlink(tempFilePath).catch((unlinkErr) => {
+            console.error('Lỗi khi xóa file tạm:', unlinkErr);
+          });
+        }
+        Alert.alert('Lỗi', `Không thể export dữ liệu ra Excel: ${error.message}`);
+      }
     }
   };
 
@@ -304,7 +332,7 @@ export const ListOfGoods = () => {
           {row?.type && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-                Loại hàng: {row.type}
+                Loại hạng: {row.type}
               </Text>
               <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
@@ -437,12 +465,12 @@ export const ListOfGoods = () => {
         <Block className="flex-1 items-center justify-center bg-black/50">
           <Block className="w-[300px] items-center rounded-lg bg-white p-5">
             <Text type="bold12" className="mb-4 text-lg font-bold">
-              Enter File Name
+              Nhập Tên File
             </Text>
             <TextInput
               ref={textInputRef}
               className="mb-5 w-full rounded-md border border-gray-300 p-3"
-              placeholder="Enter file name (without .xlsx)"
+              placeholder="Nhập tên file (không cần .xlsx)"
               value={fileName}
               onChangeText={setFileName}
               onSubmitEditing={handleSubmitEditing}
@@ -454,7 +482,7 @@ export const ListOfGoods = () => {
                 className="w-[45%] items-center rounded-md bg-red-500 p-3"
                 onPress={handleCancel}>
                 <Text type="bold12" className="font-bold text-white">
-                  Cancel
+                  Hủy
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -475,7 +503,7 @@ export const ListOfGoods = () => {
           onPress={exportDataToExcel}>
           <AntDesign name="download" size={18} color="#fff" />
           <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
-            Export to Excel
+            Export ra Excel
           </Text>
         </TouchableOpacity>
       </Block>
