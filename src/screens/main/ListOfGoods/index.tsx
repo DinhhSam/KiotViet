@@ -9,6 +9,8 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import Entypo from '@expo/vector-icons/Entypo';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import ProductHeader from '@components/common/ProductHeader';
+
 // Hàm tạo dữ liệu sản phẩm mẫu
 const generateProducts = (count: number) => {
   const products = [];
@@ -353,6 +355,7 @@ export const ListOfGoods = () => {
 
   return (
     <Block className="flex-1 bg-white">
+       <ProductHeader />
       <Block className=" mt-2 flex-1">
         <Table
           columns={columns}

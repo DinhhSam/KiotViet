@@ -58,7 +58,7 @@ export const RightDrawerContent = ({
 
     switch (type) {
       case RightDrawerPressTypes.NAVIGATE_ACCOUNT:
-        navigation.navigate(routes.MAIN, { screen: routes.ACCOUNT });
+        navigation.navigate(routes.ACCOUNT);
         break;
       case RightDrawerPressTypes.NAVIGATE_STORE_SETTINGS:
         console.log('Navigate to Store Settings (implementation needed)');
