@@ -13,6 +13,7 @@ export interface ComboItem {
       quantity: number;
     },
   ];
+
   sellingPrice: number;
   commission?: {
     type: 'percentage' | 'fixed';

@@ -14,7 +14,6 @@ export interface Product {
     maxStock: number;
   };
 
-  location?: string;
   weight?: number;
 
   commission?: {

@@ -1,202 +1,205 @@
 import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
-import COLLECTIONS from 'firebase/collectionNames';
-import { Product } from 'firebase/types';
+
+import COLLECTIONS from '../collectionNames';
+import { Product } from '../types';
+
+// Filter Enums
+// ======================
 
 export enum StockFilterType {
   ALL = 'all',
-  BELOW = 'below',
-  IN_STOCK = 'in_stock',
+  BELOW_MIN = 'below_min',
+  ABOVE_MAX = 'above_max',
   OUT_OF_STOCK = 'out_of_stock',
-  CUSTOM_RANGE = 'custom_range',
+  CUSTOM = 'custom',
 }
 
-export enum DirectSalesFilter {
+export enum TimeRangeType {
+  ALL_TIME = 'all_time',
+  CUSTOM = 'custom',
+}
+
+export enum ProductType {
+  PRODUCT = 'product',
+  SERVICE = 'serv',
+  COMBO = 'combo',
+}
+
+export enum DirectSalesStatus {
   ALL = 'all',
-  HAS_DIRECT_SALES = 'has_direct_sales',
-  NO_DIRECT_SALES = 'no_direct_sales',
+  HAS_DIRECT = 'has_direct',
+  NO_DIRECT = 'no_direct',
 }
 
-export enum ProductStatusFilter {
-  ALL = 'all',
-  ACTIVE = 'active',
-  INACTIVE = 'inactive',
+// Filter Interfaces
+// ======================
+
+interface CustomStockRange {
+  min?: number;
+  target?: number;
 }
 
-interface InventoryFilterOptions {
-  filterType: StockFilterType;
-  customRange?: {
-    min?: number;
-    max?: number;
-  };
+interface DateRange {
+  start: Date;
+  end: Date;
 }
 
-interface DateFilterOptions {
-  startDate?: Date;
-  endDate?: Date;
-  period?: 'today' | 'this_week' | 'this_month' | 'this_year';
+interface TimeFilter {
+  type: TimeRangeType;
+  range?: DateRange;
 }
 
-interface BrandFilterOptions {
+export interface InventoryFilterOptions {
+  stockStatus?: StockFilterType;
+  customStockRange?: CustomStockRange;
+
+  expectedOutOfStock?: TimeFilter;
+  createdAt?: TimeFilter;
+
   brandId?: string;
+  locationId?: string;
+  productType?: ProductType;
+
+  directSales?: DirectSalesStatus;
+  linkedToSalesChannel?: boolean;
+
+  isActive?: boolean;
+
+  limit?: number;
+  offset?: number;
 }
 
-// Filter By Inventory
-export const filterProductsByInventory = async (
+// Small filter functions for each UI field
+const filterByStock = (
+  query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>,
+  stockStatus: StockFilterType,
+  CustomStockRange: { min?: number; target: number }
+) => {
+  const { target, min } = CustomStockRange;
+  switch (stockStatus) {
+    case StockFilterType.BELOW_MIN:
+      return query.where('inventory.current', '<=', target);
+    case StockFilterType.ABOVE_MAX:
+      return query.where('inventory.current', '>', target);
+    case StockFilterType.OUT_OF_STOCK:
+      return query.where('inventory.current', '==', 0);
+    case StockFilterType.CUSTOM:
+      if (min !== undefined) {
+        let newQuery = query;
+        newQuery = newQuery.where('inventory.current', '>=', min);
+        newQuery = newQuery.where('inventory.current', '<=', target);
+        return newQuery;
+      }
+      return query;
+    default:
+      return query;
+  }
+};
+
+const filterByExpectedOutOfStock = (
+  query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>,
+  expectedOutOfStock?: { type: TimeRangeType; range?: { start: Date; end: Date } }
+) => {
+  if (
+    !expectedOutOfStock ||
+    expectedOutOfStock.type !== TimeRangeType.CUSTOM ||
+    !expectedOutOfStock.range
+  )
+    return query;
+  return query
+    .where('inventory.expectedOutDate', '>=', expectedOutOfStock.range.start)
+    .where('inventory.expectedOutDate', '<=', expectedOutOfStock.range.end);
+};
+
+const filterByCreatedAt = (
+  query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>,
+  createdAt?: { type: TimeRangeType; range?: { start: Date; end: Date } }
+) => {
+  if (!createdAt || createdAt.type !== TimeRangeType.CUSTOM || !createdAt.range) return query;
+  return query
+    .where('createdAt', '>=', createdAt.range.start)
+    .where('createdAt', '<=', createdAt.range.end);
+};
+
+const filterByBrand = (
+  query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>,
+  brandId?: string
+) => {
+  if (!brandId) return query;
+  return query.where('brandId', '==', brandId);
+};
+
+const filterByProductType = (
+  query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>,
+  productType?: ProductType
+) => {
+  if (!productType) return query;
+  return query.where('type', '==', productType);
+};
+
+const filterByDirectSales = (
+  query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>,
+  directSales?: DirectSalesStatus
+) => {
+  if (!directSales || directSales === DirectSalesStatus.ALL) return query;
+  return query.where('isDirectSales', '==', directSales === DirectSalesStatus.HAS_DIRECT);
+};
+
+const filterByStatus = (
+  query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>,
+  isActive?: boolean
+) => {
+  if (isActive === undefined) return query;
+  return query.where('isActive', '==', isActive);
+};
+
+const filterByLocation = (
+  query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>,
+  locationId?: string
+) => {
+  if (!locationId) return query;
+  return query.where('inventory.locationId', '==', locationId);
+};
+
+// Main filter function
+export const filterProductsByUIOptions = async (
   options: InventoryFilterOptions
 ): Promise<Product[]> => {
   let query = firestore().collection(
     COLLECTIONS.PRODUCTS
   ) as FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>;
 
-  switch (options.filterType) {
-    case StockFilterType.BELOW:
-      query = query.where('inventory', '<', 0);
-      break;
-
-    case StockFilterType.IN_STOCK:
-      query = query.where('inventory', '>', 0);
-      break;
-
-    case StockFilterType.OUT_OF_STOCK:
-      query = query.where('inventory', '==', 0);
-      break;
-
-    case StockFilterType.CUSTOM_RANGE:
-      if (options.customRange) {
-        if (options.customRange.min !== undefined) {
-          query = query.where('inventory', '>=', options.customRange.min);
-        }
-        if (options.customRange.max !== undefined) {
-          query = query.where('inventory', '<=', options.customRange.max);
-        }
+  // Apply each filter in sequence
+  if (options.stockStatus) {
+    const stockRange: { min?: number; target: number } = { target: 0 };
+    if (options.stockStatus === StockFilterType.CUSTOM && options.customStockRange) {
+      stockRange.target = options.customStockRange.target ?? Number.MAX_SAFE_INTEGER;
+      if (options.customStockRange.min !== undefined) {
+        stockRange.min = options.customStockRange.min;
       }
-      break;
-
-    case StockFilterType.ALL:
-    default:
-      break;
-  }
-
-  const snapshot = await query.get();
-  return snapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  })) as Product[];
-};
-
-// Filter Products by Created Date or period
-export const filterProductsByCreationDate = async (
-  options: DateFilterOptions
-): Promise<Product[]> => {
-  let query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData> =
-    firestore().collection(COLLECTIONS.PRODUCTS);
-
-  if (options.period) {
-    const now = new Date();
-    const startDate = new Date();
-
-    switch (options.period) {
-      case 'today':
-        startDate.setHours(0, 0, 0, 0);
-        break;
-      case 'this_week':
-        startDate.setDate(now.getDate() - now.getDay());
-        startDate.setHours(0, 0, 0, 0);
-        break;
-      case 'this_month':
-        startDate.setDate(1);
-        startDate.setHours(0, 0, 0, 0);
-        break;
-      case 'this_year':
-        startDate.setMonth(0, 1);
-        startDate.setHours(0, 0, 0, 0);
-        break;
+    } else if (
+      options.stockStatus === StockFilterType.BELOW_MIN &&
+      options.customStockRange?.target !== undefined
+    ) {
+      stockRange.target = options.customStockRange.target;
+    } else if (
+      options.stockStatus === StockFilterType.ABOVE_MAX &&
+      options.customStockRange?.target !== undefined
+    ) {
+      stockRange.target = options.customStockRange.target;
     }
-    query = query.where('createdAt', '>=', startDate).where('createdAt', '<=', now);
-  } else if (options.startDate || options.endDate) {
-    if (options.startDate) {
-      query = query.where('createdAt', '>=', options.startDate);
-    }
-    if (options.endDate) {
-      const endOfDay = new Date(options.endDate);
-      endOfDay.setHours(23, 59, 59, 999);
-      query = query.where('createdAt', '<=', endOfDay);
-    }
+    query = filterByStock(query, options.stockStatus, stockRange);
   }
+  query = filterByExpectedOutOfStock(query, options.expectedOutOfStock);
+  query = filterByCreatedAt(query, options.createdAt);
+  query = filterByBrand(query, options.brandId);
+  query = filterByLocation(query, options.locationId);
+  query = filterByProductType(query, options.productType);
+  query = filterByDirectSales(query, options.directSales);
+  query = filterByStatus(query, options.isActive);
 
-  query = query.orderBy('createdAt', 'desc');
-
-  const snapshot = await query.get();
-  return snapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  })) as Product[];
-};
-
-// Filter By Brand
-export const filterProductsByBrand = async (options: BrandFilterOptions): Promise<Product[]> => {
-  let query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData> =
-    firestore().collection(COLLECTIONS.PRODUCTS);
-
-  if (options.brandId) {
-    query = query.where('brand', '==', options.brandId);
-  }
-
-  const snapshot = await query.get();
-  return snapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  })) as Product[];
-};
-
-// Find product has Direct Sales
-export const filterProductsByDirectSales = async (
-  filterType: DirectSalesFilter,
-  branchId?: string
-): Promise<Product[]> => {
-  let query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData> =
-    firestore().collection(COLLECTIONS.PRODUCTS);
-
-  if (branchId) {
-    query = query.where('branchSpecific', 'array-contains', branchId);
-  }
-
-  switch (filterType) {
-    case DirectSalesFilter.HAS_DIRECT_SALES:
-      query = query.where('directSales', '==', true);
-      break;
-    case DirectSalesFilter.NO_DIRECT_SALES:
-      query = query.where('directSales', '==', false);
-      break;
-    case DirectSalesFilter.ALL:
-    default:
-      break;
-  }
-
-  const snapshot = await query.get();
-  return snapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  })) as Product[];
-};
-
-// Find Product by Status
-export const filterProductsByStatus = async (
-  filterType: ProductStatusFilter,
-): Promise<Product[]> => {
-  let query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData> =
-    firestore().collection(COLLECTIONS.PRODUCTS);
-
-  switch (filterType) {
-    case ProductStatusFilter.ACTIVE:
-      query = query.where('isActive', '==', true);
-      break;
-    case ProductStatusFilter.INACTIVE:
-      query = query.where('isActive', '==', false);
-      break;
-    case ProductStatusFilter.ALL:
-    default:
-      break;
+  if (options.limit) {
+    query = query.limit(options.limit);
   }
 
   const snapshot = await query.get();
