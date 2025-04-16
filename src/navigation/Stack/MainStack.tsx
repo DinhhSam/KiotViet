@@ -6,9 +6,11 @@ import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
 import Header from '../../components/common/Header';
 
+import { ListOfGoods } from '@screens/main';
 
 export type DrawerParamList = {
   [routes.DASHBOARD]: undefined; 
+  [routes.LISTOFGOODS]: undefined;
 
 };
 
@@ -26,6 +28,7 @@ export const MainStack = () => {
     <>
       <Drawer.Navigator
         drawerContent={(props) => <LeftDrawerContent {...props} />}
+
         screenOptions={({ navigation }) => ({
           drawerStyle: { width: '70%' },
           headerShown: true,
@@ -51,3 +54,4 @@ export const MainStack = () => {
     </>
   );
 };
+

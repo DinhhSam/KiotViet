@@ -13,6 +13,7 @@ export const Dashboard = () => {
 
   return (
 
+
     <Container className="bg-gray-200">
       {/* Thêm Block này để đặt màu nền */}
       <Block className="flex-1 bg-gray-300">
@@ -35,5 +36,6 @@ export const Dashboard = () => {
         </ScrollView>
       </Block>
     </Container >
+
   );
 };
