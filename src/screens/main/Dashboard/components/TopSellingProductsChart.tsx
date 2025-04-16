@@ -1,13 +1,14 @@
-import React from 'react'; 
-import { Dimensions, TouchableOpacity } from 'react-native'; 
+import React from 'react';
+import { Dimensions, TouchableOpacity } from 'react-native';
 import { BarChart } from 'react-native-chart-kit';
 import { AbstractChartConfig } from 'react-native-chart-kit/dist/AbstractChart';
 import { BarChartProps } from 'react-native-chart-kit/dist/BarChart';
-import { ChartData } from 'react-native-chart-kit/dist/HelperTypes'; 
+import { ChartData } from 'react-native-chart-kit/dist/HelperTypes';
 import { MaterialIcons } from '@expo/vector-icons';
+import { colors } from '@themes';
 
 
-import { Block, Text } from '@components'; 
+import { Block, Text } from '@components';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -23,6 +24,35 @@ interface TopSellingProductsChartProps {
     currentSortFilter?: string;
     currentTimeFilter?: string;
 }
+const baseBlueColor = `rgba(0, 122, 255`;
+const filterTextBlue = '#007AFF';
+
+const defaultChartConfig: AbstractChartConfig = {
+    backgroundColor: colors.white,            
+    backgroundGradientFrom: colors.white,     
+    backgroundGradientTo: colors.white,       
+    decimalPlaces: 0,
+    color: (opacity = 1) => `${baseBlueColor}, ${opacity})`,
+    labelColor: (opacity = 1) => `rgba(50, 50, 50, ${opacity})`,
+    style: {
+        borderRadius: 16,
+    },
+    propsForLabels: {
+        fontSize: 9,
+    },
+    barPercentage: 0.6,
+    propsForBackgroundLines: {
+        strokeDasharray: '',
+        stroke: colors.gray[700] || '#E5E7EB', // Thay thế #e0e0e0
+        strokeWidth: 0.5
+    },
+    fillShadowGradientOpacity: 0,
+    fillShadowGradientFrom: colors.blue.ios,
+    fillShadowGradientTo: colors.blue.ios,
+    fillShadowGradientFromOpacity: 1,
+    fillShadowGradientToOpacity: 0,
+
+};
 
 // Dữ liệu mẫu
 const sampleChartData: ChartData = {
@@ -34,7 +64,7 @@ const sampleChartData: ChartData = {
 
 const TopSellingProductsChart: React.FC<TopSellingProductsChartProps> = ({
     title = 'TOP 10 HÀNG HÓA BÁN CHẠY',
-    width = screenWidth * 0.8, 
+    width = screenWidth * 0.8,
     height = 250,
     chartConfig,
     barChartProps,
@@ -43,37 +73,6 @@ const TopSellingProductsChart: React.FC<TopSellingProductsChartProps> = ({
     currentSortFilter = 'Theo số lượng',
     currentTimeFilter = '7 ngày qua',
 }) => {
-
-    const baseBlueColor = `rgba(0, 122, 255`;
-    const filterTextBlue = '#007AFF';
-
-    const defaultChartConfig: AbstractChartConfig = {
-        backgroundColor: '#ffffff',
-        backgroundGradientFrom: '#ffffff',
-        backgroundGradientTo: '#ffffff',
-        decimalPlaces: 0,
-        color: (opacity = 1) => `${baseBlueColor}, ${opacity})`,
-        labelColor: (opacity = 1) => `rgba(50, 50, 50, ${opacity})`,
-        style: {
-            borderRadius: 16, 
-        },
-        propsForLabels: {
-            fontSize: 9,
-        },
-        barPercentage: 0.6,
-        propsForBackgroundLines: {
-            strokeDasharray: '',
-            stroke: "#e0e0e0",
-            strokeWidth: 0.5
-        },
-        fillShadowGradientOpacity: 0,
-        fillShadowGradientFrom: `${baseBlueColor}, 1)`,
-        fillShadowGradientTo: `${baseBlueColor}, 1)`,
-        fillShadowGradientFromOpacity: 1, 
-        fillShadowGradientToOpacity: 0,     
-        
-    };
-
     const finalChartConfig = { ...defaultChartConfig, ...chartConfig };
 
     const renderFilters = () => (
@@ -82,19 +81,19 @@ const TopSellingProductsChart: React.FC<TopSellingProductsChartProps> = ({
                 className="flex-row items-center p-1 rounded"
                 onPress={onSortFilterPress}
             >
-                <Text type="medium14" className="text-blue-500 mr-1">
+                <Text type="bold12" className="text-blue-500 mr-1">
                     {currentSortFilter}
                 </Text>
-                <MaterialIcons name="keyboard-arrow-down" size={18} color={filterTextBlue} />
+                <MaterialIcons name="keyboard-arrow-down" size={18} color={colors.blue.ios} />
             </TouchableOpacity>
             <TouchableOpacity
                 className="flex-row items-center p-1 rounded"
                 onPress={onTimeRangeFilterPress}
             >
-                <Text type="medium14" className="text-blue-500 mr-1">
+                <Text type="bold12" className="text-blue-500 mr-1">
                     {currentTimeFilter}
                 </Text>
-                <MaterialIcons name="keyboard-arrow-down" size={18} color={filterTextBlue} />
+                <MaterialIcons name="keyboard-arrow-down" size={18} color={colors.blue.ios} />
             </TouchableOpacity>
         </Block>
     );
@@ -105,7 +104,7 @@ const TopSellingProductsChart: React.FC<TopSellingProductsChartProps> = ({
             {renderFilters()}
             <BarChart
                 data={sampleChartData}
-                width={width} 
+                width={width}
                 height={height}
                 chartConfig={finalChartConfig}
                 yAxisLabel=""
@@ -115,7 +114,7 @@ const TopSellingProductsChart: React.FC<TopSellingProductsChartProps> = ({
                 verticalLabelRotation={-30}
                 showBarTops={false}
                 withInnerLines={true}
-                style={{ paddingRight: 25 }} 
+                style={{ paddingRight: 25 }}
                 {...barChartProps}
             />
         </Block>

@@ -46,6 +46,10 @@ export const MainStack = () => {
           name={routes.DASHBOARD}
           component={Dashboard}   
         />
+        <Drawer.Screen
+          name={routes.LISTOFGOODS} 
+          component={ListOfGoods}   
+        />
       </Drawer.Navigator>
       <RightDrawerModal
         isVisible={isRightDrawerVisible}

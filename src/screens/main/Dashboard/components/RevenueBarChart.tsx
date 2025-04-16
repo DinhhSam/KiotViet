@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Dimensions, View, TouchableOpacity } from 'react-native';
+import { Dimensions, View, TouchableOpacity, StyleSheet } from 'react-native';
 import { BarChart } from "react-native-chart-kit";
+import { AbstractChartConfig } from 'react-native-chart-kit/dist/AbstractChart';
 import { Block, Text, Ripple } from '@components';
-import { metrics, colors } from '@themes';
-import { AntDesign, Ionicons } from '@expo/vector-icons'
+import { metrics, colors, spacing } from '@themes';
+import { AntDesign, Ionicons } from '@expo/vector-icons';
 import clsx from 'clsx';
 
 
@@ -18,7 +19,6 @@ const sampleRevenueData = [
   { day: '15', revenue: 14000000 },
 ];
 
-
 interface ChartKitDataFormat {
   labels: string[];
   datasets: [{ data: number[] }];
@@ -28,6 +28,24 @@ const screenWidth = Dimensions.get("window").width;
 const chartWidth = screenWidth - 32 - 16;
 
 type ActiveTab = 'day' | 'hour' | 'week';
+// Cấu hình giao diện biểu đồ
+const chartConfig = {
+  backgroundColor: colors.white,          
+  backgroundGradientFrom: colors.white,   
+  backgroundGradientTo: colors.white,     
+  decimalPlaces: 1,
+  color: (opacity = 1) => `rgba(236, 236, 236, ${opacity})`,
+  labelColor: (opacity = 1) => `rgba(102, 112, 133, ${opacity})`,
+  propsForDots: { r: "0", strokeWidth: "0" },
+  fillShadowGradient: colors.blue.ios,
+  fillShadowGradientOpacity: 1,
+  barPercentage: 0.6,
+  propsForBackgroundLines: {
+    stroke: colors.gray[200] || '#E5E7EB',
+    strokeDasharray: "",
+    strokeWidth: 1,
+  }
+};
 // Component biểu đồ
 export const RevenueBarChart = () => {
   const [chartKitData, setChartKitData] = useState<ChartKitDataFormat>({
@@ -79,31 +97,11 @@ export const RevenueBarChart = () => {
     console.log("Nhấn vào bộ lọc thời gian!");
   };
   const handleTabPress = (tab: ActiveTab) => {
-    if (tab === activeTab || loading) return; 
+    if (tab === activeTab || loading) return;
     setActiveTab(tab);
     console.log("Chuyển sang tab:", tab);
-};
-
-  // Cấu hình giao diện biểu đồ
-  const chartConfig = {
-    backgroundColor: "#ffffff",
-    backgroundGradientFrom: "#ffffff",
-    backgroundGradientTo: "#ffffff",
-    decimalPlaces: 1,
-    color: (opacity = 1) => `rgba(236, 236, 236, ${opacity})`, 
-    labelColor: (opacity = 1) => `rgba(102, 112, 133, ${opacity})`, 
-    propsForDots: { r: "0", strokeWidth: "0" },
-    fillShadowGradient: '#007AFF', 
-    fillShadowGradientOpacity: 1, 
-    barPercentage: 0.6, 
-    propsForBackgroundLines: { 
-      stroke: "#ECECEC", 
-      strokeDasharray: "", 
-      strokeWidth: 1,
-    }
   };
 
-  
   const formattedTotalRevenue = new Intl.NumberFormat('vi-VN').format(totalRevenue);
 
 
@@ -123,84 +121,84 @@ export const RevenueBarChart = () => {
         {/* Header Row */}
         <Block className="flex-row justify-between items-center mb-2">
           {/* Left Group */}
-          <Block className="flex-row items-center" style={{ gap: 4 }}>
+          <Block className="flex-row items-center gap-1" >
             <Text type="semiBold16" className="text-gray-800">DOANH THU THUẦN</Text>
-            <Ionicons name="arrow-forward-circle" size={18} color="#667085" />
+            <Ionicons name="arrow-forward-circle" size={18} color={colors.gray[600]} />
             <Text type="bold12" className="text-blue-600">{formattedTotalRevenue}</Text>
           </Block>
           {/* Right Group */}
           <TouchableOpacity onPress={handleFilterPress} className='flex-row items-center' style={{ gap: 4 }}>
             <Text type="bold12" className="text-blue-600">7 ngày qua</Text>
-            <AntDesign name="down" size={14} color="#667085" />
+            <AntDesign name="down" size={14} color={colors.gray[600]} />
           </TouchableOpacity>
         </Block>
 
         {/* Tabs */}
         <Block className="flex-row border-b border-gray-200">
-                    <Ripple
-                        onTap={() => handleTabPress('day')}
-                        disabled={loading} 
-                        className={clsx(
-                            "py-2 px-4 items-center", 
-                            activeTab === 'day' && "border-b-2 border-blue-600"
-                        )}
-                    >
-                        <Text
-                            type="medium14"
-                            className={clsx(
-                                activeTab === 'day' ? "text-blue-600" : "text-gray-500",
-                                loading && "opacity-50" 
-                            )}
-                        >
-                            Theo ngày
-                        </Text>
-                    </Ripple>
+          <Ripple
+            onTap={() => handleTabPress('day')}
+            disabled={loading}
+            className={clsx(
+              "py-2 px-4 items-center",
+              activeTab === 'day' && "border-b-2 border-blue-600"
+            )}
+          >
+            <Text
+              type="medium14"
+              className={clsx(
+                activeTab === 'day' ? "text-blue-600" : "text-gray-500",
+                loading && "opacity-50"
+              )}
+            >
+              Theo ngày
+            </Text>
+          </Ripple>
 
-                    <Ripple
-                        onTap={() => handleTabPress('hour')}
-                        disabled={loading}
-                        className={clsx(
-                            "py-2 px-4 items-center",
-                            activeTab === 'hour' && "border-b-2 border-blue-600"
-                        )}
-                    >
-                        <Text
-                            type="medium14"
-                            className={clsx(
-                                activeTab === 'hour' ? "text-blue-600" : "text-gray-500",
-                                loading && "opacity-50"
-                            )}
-                        >
-                            Theo giờ
-                        </Text>
-                    </Ripple>
+          <Ripple
+            onTap={() => handleTabPress('hour')}
+            disabled={loading}
+            className={clsx(
+              "py-2 px-4 items-center",
+              activeTab === 'hour' && "border-b-2 border-blue-600"
+            )}
+          >
+            <Text
+              type="medium14"
+              className={clsx(
+                activeTab === 'hour' ? "text-blue-600" : "text-gray-500",
+                loading && "opacity-50"
+              )}
+            >
+              Theo giờ
+            </Text>
+          </Ripple>
 
-                    <Ripple
-                        onTap={() => handleTabPress('week')}
-                        disabled={loading}
-                        className={clsx(
-                            "py-2 px-4 items-center",
-                            activeTab === 'week' && "border-b-2 border-blue-600"
-                        )}
-                    >
-                        <Text
-                            type="medium14"
-                            className={clsx(
-                                activeTab === 'week' ? "text-blue-600" : "text-gray-500",
-                                loading && "opacity-50"
-                            )}
-                        >
-                            Theo thứ
-                        </Text>
-                    </Ripple>
-                </Block>
-                 {/* --- End Tabs Section --- */}
-            </Block>
+          <Ripple
+            onTap={() => handleTabPress('week')}
+            disabled={loading}
+            className={clsx(
+              "py-2 px-4 items-center",
+              activeTab === 'week' && "border-b-2 border-blue-600"
+            )}
+          >
+            <Text
+              type="medium14"
+              className={clsx(
+                activeTab === 'week' ? "text-blue-600" : "text-gray-500",
+                loading && "opacity-50"
+              )}
+            >
+              Theo thứ
+            </Text>
+          </Ripple>
+        </Block>
+        {/* End Tabs */}
+      </Block>
       <BarChart
         style={{
         }}
         data={chartKitData}
-        width={chartWidth + 16} 
+        width={chartWidth + 16}
         height={220}
         yAxisLabel=""
         yAxisSuffix=" tr"
@@ -208,12 +206,12 @@ export const RevenueBarChart = () => {
         verticalLabelRotation={0}
         fromZero={true}
         showBarTops={false}
-        showValuesOnTopOfBars={false} 
-        withInnerLines={true} 
+        showValuesOnTopOfBars={false}
+        withInnerLines={true}
         withHorizontalLabels={true}
       />
 
-   
+
       <Block className="flex-row items-center justify-center pt-2 pb-4">
         <Block className="w-3 h-3 bg-blue-500 mr-2 rounded-sm"></Block>
         <Text type="regular12">THUẬN TIN</Text>

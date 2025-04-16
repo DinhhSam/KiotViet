@@ -25,7 +25,6 @@ interface ModalBoxProps extends ModalProps {
   onBackdropPress?: () => void;
   backdropStyle?: ViewStyle;
   containerStyle?: ViewStyle;
-  // em thêm vô đẻ hiện componets Filter 
   hideModal?: boolean;
   children: ReactNode;
 }
