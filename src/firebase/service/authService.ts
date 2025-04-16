@@ -21,3 +21,4 @@ export const signOut = async (): Promise<void> => {
 export const getCurrentUser = () => {
   return auth().currentUser;
 };
+
