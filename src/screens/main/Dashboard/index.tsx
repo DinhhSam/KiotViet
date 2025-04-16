@@ -1,24 +1,39 @@
 import { setLoginStatus } from '@reduxs';
 import { requestOpenDrawer } from '@services/NavigationService';
-import { Button, View } from 'react-native';
-import Layout from '@components/common/Layout';
+import { Button, ScrollView, View  } from 'react-native';
 import { useAppDispatch } from '@hooks';
+import { Container, Block } from '@components';
+import SalesSummaryCard from './components/SalesSummaryCard';
+import { RevenueBarChart } from './components/RevenueBarChart';
+import { RevenuePieChart } from './components/RevenuePieChart'; 
+import TopSellingProductsChart from './components/TopSellingProductsChart';
 
 export const Dashboard = () => {
   const dispatch = useAppDispatch();
 
   return (
-    
-      <View>
-        <Button
-          onPress={() => {
-            dispatch(setLoginStatus(false));
-          }}
-          title="Logout"
+
+    <Container className="bg-gray-200">
+      {/* Thêm Block này để đặt màu nền */}
+      <Block className="flex-1 bg-gray-300">
+        <ScrollView contentContainerClassName="p-4 gap-4">
+          {/* kết quả bán hàng hôm nay */}
+          <SalesSummaryCard />
+          {/* biểu đồ cột */}
+          <RevenueBarChart />
+          {/* Biều đồ tròn */}
+          <RevenuePieChart />
+          <TopSellingProductsChart
+          // Bạn vẫn có thể tùy chỉnh title, width, height, chartConfig nếu muốn
+          // title="Doanh số tuần này"
         />
 
-        <Button onPress={requestOpenDrawer} title="Open drawer" />
-      </View>
-   
+
+
+
+
+        </ScrollView>
+      </Block>
+    </Container >
   );
 };

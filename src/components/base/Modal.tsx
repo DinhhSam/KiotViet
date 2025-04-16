@@ -10,6 +10,7 @@ import {
   TouchableWithoutFeedback,
   ViewStyle,
 } from 'react-native';
+import { ModalProps as ReactNativeModalProps } from 'react-native';
 import { metrics } from '@themes'; 
 
 const { WIDTH, HEIGHT } = metrics;
@@ -24,6 +25,8 @@ interface ModalBoxProps extends ModalProps {
   onBackdropPress?: () => void;
   backdropStyle?: ViewStyle;
   containerStyle?: ViewStyle;
+  // em thêm vô đẻ hiện componets Filter 
+  hideModal?: boolean;
   children: ReactNode;
 }
 
@@ -35,6 +38,7 @@ export const Modal = ({
   backdropStyle,
   containerStyle,
   children,
+  hideModal,
   ...rest
 }: ModalBoxProps) => {
   const [modalShow, setModalShow] = useState(false);

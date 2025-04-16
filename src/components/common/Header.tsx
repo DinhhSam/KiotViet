@@ -11,64 +11,75 @@ import {
 } from '../../config/images'; 
 
 interface HeaderProps {
-  onMenuPress: () => void; // Hàm cho nút menu trái
-  onUserPress?: () => void; // Hàm cho nút user bên phải (có thể đặt tên khác)
+  onMenuPress: () => void; 
+  onUserPress?: () => void; 
 }
 
 const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
   return (
-    <View style={styles.header}>
-      {/* Nút 3 gạch để mở menu */}
-      <TouchableOpacity onPress={onMenuPress} style={styles.iconContainer}>
-        <Image source={menu} style={styles.icon} />
-      </TouchableOpacity>
-
-      {/* Logo ở giữa */}
-      <Image source={LOGO} style={styles.logo} />
-
-      {/* Các biểu tượng và thông tin phía bên phải */}
-      <View style={styles.rightSection}>
-        {/* Lựa chọn ngôn ngữ */}
-        <TouchableOpacity style={styles.languageContainer}>
-          <Image
-            source={vietNam}
-            style={styles.icon}
-          />
-          <Text style={styles.languageText}>Tiếng Việt</Text>
-          <Image
-            source={arrow}
-            style={styles.icon}
-          />
+    
+    <View style={styles.headerOuter}> 
+      <View style={styles.headerInner}> 
+        {/* Nút 3 gạch để mở menu */}
+        <TouchableOpacity onPress={onMenuPress} style={styles.iconContainer}>
+          <Image source={menu} style={styles.icon} />
         </TouchableOpacity>
 
-        {/* Địa điểm */}
-        <TouchableOpacity style={styles.iconContainer}>
-          <Image source={diachi} style={styles.icon} />
-        </TouchableOpacity>
+        {/* Logo ở giữa */}
+        <Image source={LOGO} style={styles.logo} />
 
-        {/* Email */}
-        <TouchableOpacity style={styles.iconContainer}>
-          <Image source={mail} style={styles.icon} />
-        </TouchableOpacity>
+        {/* Các biểu tượng và thông tin phía bên phải */}
+        <View style={styles.rightSection}>
+          {/* Lựa chọn ngôn ngữ */}
+          <TouchableOpacity style={styles.languageContainer}>
+            <Image
+              source={vietNam}
+              style={styles.icon}
+            />
+            <Text style={styles.languageText}>Tiếng Việt</Text>
+            <Image
+              source={arrow}
+              style={styles.icon}
+            />
+          </TouchableOpacity>
 
-        {/* User */}
-        {/* ---> GẮN onPress VÀO NÚT USER <--- */}
-        <TouchableOpacity onPress={onUserPress} style={styles.iconContainer}>
-          <Image source={use} style={styles.icon} />
-        </TouchableOpacity>
-      </View>
+          {/* Địa điểm */}
+          <TouchableOpacity style={styles.iconContainer}>
+            <Image source={diachi} style={styles.icon} />
+          </TouchableOpacity>
+
+          {/* Email */}
+          <TouchableOpacity style={styles.iconContainer}>
+            <Image source={mail} style={styles.icon} />
+          </TouchableOpacity>
+
+          {/* User */}
+          <TouchableOpacity onPress={onUserPress} style={styles.iconContainer}>
+            <Image source={use} style={styles.icon} />
+          </TouchableOpacity>
+        </View>
+      </View> 
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  header: {
-    height: 64,
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 16,
+  
+  headerOuter: {
+    height: 64, 
+    backgroundColor: '#D1D5DB'
+  },
+ 
+  headerInner: {
+    flex: 1, 
+    backgroundColor: '#ffffff', 
+    paddingHorizontal: 16,    
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderBottomLeftRadius: 16, 
+    borderBottomRightRadius: 16, 
+    overflow: 'hidden', 
   },
   iconContainer: {
     padding: 3,

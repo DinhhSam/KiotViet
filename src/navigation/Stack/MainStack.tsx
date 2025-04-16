@@ -1,40 +1,34 @@
 import React, { useState } from 'react';
 import { createDrawerNavigator } from '@react-navigation/drawer';
-import { NavigatorScreenParams } from '@react-navigation/native';
-import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 import routes from '@navigation/routes';
+import { Dashboard } from '@screens/main'; 
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
-import Header from '../../components/common/Header'; 
+import Header from '../../components/common/Header';
 
 
 export type DrawerParamList = {
-  [routes.MAIN]: NavigatorScreenParams<BottomTabParamList>; 
+  [routes.DASHBOARD]: undefined; 
+
 };
+
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
 
 export const MainStack = () => {
   const [isRightDrawerVisible, setIsRightDrawerVisible] = useState(false);
+
   const toggleRightDrawer = () => {
     setIsRightDrawerVisible(!isRightDrawerVisible);
   };
 
   return (
     <>
-    <Drawer.Navigator
-      drawerContent={(props) => <LeftDrawerContent {...props} />}
-      screenOptions={{
-        drawerStyle: {
-          width: '70%',
-         },
-         headerShown: true,
-      }}
-    >
-      <Drawer.Screen
-        name={routes.MAIN}
-        component={HomeContainer}
-        options={({ navigation }) => ({
+      <Drawer.Navigator
+        drawerContent={(props) => <LeftDrawerContent {...props} />}
+        screenOptions={({ navigation }) => ({
+          drawerStyle: { width: '70%' },
+          headerShown: true,
           header: (props) => (
             <Header
               onMenuPress={() => navigation.openDrawer()}
@@ -43,16 +37,17 @@ export const MainStack = () => {
           ),
           headerTitle: '',
         })}
+      >
+      
+        <Drawer.Screen
+          name={routes.DASHBOARD}
+          component={Dashboard}   
+        />
+      </Drawer.Navigator>
+      <RightDrawerModal
+        isVisible={isRightDrawerVisible}
+        onClose={toggleRightDrawer}
       />
-    </Drawer.Navigator>
-
-   
-    <RightDrawerModal
-      isVisible={isRightDrawerVisible} 
-      onClose={toggleRightDrawer}      
-    />
-   
-  </>
+    </>
   );
 };
-
