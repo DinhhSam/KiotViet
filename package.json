@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@notifee/react-native": "^9.1.8",
+    "@react-native-community/datetimepicker": "8.2.0",
     "@react-native-firebase/app": "^21.14.0",
     "@react-native-firebase/auth": "^21.14.0",
     "@react-native-firebase/firestore": "^21.14.0",
@@ -47,8 +48,8 @@
     "react": "18.3.1",
     "react-content-loader": "^7.0.2",
     "react-native": "0.76.7",
-    "react-native-chart-kit": "^6.12.0",
-    "react-native-dropdown-picker": "^5.4.6",
+    "react-native-document-picker": "^9.3.1",
+    "react-native-fs": "^2.20.0",
     "react-native-gesture-handler": "~2.20.2",
     "react-native-maps": "1.18.0",
     "react-native-mmkv": "2.12.2",

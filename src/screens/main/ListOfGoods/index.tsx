@@ -498,8 +498,59 @@ export const ListOfGoods = () => {
 
   return (
     <Block className="flex-1 bg-white">
-      <ProductHeader />
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={modalVisible}
+        onRequestClose={handleCancel}>
+        <Block className="flex-1 items-center justify-center bg-black/50">
+          <Block className="w-[300px] items-center rounded-lg bg-white p-5">
+            <Text type="bold12" className="mb-4 text-lg font-bold">
+              Nhập Tên File
+            </Text>
+            <TextInput
+              ref={textInputRef}
+              className="mb-5 w-full rounded-md border border-gray-300 p-3"
+              placeholder="Nhập tên file (không cần .xlsx)"
+              value={fileName}
+              onChangeText={setFileName}
+              onSubmitEditing={handleSubmitEditing}
+              returnKeyType="done"
+              blurOnSubmit={true}
+            />
+            <Block className="w-full flex-row justify-between">
+              <TouchableOpacity
+                className="w-[45%] items-center rounded-md bg-red-500 p-3"
+                onPress={handleCancel}>
+                <Text type="bold12" className="font-bold text-white">
+                  Hủy
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                className="w-[45%] items-center rounded-md bg-green-500 p-3"
+                onPress={handleConfirmExport}>
+                <Text type="bold12" className="font-bold text-white">
+                  Export
+                </Text>
+              </TouchableOpacity>
+            </Block>
+          </Block>
+        </Block>
+      </Modal>
+
+      <Block className="p-4">
+        <TouchableOpacity
+          className="flex-row items-center justify-center rounded bg-blue-500 px-4 py-2"
+          onPress={exportDataToExcel}>
+          <AntDesign name="download" size={18} color="#fff" />
+          <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
+            Export ra Excel
+          </Text>
+        </TouchableOpacity>
+      </Block>
+
       <Block className=" mt-2 flex-1">
+        <ProductHeader />
         <Table
           columns={columns}
           data={sortedProducts}
