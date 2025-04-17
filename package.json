@@ -72,7 +72,8 @@
     "redux-persist": "^6.0.0",
     "sonner-native": "^0.17.0",
     "xlsx": "^0.18.5",
-    "yup": "^1.6.1"
+    "yup": "^1.6.1",
+    "expo-document-picker": "~13.0.3"
   },
   "devDependencies": {
     "@babel/core": "^7.20.0",
