@@ -190,6 +190,26 @@ export const ListOfGoods = () => {
           console.log('URI thư mục được chọn trên iOS:', res.uri);
           let destinationPath = `${res.uri}/${finalFileName}`;
           console.log('Đường dẫn đích trên iOS:', destinationPath);
+
+          // Kiểm tra file trùng tên trên iOS
+          const fileExistsOnIOS = await RNFS.exists(destinationPath);
+          if (fileExistsOnIOS) {
+            await RNFS.unlink(tempFilePath);
+            Alert.alert(
+              'Trùng tên file',
+              `File "${finalFileName}" đã tồn tại trong thư mục đã chọn. Vui lòng đặt lại tên.`,
+              [
+                {
+                  text: 'OK',
+                  onPress: () => {
+                    setModalVisible(true); // Mở lại modal để nhập tên mới
+                  },
+                },
+              ]
+            );
+            return;
+          }
+
           await RNFS.copyFile(tempFilePath, destinationPath);
           console.log('Đã sao chép file trên iOS');
           await RNFS.unlink(tempFilePath);
@@ -199,15 +219,32 @@ export const ListOfGoods = () => {
       } else {
         // Trên Android, lưu mặc định vào thư mục Download
         const downloadPath = `${RNFS.DownloadDirectoryPath}/${finalFileName}`;
-        console.log('Lưu file vào thư mục Download trên Android:', downloadPath);
+        console.log('Kiểm tra file trong thư mục Download trên Android:', downloadPath);
+
+        // Kiểm tra file trùng tên trong thư mục Download
+        const fileExists = await RNFS.exists(downloadPath);
+        if (fileExists) {
+          await RNFS.unlink(tempFilePath);
+          Alert.alert(
+            'Trùng tên file',
+            `File "${finalFileName}" đã tồn tại trong thư mục Download. Vui lòng đặt lại tên.`,
+            [
+              {
+                text: 'OK',
+                onPress: () => {
+                  setModalVisible(true); // Mở lại modal để nhập tên mới
+                },
+              },
+            ]
+          );
+          return;
+        }
+
         await RNFS.copyFile(tempFilePath, downloadPath);
         console.log('Đã sao chép file trên Android');
         await RNFS.unlink(tempFilePath);
         console.log('Đã xóa file tạm trên Android');
-        Alert.alert(
-          'Thành công',
-          `File "${finalFileName}" đã được lưu vào thư mục Download.\nĐường dẫn: ${downloadPath}`
-        );
+        Alert.alert('Thành công', `File "${finalFileName}" đã được lưu vào thư mục Download.`);
       }
     } catch (error) {
       console.error('Lỗi chi tiết khi export file Excel:', error);
