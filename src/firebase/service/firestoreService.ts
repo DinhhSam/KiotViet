@@ -1,111 +1,137 @@
-import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDocs,
+  getDoc,
+  addDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  writeBatch,
+  onSnapshot,
+  query,
+  where,
+  DocumentData,
+  Firestore,
+  Query
+} from 'firebase/firestore';
 import { CollectionName } from '../collectionNames';
+import app from '../configs/firebaseConfig'; 
 
-//Lấy toàn bộ document trong một collection
-export const getCollection = async <T = FirebaseFirestoreTypes.DocumentData>(
+const db = getFirestore(app); 
+
+// Lấy toàn bộ document
+export const getCollection = async <T = DocumentData>(
   collectionName: CollectionName
 ): Promise<(T & { id: string })[]> => {
-  const snapshot = await firestore().collection(collectionName).get();
+  const snapshot = await getDocs(collection(db, collectionName));
   return snapshot.docs.map((doc) => ({
     id: doc.id,
     ...doc.data(),
   })) as (T & { id: string })[];
 };
 
-//Lấy một document theo ID
-export const getDocumentById = async <T = FirebaseFirestoreTypes.DocumentData>(
+// Lấy document theo ID
+export const getDocumentById = async <T = DocumentData>(
   collectionName: CollectionName,
   docId: string
 ): Promise<(T & { id: string }) | null> => {
-  const doc = await firestore().collection(collectionName).doc(docId).get();
-  return doc.exists ? ({ id: doc.id, ...doc.data() } as T & { id: string }) : null;
+  const docRef = doc(db, collectionName, docId);
+  const snap = await getDoc(docRef);
+  return snap.exists() ? ({ id: snap.id, ...snap.data() } as T & { id: string }) : null;
 };
 
-//Thêm document mới vào collection
+// Thêm document mới
 export const addDocument = async (
   collectionName: CollectionName,
-  data: FirebaseFirestoreTypes.DocumentData
+  data: DocumentData
 ): Promise<string> => {
-  const docRef = await firestore().collection(collectionName).add(data);
+  const docRef = await addDoc(collection(db, collectionName), data);
   return docRef.id;
 };
 
-//Cập nhật document theo ID
+// Tạo hoặc cập nhật document theo ID
+export const setDocument = async (
+  collectionName: CollectionName,
+  docId: string,
+  data: DocumentData,
+  merge = true
+): Promise<void> => {
+  const docRef = doc(db, collectionName, docId);
+  await setDoc(docRef, data, { merge });
+};
+
+// Cập nhật document
 export const updateDocument = async (
   collectionName: CollectionName,
   docId: string,
-  data: Partial<FirebaseFirestoreTypes.DocumentData>
+  data: Partial<DocumentData>
 ): Promise<void> => {
-  await firestore().collection(collectionName).doc(docId).update(data);
+  const docRef = doc(db, collectionName, docId);
+  await updateDoc(docRef, data);
 };
 
-//Xoá document theo ID
+// Xoá document
 export const deleteDocument = async (
   collectionName: CollectionName,
   docId: string
 ): Promise<void> => {
-  await firestore().collection(collectionName).doc(docId).delete();
+  const docRef = doc(db, collectionName, docId);
+  await deleteDoc(docRef);
 };
 
-//Ghi nhiều document vào collection
-export const batchWrite = async (operations: FirebaseFirestoreTypes.WriteBatch) => {
-  await operations.commit();
-};
-
-//Tạo một batch write cho việc thêm, sửa nhiều document
+// Ghi nhiều document (batch write)
 export const addOrUpdateDocuments = async (
   collectionName: CollectionName,
-  docs: { id?: string; data: FirebaseFirestoreTypes.DocumentData }[]
-) => {
-  const batch = firestore().batch();
-  docs.forEach((doc) => {
-    const docRef = doc.id
-      ? firestore().collection(collectionName).doc(doc.id)
-      : firestore().collection(collectionName).doc();
-    batch.set(docRef, doc.data);
+  docs: { id?: string; data: DocumentData }[]
+): Promise<void> => {
+  const batch = writeBatch(db);
+  docs.forEach((docItem) => {
+    const docRef = docItem.id
+      ? doc(db, collectionName, docItem.id)
+      : doc(collection(db, collectionName));
+    batch.set(docRef, docItem.data, { merge: true });
   });
-  await batchWrite(batch);
+  await batch.commit();
 };
-//truy vấn dữ liệu trong một collection
-export const queryCollection = async <T = FirebaseFirestoreTypes.DocumentData>(
+
+// Truy vấn collection
+export const queryCollection = async <T = DocumentData>(
   collectionName: CollectionName,
-  queryParams: { field: string; operator: FirebaseFirestoreTypes.WhereFilterOp; value: any }[]
+  queryParams: { field: string; operator: any; value: any }[]
 ): Promise<(T & { id: string })[]> => {
-  let query: FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData> =
-    firestore().collection(collectionName); 
+  let q: Query<DocumentData> = collection(db, collectionName);
   queryParams.forEach(({ field, operator, value }) => {
-    query = query.where(field, operator, value); 
+    q = query(q, where(field, operator, value));
   });
-  const snapshot = await query.get();
+  const snapshot = await getDocs(q);
   return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as (T & { id: string })[];
 };
 
-//Lắng nghe thay đổi của collection
+// Lắng nghe thay đổi collection
 export const subscribeCollection = <T = any>(
   collectionName: CollectionName,
   callback: (data: (T & { id: string })[]) => void
 ) => {
-  return firestore()
-    .collection(collectionName)
-    .onSnapshot((snapshot) => {
-      const data = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as (T & { id: string })[];
-      callback(data);
-    });
+  const colRef = collection(db, collectionName);
+  return onSnapshot(colRef, (snapshot) => {
+    const data = snapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data(),
+    })) as (T & { id: string })[];
+    callback(data);
+  });
 };
 
-//Lắng nghe thay đổi của document theo ID
+// Lắng nghe thay đổi document
 export const subscribeDocument = <T = any>(
   collectionName: CollectionName,
   docId: string,
   callback: (data: (T & { id: string }) | null) => void
 ) => {
-  return firestore()
-    .collection(collectionName)
-    .doc(docId)
-    .onSnapshot((doc) => {
-      callback(doc.exists ? ({ id: doc.id, ...doc.data() } as T & { id: string }) : null);
-    });
+  const docRef = doc(db, collectionName, docId);
+  return onSnapshot(docRef, (docSnap) => {
+    callback(docSnap.exists() ? ({ id: docSnap.id, ...docSnap.data() } as T & { id: string }) : null);
+  });
 };
