@@ -3,7 +3,6 @@ import { requestOpenDrawer } from '@services/NavigationService';
 import { Button, View } from 'react-native';
 import Layout from '@components/common/Layout';
 import { useAppDispatch } from '@hooks';
-
 export const Dashboard = () => {
   const dispatch = useAppDispatch();
 
