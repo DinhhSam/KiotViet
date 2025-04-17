@@ -107,7 +107,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Thiết lập giá',
-          onPress: () => console.log('Thiết lập giá'),
+          onPress: () => navigateTo(routes.PRICESETTINGSSCREEN),
         },
         {
           key: 'item-hanghoa-kiemkho',
