@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import routes from '@navigation/routes';
-import { Dashboard } from '@screens/main'; 
+import { ListOfGoods, Account, Dashboard } from '@screens/main'; 
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
 import Header from '../../components/common/Header';
-import { ListOfGoods, Account } from '@screens/main';
 import { NavigatorScreenParams } from '@react-navigation/native';
 import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 
