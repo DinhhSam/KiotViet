@@ -4,8 +4,8 @@ import { Block, Text } from '@components';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, spacing } from '@themes';
 import clsx from 'clsx';
-import { formatDistanceToNow } from 'date-fns';
-import { vi } from 'date-fns/locale';
+import { formatRelativeTime } from '@utils/dateTime';
+import { formatCurrency } from '@utils/helper';
 
 // Interface và Data Sample 
 interface Activity {
@@ -33,19 +33,6 @@ const sampleActivities: Activity[] = [
     { id: '14', type: 'inventory_check', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000), actionText: 'thực hiện kiểm hàng' },
     { id: '15', type: 'sale', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000), value: 99000, actionText: 'bán đơn hàng' },
 ];
-const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('vi-VN').format(value);
-};
-const formatRelativeTime = (date: Date) => {
-    try {
-        return formatDistanceToNow(date, { addSuffix: true, locale: vi });
-    } catch (error) {
-        console.error("Error formatting date:", date, error);
-        return "Thời gian không xác định"; 
-    }
-};
-
-
 interface ActivityItemProps {
     activity: Activity;
     isLast: boolean;

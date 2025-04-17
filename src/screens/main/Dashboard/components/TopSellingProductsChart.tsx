@@ -1,36 +1,34 @@
-import React from 'react';
-import { Dimensions, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { Dimensions, StyleSheet, View, ActivityIndicator } from 'react-native';
 import { BarChart } from 'react-native-chart-kit';
 import { AbstractChartConfig } from 'react-native-chart-kit/dist/AbstractChart';
 import { BarChartProps } from 'react-native-chart-kit/dist/BarChart';
 import { ChartData } from 'react-native-chart-kit/dist/HelperTypes';
-import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '@themes';
-
-
+import { colors, spacing } from '@themes';
+import { FilterDropdown } from '@screens/main/Dashboard/components/FilterDropdown';
 import { Block, Text } from '@components';
 
 const screenWidth = Dimensions.get('window').width;
 
+const cardHorizontalPadding = spacing.xvi * 2;
+const chartWidth = screenWidth - cardHorizontalPadding;
+
+
+const sortFilterOptions = ["Theo số lượng", "Theo doanh thu"];
+const timeFilterOptions = ["Hôm nay", "Hôm qua", "7 ngày qua", "Tháng này", "Tháng trước"];
+
 // Interface props 
 interface TopSellingProductsChartProps {
     title?: string;
-    width?: number;
-    height?: number;
     chartConfig?: AbstractChartConfig;
     barChartProps?: Omit<BarChartProps, 'data' | 'width' | 'height' | 'chartConfig'>;
-    onSortFilterPress?: () => void;
-    onTimeRangeFilterPress?: () => void;
-    currentSortFilter?: string;
-    currentTimeFilter?: string;
 }
-const baseBlueColor = `rgba(0, 122, 255`;
-const filterTextBlue = '#007AFF';
 
+const baseBlueColor = `rgba(0, 122, 255`;
 const defaultChartConfig: AbstractChartConfig = {
-    backgroundColor: colors.white,            
-    backgroundGradientFrom: colors.white,     
-    backgroundGradientTo: colors.white,       
+    backgroundColor: colors.white,
+    backgroundGradientFrom: colors.white,
+    backgroundGradientTo: colors.white,
     decimalPlaces: 0,
     color: (opacity = 1) => `${baseBlueColor}, ${opacity})`,
     labelColor: (opacity = 1) => `rgba(50, 50, 50, ${opacity})`,
@@ -43,7 +41,7 @@ const defaultChartConfig: AbstractChartConfig = {
     barPercentage: 0.6,
     propsForBackgroundLines: {
         strokeDasharray: '',
-        stroke: colors.gray[700] || '#E5E7EB', // Thay thế #e0e0e0
+        stroke: colors.gray[700] || '#E5E7EB', 
         strokeWidth: 0.5
     },
     fillShadowGradientOpacity: 0,
@@ -64,61 +62,98 @@ const sampleChartData: ChartData = {
 
 const TopSellingProductsChart: React.FC<TopSellingProductsChartProps> = ({
     title = 'TOP 10 HÀNG HÓA BÁN CHẠY',
-    width = screenWidth * 0.8,
-    height = 250,
-    chartConfig,
+    chartConfig: customChartConfig,
     barChartProps,
-    onSortFilterPress,
-    onTimeRangeFilterPress,
-    currentSortFilter = 'Theo số lượng',
-    currentTimeFilter = '7 ngày qua',
 }) => {
-    const finalChartConfig = { ...defaultChartConfig, ...chartConfig };
+    const [selectedSortFilter, setSelectedSortFilter] = useState(sortFilterOptions[0]);
+    const [selectedTimeFilter, setSelectedTimeFilter] = useState(timeFilterOptions[2]);
+    const [currentChartData, setCurrentChartData] = useState<ChartData>(sampleChartData);
+    const [loading, setLoading] = useState(false); 
+    const finalChartConfig = { ...defaultChartConfig, ...customChartConfig };
 
-    const renderFilters = () => (
-        <Block className="flex-row justify-between w-[90%] mb-3">
-            <TouchableOpacity
-                className="flex-row items-center p-1 rounded"
-                onPress={onSortFilterPress}
-            >
-                <Text type="bold12" className="text-blue-500 mr-1">
-                    {currentSortFilter}
-                </Text>
-                <MaterialIcons name="keyboard-arrow-down" size={18} color={colors.blue.ios} />
-            </TouchableOpacity>
-            <TouchableOpacity
-                className="flex-row items-center p-1 rounded"
-                onPress={onTimeRangeFilterPress}
-            >
-                <Text type="bold12" className="text-blue-500 mr-1">
-                    {currentTimeFilter}
-                </Text>
-                <MaterialIcons name="keyboard-arrow-down" size={18} color={colors.blue.ios} />
-            </TouchableOpacity>
-        </Block>
-    );
+    useEffect(() => {
+        console.log(`[TopSelling] Filters changed: Sort=${selectedSortFilter}, Time=${selectedTimeFilter}`);
+        setLoading(true);
+        const timer = setTimeout(() => {
+            const newData = sampleChartData.datasets[0].data.map(d =>
+                selectedSortFilter === "Theo doanh thu" ? d * 1.1 : d * 0.9
+            ).map(d => Math.max(0, Math.floor(d))); 
+
+            setCurrentChartData(prev => ({ ...prev, datasets: [{ ...prev.datasets[0], data: newData }] }));
+            setLoading(false);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [selectedSortFilter, selectedTimeFilter]);
 
     return (
-        <Block className="bg-white items-center py-4 px-1 rounded-lg my-2 shadow">
-            <Text type="semiBold16" className="mb-1 text-gray-800">{`${title} (${currentTimeFilter})`}</Text>
-            {renderFilters()}
-            <BarChart
-                data={sampleChartData}
-                width={width}
-                height={height}
-                chartConfig={finalChartConfig}
-                yAxisLabel=""
-                yAxisSuffix=""
-                fromZero={true}
-                showValuesOnTopOfBars={true}
-                verticalLabelRotation={-30}
-                showBarTops={false}
-                withInnerLines={true}
-                style={{ paddingRight: 25 }}
-                {...barChartProps}
-            />
+        <Block className="bg-white items-center py-4 px-4 rounded-lg my-2 shadow">
+            {/* Tiêu đề */}
+            <Text type="semiBold16" className="mb-3 text-gray-800 text-center">
+                {`${title} (${selectedTimeFilter.toUpperCase()})`}
+            </Text>
+
+            <Block className="flex-row justify-between w-full mb-3 px-1">
+                <FilterDropdown
+                    options={sortFilterOptions}
+                    selectedValue={selectedSortFilter}
+                    onSelect={setSelectedSortFilter}
+                    iconColor={colors.black}
+                    triggerTextStyle={styles.filterTriggerText}
+                />
+                <FilterDropdown
+                    options={timeFilterOptions}
+                    selectedValue={selectedTimeFilter}
+                    onSelect={setSelectedTimeFilter}
+                    iconColor={colors.black}
+                    triggerTextStyle={styles.filterTriggerText}
+                />
+            </Block>
+
+            {/* Khu vực biểu đồ / loading */}
+            {loading ? (
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" color={colors.blue[500] || '#007AFF'} />
+                </View>
+            ) : (
+                <View style={styles.chartContainer}>
+                    <BarChart
+                        data={currentChartData} 
+                        width={chartWidth}     
+                        height={250}           
+                        chartConfig={finalChartConfig}
+                        yAxisLabel=""
+                        yAxisSuffix=""
+                        fromZero={true}
+                        showValuesOnTopOfBars={true}
+                        verticalLabelRotation={-30}
+                        showBarTops={false}
+                        withInnerLines={true}
+                        style={styles.chartStyle} 
+                        {...barChartProps}
+                    />
+                </View>
+            )}
         </Block>
     );
 };
+const styles = StyleSheet.create({
+    filterTriggerText: {
+        color: colors.blue[500] || '#007AFF', 
+        fontWeight: '500', 
+    },
+    loadingContainer: {
+        height: 250, 
+        width: chartWidth, 
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    chartContainer: {
+        width: '100%', 
+    },
+    chartStyle: {
+        alignSelf: 'center',
+        paddingRight: spacing.iii, 
+    }
+});
 
 export default TopSellingProductsChart;
