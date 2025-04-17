@@ -545,7 +545,7 @@ export const ListOfGoods = () => {
         </TouchableOpacity>
       </Block>
 
-      <Block className="mt-2 flex-1">
+      <Block className=" mt-2 flex-1">
         <Table
           columns={columns}
           data={sortedProducts}

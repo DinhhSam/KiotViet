@@ -1,22 +1,27 @@
 import React, { useState } from 'react';
 import { createDrawerNavigator } from '@react-navigation/drawer';
-import { NavigatorScreenParams } from '@react-navigation/native';
-import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 import routes from '@navigation/routes';
+import { ListOfGoods, Account, Dashboard } from '@screens/main'; 
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
 import Header from '../../components/common/Header';
-import { ListOfGoods } from '@screens/main';
+import { NavigatorScreenParams } from '@react-navigation/native';
+import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 
+
+// Define types for drawer navigation
 export type DrawerParamList = {
-  [routes.MAIN]: NavigatorScreenParams<BottomTabParamList>;
+  [routes.DASHBOARD]: undefined; 
   [routes.LISTOFGOODS]: undefined;
+  [routes.ACCOUNT]: undefined;
 };
+
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
 
 export const MainStack = () => {
   const [isRightDrawerVisible, setIsRightDrawerVisible] = useState(false);
+
   const toggleRightDrawer = () => {
     setIsRightDrawerVisible(!isRightDrawerVisible);
   };
@@ -25,35 +30,58 @@ export const MainStack = () => {
     <>
       <Drawer.Navigator
         drawerContent={(props) => <LeftDrawerContent {...props} />}
-        screenOptions={{
-          drawerStyle: {
-            width: '70%',
-          },
+
+        screenOptions={({ navigation }) => ({
+          drawerStyle: { width: '70%' },
           headerShown: true,
-        }}>
+          header: (props) => (
+            <Header
+              onMenuPress={() => navigation.openDrawer()}
+              onUserPress={toggleRightDrawer}
+            />
+          ),
+          headerTitle: '',
+        })}
+      >
+      
         <Drawer.Screen
-          name={routes.MAIN}
-          component={HomeContainer}
-          options={({ navigation }) => ({
-            header: (props) => (
-              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
-            ),
-            headerTitle: '',
-          })}
+          name={routes.DASHBOARD}
+          component={Dashboard}   
         />
+
         <Drawer.Screen
           name={routes.LISTOFGOODS}
           component={ListOfGoods}
           options={({ navigation }) => ({
-            header: (props) => (
-              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            header: () => (
+              <Header
+                onMenuPress={() => navigation.openDrawer()}
+                onUserPress={toggleRightDrawer}
+              />
+            ),
+            headerTitle: '',
+          })}
+        />
+
+        <Drawer.Screen
+          name={routes.ACCOUNT}
+          component={Account}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header
+                onMenuPress={() => navigation.openDrawer()}
+                onUserPress={toggleRightDrawer}
+              />
             ),
             headerTitle: '',
           })}
         />
       </Drawer.Navigator>
-
-      <RightDrawerModal isVisible={isRightDrawerVisible} onClose={toggleRightDrawer} />
+      <RightDrawerModal
+        isVisible={isRightDrawerVisible}
+        onClose={toggleRightDrawer}
+      />
     </>
   );
 };
+
