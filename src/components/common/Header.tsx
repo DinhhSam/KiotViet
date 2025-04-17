@@ -6,8 +6,8 @@ import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 
 interface HeaderProps {
-  onMenuPress: () => void;
-  onUserPress?: () => void;
+  onMenuPress: () => void; 
+  onUserPress?: () => void; 
 }
 
 const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
@@ -81,3 +81,4 @@ const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
 };
 
 export default Header;
+
