@@ -15,6 +15,7 @@ import { ListOfGoods, Account } from '@screens/main';
 export type DrawerParamList = {
   [routes.MAIN]: NavigatorScreenParams<BottomTabParamList>;
   [routes.LISTOFGOODS]: undefined;
+  [routes.ACCOUNT]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
