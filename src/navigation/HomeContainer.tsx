@@ -28,7 +28,6 @@ const HomeContainer = () => {
         <Tab.Screen name={routes.DASHBOARD} component={Dashboard} />
         <Tab.Screen name={routes.SETTINGS} component={Setting} />
         <Tab.Screen name={routes.NOTIFICATIONS} component={Notification} />
-        <Tab.Screen name={routes.ACCOUNT} component={Account} />
       </Tab.Navigator>
     </Suspense>
   );

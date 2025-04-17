@@ -10,14 +10,13 @@ import {
   Keyboard,
   TouchableWithoutFeedback,
 } from 'react-native';
-import Checkbox from 'expo-checkbox';
 import clsx from 'clsx';
 import {
   imgaquanly,
   imgbanhang,
   imgBackground,
   LOGO,
-  vietNam
+  vietNam,
 } from '@config/images';
 import {
   Block,
@@ -26,14 +25,11 @@ import {
   Button as CustomButton,
   Image,
   Container,
+  CheckBox,
 } from '@components';
 import { useAppDispatch } from '@hooks';
 import { setLoginStatus } from '@reduxs';
-import { cssInterop } from 'nativewind';
-
-cssInterop(Checkbox, {
-  className: 'style',
-});
+import React from 'react';
 
 export const LoginScreen = () => {
   const dispatch = useAppDispatch();
@@ -114,20 +110,13 @@ export const LoginScreen = () => {
                   </Block>
 
                   <Block className="flex-row justify-between items-center mb-2">
-                    <Pressable
-                      onPress={() => setRememberMe(!rememberMe)}
-                      className="flex-row items-center gap-2"
-                    >
-                      <Checkbox
-                        value={rememberMe}
-                        onValueChange={setRememberMe}
-                        color={rememberMe ? '#2563eb' : undefined}
-                        className="w-5 h-5"
-                      />
-                      <Text type="regular14" className="text-gray-700">
-                        Duy trì đăng nhập
-                      </Text>
-                    </Pressable>
+                    <CheckBox
+                      value={rememberMe}
+                      onValueChange={() => setRememberMe(!rememberMe)}
+                      label="Duy trì đăng nhập"
+                      labelClassName="text-gray-700 text-[14px]"
+                      showLabel={true}
+                    />
 
                     <TouchableOpacity
                       onPress={() => {
@@ -277,10 +266,7 @@ export const LoginScreen = () => {
                   Hỗ trợ: 1900 6522
                 </Text>
                 <TouchableOpacity className="flex-row items-center mt-2">
-                  <Image
-                    source={vietNam}
-                    className="w-5 h-5 mr-2"
-                  />
+                  <Image source={vietNam} className="w-5 h-5 mr-2" />
                   <Text className="text-white" type="regular12">
                     Tiếng Việt
                   </Text>
