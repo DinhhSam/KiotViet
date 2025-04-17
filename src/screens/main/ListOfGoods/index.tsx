@@ -373,7 +373,7 @@ export const ListOfGoods = () => {
           {row?.type && (
             <>
               <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-                Loại hạng: {row.type}
+                Loại hàng: {row.type}
               </Text>
               <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </>
