@@ -1,6 +1,7 @@
 import { setLoginStatus } from '@reduxs';
 import { requestOpenDrawer } from '@services/NavigationService';
 import { Button, ScrollView, View  } from 'react-native';
+import React from 'react';
 import { useAppDispatch } from '@hooks';
 import { Container, Block } from '@components';
 import SalesSummaryCard from './components/SalesSummaryCard';
@@ -13,8 +14,6 @@ export const Dashboard = () => {
   const dispatch = useAppDispatch();
 
   return (
-
-
     <Container className="bg-gray-200">
       {/* Thêm Block này để đặt màu nền */}
       <Block className="flex-1 bg-gray-300">
