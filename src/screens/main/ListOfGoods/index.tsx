@@ -8,13 +8,12 @@ import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import Entypo from '@expo/vector-icons/Entypo';
-
-import * as XLSX from 'xlsx';
-import RNFS from 'react-native-fs';
-import DocumentPicker from 'react-native-document-picker';
-
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ProductHeader } from '@components';
+import * as XLSX from 'xlsx';
+import RNFS from 'react-native-fs';
+import DocumentPicker from '@react-native-documents/picker';
+import Share from 'react-native-share';
 
 // Hàm tạo dữ liệu sản phẩm mẫu
 const generateProducts = (count: number) => {
@@ -96,7 +95,7 @@ export const ListOfGoods = () => {
     if (sortState.star === 'asc') {
       updatedProducts.sort((a, b) => a.id.localeCompare(b.id));
     } else if (sortState.star === 'desc') {
-      updatedProducts.sort((a, b) => b.id.localeCompare(b.id));
+      updatedProducts.sort((a, b) => b.id.localeCompare(a.id));
     } else if (sortState.star === 'favoritesFirst') {
       updatedProducts.sort((a, b) => {
         const aIsFavorite = favorites.includes(a.id) ? -1 : 1;
@@ -187,21 +186,20 @@ export const ListOfGoods = () => {
       console.log('Đã ghi file tạm thành công');
 
       if (Platform.OS === 'ios') {
-        // Trên iOS, mở DocumentPicker để chọn thư mục
-        console.log('Mở DocumentPicker để chọn thư mục trên iOS...');
-        const res = await DocumentPicker.pickDirectory();
-        if (res.uri) {
-          console.log('URI thư mục được chọn trên iOS:', res.uri);
-          let destinationPath = `${res.uri}/${finalFileName}`;
-          console.log('Đường dẫn đích trên iOS:', destinationPath);
+        // Kiểm tra nếu đang chạy trên simulator
+        const isSimulator = !!((await RNFS.exists('/Applications')) === false); // Phát hiện simulator
 
-          // Kiểm tra file trùng tên trên iOS
+        if (isSimulator) {
+          console.log('Đang chạy trên iOS simulator, lưu file vào DocumentDirectoryPath...');
+          const destinationPath = `${RNFS.DocumentDirectoryPath}/${finalFileName}`;
+
+          // Kiểm tra file trùng tên
           const fileExistsOnIOS = await RNFS.exists(destinationPath);
           if (fileExistsOnIOS) {
             await RNFS.unlink(tempFilePath);
             Alert.alert(
               'Trùng tên file',
-              `File "${finalFileName}" đã tồn tại trong thư mục đã chọn. Vui lòng đặt lại tên.`,
+              `File "${finalFileName}" đã tồn tại trong DocumentDirectory. Vui lòng đặt lại tên.`,
               [
                 {
                   text: 'OK',
@@ -215,10 +213,26 @@ export const ListOfGoods = () => {
           }
 
           await RNFS.copyFile(tempFilePath, destinationPath);
-          console.log('Đã sao chép file trên iOS');
+          console.log('Đã sao chép file trên iOS simulator');
           await RNFS.unlink(tempFilePath);
           console.log('Đã xóa file tạm trên iOS');
-          Alert.alert('Thành công', `File "${finalFileName}" đã được lưu.`);
+          Alert.alert(
+            'Thành công',
+            `File "${finalFileName}" đã được lưu vào DocumentDirectory trên simulator.`
+          );
+        } else {
+          // Trên thiết bị thực iOS, sử dụng Share để chia sẻ file
+          const shareOptions = {
+            url: `file://${tempFilePath}`,
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            filename: finalFileName,
+          };
+
+          await Share.open(shareOptions);
+          console.log('Đã mở menu chia sẻ trên iOS');
+          await RNFS.unlink(tempFilePath);
+          console.log('Đã xóa file tạm trên iOS');
+          Alert.alert('Thành công', `File "${finalFileName}" đã được lưu hoặc chia sẻ.`);
         }
       } else {
         // Trên Android, lưu mặc định vào thư mục Download
@@ -252,7 +266,7 @@ export const ListOfGoods = () => {
       }
     } catch (error) {
       console.error('Lỗi chi tiết khi export file Excel:', error);
-      if (DocumentPicker.isCancel(error)) {
+      if (error.message.includes('User did not share')) {
         const fileToDelete = customFileName.endsWith('.xlsx')
           ? customFileName
           : `${customFileName}.xlsx`;
@@ -549,7 +563,7 @@ export const ListOfGoods = () => {
         </TouchableOpacity>
       </Block>
 
-      <Block className=" mt-2 flex-1">
+      <Block className="mt-2 flex-1">
         <ProductHeader />
         <Table
           columns={columns}
