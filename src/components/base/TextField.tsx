@@ -52,7 +52,7 @@ const CustomTextField = ({
     return (
       <Block
         className={clsx(
-          'flex-row gap-3 rounded-lg border border-gray-300 px-3',
+          'flex-row gap-3 rounded-lg px-3',
           `items-${inputAlignItems} ${styleWithIcon} ${containerClassName}`
         )}>
         {leftIcon && _renderIcon(false)}
