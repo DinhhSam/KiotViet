@@ -1,8 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { Block, Text, Table } from '@components';
 import { TableColumns } from './components/colums';
-import Layout from '@components/common/Layout';
-import Header from '@components/common/Header';
 import { Alert, TouchableOpacity, Image, Platform, Modal, TextInput, Keyboard } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -12,13 +10,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ProductHeader } from '@components';
 import * as XLSX from 'xlsx';
 import RNFS from 'react-native-fs';
-import DocumentPicker from '@react-native-documents/picker';
 import Share from 'react-native-share';
+import * as DocumentPicker from 'expo-document-picker';
 
 // Hàm tạo dữ liệu sản phẩm mẫu
 const generateProducts = (count: number) => {
   const products = [];
-  for (let i = 1; i <= count; i++) {
+  for (let i = 120; i <= count; i++) {
     products.push({
       id: `SP1251152${i}`,
       name: `PRODUCT ${i}`,
@@ -45,8 +43,8 @@ const generateProducts = (count: number) => {
   return products;
 };
 
-// Tạo products một lần duy nhất
-const initialProducts = generateProducts(1000);
+// Tạo products ban đầu
+let initialProducts = generateProducts(1000);
 
 export const ListOfGoods = () => {
   const [selected, setSelected] = useState<string[]>([]);
@@ -62,9 +60,10 @@ export const ListOfGoods = () => {
     salePrice: 'none',
     star: 'none',
   });
-  const [modalVisible, setModalVisible] = useState(false);
-  const [fileName, setFileName] = useState('');
-  const textInputRef = useRef<TextInput>(null);
+  const [exportModalVisible, setExportModalVisible] = useState(false); // Modal cho export
+  const [fileName, setFileName] = useState(''); // Tên file export
+  const [products, setProducts] = useState(initialProducts); // State để quản lý danh sách sản phẩm
+  const exportInputRef = useRef<TextInput>(null);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
@@ -90,7 +89,7 @@ export const ListOfGoods = () => {
   };
 
   const sortedProducts = useMemo(() => {
-    let updatedProducts = [...initialProducts];
+    let updatedProducts = [...products];
 
     if (sortState.star === 'asc') {
       updatedProducts.sort((a, b) => a.id.localeCompare(b.id));
@@ -123,10 +122,10 @@ export const ListOfGoods = () => {
     }
 
     return updatedProducts;
-  }, [sortState, favorites]);
+  }, [sortState, favorites, products]);
 
   const columns = TableColumns({
-    products: initialProducts,
+    products: products,
     selected,
     favorites,
     toggleSelect,
@@ -134,6 +133,80 @@ export const ListOfGoods = () => {
     handleSort,
     sortState,
   });
+
+  // Hàm import file Excel sử dụng expo-document-picker
+  const handleImportExcel = async () => {
+    try {
+      // Mở giao diện chọn file với expo-document-picker
+      const result = await DocumentPicker.getDocumentAsync({
+        type: [
+          'application/vnd.ms-excel', // .xls
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // .xlsx
+        ],
+        copyToCacheDirectory: true, // Đảm bảo file được sao chép vào bộ nhớ cache để đọc
+      });
+
+      // Kiểm tra nếu người dùng hủy chọn file
+      if (!result.assets || result.canceled) {
+        Alert.alert('Hủy', 'Bạn đã hủy chọn file.');
+        return;
+      }
+
+      const file = result.assets[0];
+      const fileUri = file.uri;
+      console.log('File URI:', fileUri);
+
+      // Đọc nội dung file
+      let fileContent;
+      if (Platform.OS === 'android' || Platform.OS === 'ios') {
+        fileContent = await RNFS.readFile(fileUri, 'base64');
+      } else {
+        throw new Error('Nền tảng không được hỗ trợ để đọc file.');
+      }
+
+      // Chuyển nội dung file thành workbook
+      const workbook = XLSX.read(fileContent, { type: 'base64' });
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+      console.log('Dữ liệu từ file Excel:', jsonData);
+
+      // Ánh xạ dữ liệu từ file Excel vào cấu trúc sản phẩm
+      const importedProducts = jsonData.map((item: any) => ({
+        id: item.ID || `SP${Math.random().toString(36).substr(2, 9)}`,
+        name: item.Name || 'Unnamed Product',
+        salePrice: Number(item.SalePrice) || 0,
+        capitalPrice: Number(item.CapitalPrice) || 0,
+        costPrice: Number(item.CostPrice) || 0,
+        stock: Number(item.Stock) || 0,
+        createdAt: item.CreatedAt || new Date().toISOString(),
+        outOfStockDate: item.OutOfStockDate || '---',
+        image:
+          item.Image || 'https://cdn-app.kiotviet.vn/retailler/Content/img/default-product.png',
+        group: item.Group || 'Chưa phân nhóm',
+        type: item.Type || 'Hàng hóa',
+        note: item.Note || '',
+        stockLimit: item.StockLimit || '0 > 999,999,999',
+        weight: item.Weight || '0kg',
+        supplier: item.Supplier || '',
+        position: item.Position || '',
+        brand: item.Brand || '',
+        description: item.Description || '',
+        isDirectSale: item.IsDirectSale === 'Yes' ? true : false,
+        isPointAccumulated: item.IsPointAccumulated === 'Yes' ? true : false,
+      }));
+
+      console.log('Sản phẩm đã ánh xạ:', importedProducts.length);
+
+      // Cập nhật danh sách sản phẩm
+      setProducts(importedProducts);
+      Alert.alert('Thành công', `Đã import ${importedProducts.length} sản phẩm từ file Excel.`);
+    } catch (error) {
+      console.error('Lỗi khi import file Excel:', error);
+      Alert.alert('Lỗi', `Không thể import file Excel: ${error.message}`);
+    }
+  };
 
   const handleExportWithFileName = async (customFileName: string) => {
     let tempFilePath = '';
@@ -186,28 +259,19 @@ export const ListOfGoods = () => {
       console.log('Đã ghi file tạm thành công');
 
       if (Platform.OS === 'ios') {
-        // Kiểm tra nếu đang chạy trên simulator
-        const isSimulator = !!((await RNFS.exists('/Applications')) === false); // Phát hiện simulator
+        const isSimulator = !!((await RNFS.exists('/Applications')) === false);
 
         if (isSimulator) {
           console.log('Đang chạy trên iOS simulator, lưu file vào DocumentDirectoryPath...');
           const destinationPath = `${RNFS.DocumentDirectoryPath}/${finalFileName}`;
 
-          // Kiểm tra file trùng tên
           const fileExistsOnIOS = await RNFS.exists(destinationPath);
           if (fileExistsOnIOS) {
             await RNFS.unlink(tempFilePath);
             Alert.alert(
               'Trùng tên file',
               `File "${finalFileName}" đã tồn tại trong DocumentDirectory. Vui lòng đặt lại tên.`,
-              [
-                {
-                  text: 'OK',
-                  onPress: () => {
-                    setModalVisible(true); // Mở lại modal để nhập tên mới
-                  },
-                },
-              ]
+              [{ text: 'OK', onPress: () => setExportModalVisible(true) }]
             );
             return;
           }
@@ -221,7 +285,6 @@ export const ListOfGoods = () => {
             `File "${finalFileName}" đã được lưu vào DocumentDirectory trên simulator.`
           );
         } else {
-          // Trên thiết bị thực iOS, sử dụng Share để chia sẻ file
           const shareOptions = {
             url: `file://${tempFilePath}`,
             type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -235,25 +298,16 @@ export const ListOfGoods = () => {
           Alert.alert('Thành công', `File "${finalFileName}" đã được lưu hoặc chia sẻ.`);
         }
       } else {
-        // Trên Android, lưu mặc định vào thư mục Download
         const downloadPath = `${RNFS.DownloadDirectoryPath}/${finalFileName}`;
         console.log('Kiểm tra file trong thư mục Download trên Android:', downloadPath);
 
-        // Kiểm tra file trùng tên trong thư mục Download
         const fileExists = await RNFS.exists(downloadPath);
         if (fileExists) {
           await RNFS.unlink(tempFilePath);
           Alert.alert(
             'Trùng tên file',
             `File "${finalFileName}" đã tồn tại trong thư mục Download. Vui lòng đặt lại tên.`,
-            [
-              {
-                text: 'OK',
-                onPress: () => {
-                  setModalVisible(true); // Mở lại modal để nhập tên mới
-                },
-              },
-            ]
+            [{ text: 'OK', onPress: () => setExportModalVisible(true) }]
           );
           return;
         }
@@ -289,28 +343,28 @@ export const ListOfGoods = () => {
 
   const exportDataToExcel = () => {
     setFileName('');
-    setModalVisible(true);
+    setExportModalVisible(true);
   };
 
   const handleConfirmExport = () => {
-    textInputRef.current?.blur();
+    exportInputRef.current?.blur();
     Keyboard.dismiss();
     setTimeout(() => {
-      setModalVisible(false);
+      setExportModalVisible(false);
       handleExportWithFileName(fileName);
     }, 300);
   };
 
-  const handleCancel = () => {
-    textInputRef.current?.blur();
+  const handleCancelExport = () => {
+    exportInputRef.current?.blur();
     Keyboard.dismiss();
     setTimeout(() => {
-      setModalVisible(false);
+      setExportModalVisible(false);
     }, 300);
   };
 
-  const handleSubmitEditing = () => {
-    textInputRef.current?.blur();
+  const handleSubmitEditingExport = () => {
+    exportInputRef.current?.blur();
     Keyboard.dismiss();
   };
 
@@ -512,30 +566,31 @@ export const ListOfGoods = () => {
 
   return (
     <Block className="flex-1 bg-white">
+      {/* Modal cho Export */}
       <Modal
-        animationType="slide"
+        animationType="fade"
         transparent={true}
-        visible={modalVisible}
-        onRequestClose={handleCancel}>
+        visible={exportModalVisible}
+        onRequestClose={handleCancelExport}>
         <Block className="flex-1 items-center justify-center bg-black/50">
           <Block className="w-[300px] items-center rounded-lg bg-white p-5">
             <Text type="bold12" className="mb-4 text-lg font-bold">
               Nhập Tên File
             </Text>
             <TextInput
-              ref={textInputRef}
+              ref={exportInputRef}
               className="mb-5 w-full rounded-md border border-gray-300 p-3"
               placeholder="Nhập tên file (không cần .xlsx)"
               value={fileName}
               onChangeText={setFileName}
-              onSubmitEditing={handleSubmitEditing}
+              onSubmitEditing={handleSubmitEditingExport}
               returnKeyType="done"
               blurOnSubmit={true}
             />
             <Block className="w-full flex-row justify-between">
               <TouchableOpacity
                 className="w-[45%] items-center rounded-md bg-red-500 p-3"
-                onPress={handleCancel}>
+                onPress={handleCancelExport}>
                 <Text type="bold12" className="font-bold text-white">
                   Hủy
                 </Text>
@@ -552,17 +607,27 @@ export const ListOfGoods = () => {
         </Block>
       </Modal>
 
-      <Block className="p-4">
+      {/* Nút Import và Export trên màn hình */}
+      <Block className="flex-row justify-between p-4">
         <TouchableOpacity
-          className="flex-row items-center justify-center rounded bg-blue-500 px-4 py-2"
+          className="mr-2 flex-row items-center justify-center rounded bg-blue-500 px-4 py-2"
           onPress={exportDataToExcel}>
           <AntDesign name="download" size={18} color="#fff" />
           <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
             Export ra Excel
           </Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          className="flex-row items-center justify-center rounded bg-green-500 px-4 py-2"
+          onPress={handleImportExcel}>
+          <Ionicons name="cloud-upload-outline" size={18} color="#fff" />
+          <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
+            Import từ Excel
+          </Text>
+        </TouchableOpacity>
       </Block>
 
+      {/* Phần còn lại của màn hình */}
       <Block className="mt-2 flex-1">
         <ProductHeader />
         <Table
