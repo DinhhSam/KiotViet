@@ -5,6 +5,7 @@ import { ListOfGoods, Account, Dashboard, CheckInventory, CreatePRScreen } from 
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
 import Header from '../../components/common/Header';
+import { PricebookScreen } from '@screens/main/PriceSettingsScreen';
 import { NavigatorScreenParams } from '@react-navigation/native';
 import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 
@@ -15,6 +16,7 @@ export type DrawerParamList = {
   [routes.ACCOUNT]: undefined;
   [routes.CHECKINVENTORY]: undefined;
   [routes.CREATEPRINVENTORY]: undefined;
+  [routes.PRICE_SETTINGS_SCREEN]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -83,6 +85,7 @@ export const MainStack = () => {
             headerTitle: '',
           })}
         />
+        <Drawer.Screen name={routes.PRICE_SETTINGS_SCREEN} component={PricebookScreen} />
       </Drawer.Navigator>
       <RightDrawerModal isVisible={isRightDrawerVisible} onClose={toggleRightDrawer} />
     </>

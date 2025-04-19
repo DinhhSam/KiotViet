@@ -9,5 +9,6 @@ enum routes {
   LISTOFGOODS = 'ListOfGoods',
   CHECKINVENTORY = 'CheckInventory',
   CREATEPRINVENTORY = 'CreatePrInventory',
+  PRICE_SETTINGS_SCREEN = 'PriceSettingsScreen',
 }
 export default routes;
