@@ -5,6 +5,8 @@ const COLLECTIONS = {
   BRAND: 'brand',
   SERVE: 'service',
   COMBO: 'combo',
+  TRANSACTIONS: 'transactions',
+  EMPLOYEES: 'employees'
 } as const;
 
 export type CollectionName = typeof COLLECTIONS[keyof typeof COLLECTIONS];

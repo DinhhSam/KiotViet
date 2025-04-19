@@ -1,0 +1,43 @@
+import { Gender } from 'firebase/enums/employee';
+import { Salary } from '../salary';
+import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+
+export interface Employee {
+  id: string;
+  name: string;
+  phoneNumber?: string;
+  salaryBranch: string;
+  workingBranches: string[];
+  startDate?: string;
+  department?: string;
+  position?: string;
+  loginAccountId?: string;
+  note?: string;
+
+  // Thông tin cá nhân
+  avatarUrl?: string;
+  idCardNumber?: string;
+  birthDate?: string;
+  gender?: Gender;
+
+  // Thông tin liên hệ
+  address?: string;
+  provinceCode?: string;
+  districtCode?: string;
+  wardCode?: string;
+  facebook?: string;
+  email?: string;
+
+  status?: boolean;
+  salary?: Salary;
+  createdAt: FirebaseFirestoreTypes.Timestamp | Date;
+  createdBy: string;
+}
+
+export interface EmployeeFilter {
+  status?: boolean;
+  workingBranchId?: string;
+  salaryBranch?: string;
+  department?: string;
+  position?: string;
+}
