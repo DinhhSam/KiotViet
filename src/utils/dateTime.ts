@@ -20,3 +20,14 @@ export const formatRelativeTime = (date: Date | number | string): string => {
     return "Thời gian không xác định"; 
   }
 };
+
+export const generateTimeSlots = () => {
+    const slots = [];
+    for (let h = 0; h < 24; h++) {
+        const hourStr = h.toString().padStart(2, '0');
+        slots.push(`${hourStr}:00`);
+        slots.push(`${hourStr}:30`);
+    }
+    return slots;
+};
+const timeSlots = generateTimeSlots();
