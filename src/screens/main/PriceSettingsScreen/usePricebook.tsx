@@ -3,8 +3,6 @@ import { TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { Block, Text, TextField } from '@components';
 import { AntDesign, Feather } from '@expo/vector-icons';
 import { spacing, colors } from '@themes';
-
-// Import types và constants từ các module liên quan
 import {
     ALL_PRICEBOOK_COLUMNS,
     initialVisibilityState,
@@ -72,6 +70,7 @@ const initialAppliedFilters: AppliedFilters = {
     salePriceOperator: null,
     salePriceValue1: null,
     salePriceValue2: null,
+    salePriceCompareType: null,
     recordsPerPage: ITEMS_PER_PAGE,
 };
 
@@ -449,7 +448,7 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
                                 placeholder="Tìm mã"
                                 value={searchTextMaHang}
                                 onChangeText={setSearchTextMaHang}
-                                containerClassName="rounded h-7 bg-white my-1"
+                                containerClassName="rounded h-7 bg-white my-1 border-0"
                                 className="text-xs"
                                 inputAlignItems="center"
                             />
@@ -458,7 +457,7 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
                                 placeholder="Tìm tên"
                                 value={searchTextTenHang}
                                 onChangeText={setSearchTextTenHang}
-                                containerClassName="rounded h-7 bg-white my-1"
+                                containerClassName="rounded h-7 bg-white my-1 border-0"
                                 className="text-xs"
                                 inputAlignItems="center"
                             />

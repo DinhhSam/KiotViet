@@ -150,7 +150,7 @@ export const SalePriceFilter = ({
                     </TouchableOpacity>
                 ))}
             </Modal>
-            <Block style={[styles.separator, { backgroundColor: colors.black + '40', }]} />
+            <Block style={[styles.separator, { backgroundColor: colors.black + '40', marginBottom: 20 }]} />
         </Block>
     );
 };

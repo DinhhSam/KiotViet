@@ -48,15 +48,12 @@ export const PricebookScreen = () => {
     } = usePricebook(COLUMN_WIDTHS);
 
     const openAddPriceListModal = () => {
-        // Tùy chọn: Có thể đóng FilterModal trước khi mở modal mới
-        // setIsFilterModalVisible(false);
         setIsAddPriceListModalVisible(true);
     };
 
     const handleSaveNewPriceList = (newData: PriceListData) => {
         console.log("Dữ liệu bảng giá mới cần lưu:", newData);
-        // TODO: Thêm logic gọi API hoặc cập nhật state để lưu bảng giá mới
-        setIsAddPriceListModalVisible(false); // Đóng modal sau khi lưu
+        setIsAddPriceListModalVisible(false); 
     };
     const renderFilterBarWithMenu = () => (
         <Block className="flex-row justify-between items-center p-2 bg-white border-b border-gray-200 h-12">

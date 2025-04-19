@@ -15,7 +15,7 @@ export type DrawerParamList = {
   [routes.DASHBOARD]: undefined; 
   [routes.LISTOFGOODS]: undefined;
   [routes.ACCOUNT]: undefined;
-  [routes.PRICESETTINGSSCREEN]: undefined;
+  [routes.PRICE_SETTINGS_SCREEN]: undefined;
 };
 
 
@@ -78,7 +78,7 @@ export const MainStack = () => {
           })}
         />
         <Drawer.Screen
-          name={routes.PRICESETTINGSSCREEN}
+           name={routes.PRICE_SETTINGS_SCREEN}
           component={PricebookScreen}
         />
       </Drawer.Navigator>
