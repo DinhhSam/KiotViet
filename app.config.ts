@@ -14,6 +14,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       NSLocationWhenInUseUsageDescription:
         'Allow $(PRODUCT_NAME) to access your location to show you nearby places.',
       UIBackgroundModes: ['remote-notification'],
+      LSMinimumSystemVersion: '14.0',
+      LSSupportsOpeningDocumentsInPlace: true,
+      UIFileSharingEnabled: true,
     },
     config: {
       googleMapsApiKey: process.env.EXPO_PUBLIC_GGMAP_API_KEY,
