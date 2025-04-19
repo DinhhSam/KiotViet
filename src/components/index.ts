@@ -27,3 +27,5 @@ export * from './common/Layout';
 export * from './common/Table';
 export { default as AddressPicker } from './common/AddressPicker'; 
 export { default as ProductHeader } from './common/ProductHeader';
+
+export * from './common/PriceFilter';
