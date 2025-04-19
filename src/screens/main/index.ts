@@ -7,3 +7,4 @@ export * from './CheckInventory';
 
 export * from './Dashboard/components/RevenueBarChart';
 export * from './Dashboard/components/RevenuePieChart';
+export * from './CheckInventory/componets/createPR';

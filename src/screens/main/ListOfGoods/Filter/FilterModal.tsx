@@ -582,7 +582,7 @@ const FilterModal = ({
                   />
                 )}
               </Block>
-
+              {/* Vị trí */}
               <Block className="mb-6">
                 <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
                   Vị trí
@@ -595,6 +595,7 @@ const FilterModal = ({
                 </TouchableOpacity>
               </Block>
 
+              {/* Liên kết kênh bán */}
               <Block className="mb-6">
                 <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
                   Liên kết kênh bán
@@ -673,7 +674,7 @@ const FilterModal = ({
         visible={editGroupModalVisible}
         onClose={() => {
           setEditGroupModalVisible(false);
-          setSelectedGroup(null); // Reset selectedGroup when closing
+          setSelectedGroup(null);
         }}
         onSave={handleEditGroup}
         onDelete={handleDeleteGroup}

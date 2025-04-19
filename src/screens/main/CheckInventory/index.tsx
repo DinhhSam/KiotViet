@@ -6,6 +6,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Feather from '@expo/vector-icons/Feather';
 import { InventoryColumns } from './componets/colums';
 import { Table, Text } from '@components';
+import Header from './componets/Header';
 
 // Hàm tạo dữ liệu mẫu
 const generateInventoryData = (count: number) => {
@@ -155,10 +156,6 @@ export const CheckInventory = () => {
   });
 
   const renderRowDetail = (row: any) => {
-    // Log the row object to debug
-    console.log('Row in renderRowDetail:', row);
-
-    // Nếu row không tồn tại, hiển thị thông báo
     if (!row) {
       return (
         <Block className="p-4">
@@ -410,6 +407,7 @@ export const CheckInventory = () => {
 
   return (
     <Block className="flex-1 bg-white">
+      <Header />
       <Table
         columns={columns}
         data={sortedInventories}

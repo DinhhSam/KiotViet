@@ -204,42 +204,5 @@ export const InventoryColumns = ({
         </TouchableOpacity>
       ),
     },
-    {
-      key: 'balanceDate',
-      title: (
-        <TouchableOpacity onPress={handleBalanceDateSort} className="flex-row items-center">
-          <Text type="medium14" className="text-xs font-bold text-gray-700">
-            Ngày cân bằng
-          </Text>
-          {sortState.balanceDate !== 'none' && (
-            <AntDesign
-              name={sortState.balanceDate === 'asc' ? 'arrowup' : 'arrowdown'}
-              size={16}
-              color="#000"
-              style={{ marginLeft: 4 }}
-            />
-          )}
-        </TouchableOpacity>
-      ),
-    },
-    {
-      key: 'actualQuantity',
-      title: (
-        <TouchableOpacity onPress={handleActualQuantitySort} className="flex-row items-center">
-          <Text type="medium14" className="text-xs font-bold text-gray-700">
-            Số lượng thực tế
-          </Text>
-          {sortState.actualQuantity !== 'none' && (
-            <AntDesign
-              name={sortState.actualQuantity === 'desc' ? 'arrowdown' : 'arrowup'}
-              size={16}
-              color="#000"
-              style={{ marginLeft: 4 }}
-            />
-          )}
-        </TouchableOpacity>
-      ),
-      render: (val: number) => val.toLocaleString(),
-    },
   ];
 };
