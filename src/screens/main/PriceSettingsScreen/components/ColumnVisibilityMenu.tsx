@@ -1,10 +1,9 @@
-// src/screens/main/PriceSettingsScreen/ColumnVisibilityMenu.tsx
 import React from 'react';
 import { TouchableOpacity, ScrollView } from 'react-native';
 import { Block, Text, CheckBox } from '@components';
 import { ColumnDefinition, ColumnKey } from './columns';
 import { colors } from '@themes';
-import { spacing } from '@themes'; // Import spacing
+import { spacing } from '@themes'; 
 
 interface ColumnVisibilityMenuProps {
     allColumns: ColumnDefinition[];
@@ -12,7 +11,7 @@ interface ColumnVisibilityMenuProps {
     onToggleColumn: (key: ColumnKey) => void;
     menuStyle?: object;
     itemStyle?: object;
-    checkboxStyle?: object; // Prop này giờ không dùng cho CheckBox nhưng có thể dùng cho mục đích khác nếu cần
+    checkboxStyle?: object; 
     textStyle?: object;
 }
 
@@ -22,7 +21,7 @@ export const ColumnVisibilityMenu: React.FC<ColumnVisibilityMenuProps> = ({
     onToggleColumn,
     menuStyle,
     itemStyle,
-    checkboxStyle, // Giữ lại prop nếu bạn có thể cần nó cho việc khác, nhưng sẽ không truyền vào CheckBox
+    checkboxStyle, 
     textStyle,
 }) => {
     return (

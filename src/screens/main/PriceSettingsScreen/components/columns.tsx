@@ -1,11 +1,10 @@
-// src/screens/main/PriceSettingsScreen/columns.ts (Hoặc đặt trong usePricebook.ts)
 export type ColumnKey = 'maHang' | 'tenHang' | 'tongKho' | 'giaVon' | 'giaNhapCuoi' | 'bangGiaChung';
 
 export interface ColumnDefinition {
     key: ColumnKey;
     title: string;
     initialVisible: boolean;
-    // Có thể thêm các thuộc tính khác nếu cần, ví dụ: align: 'left' | 'center' | 'right'
+
 }
 
 export const ALL_PRICEBOOK_COLUMNS: ColumnDefinition[] = [
