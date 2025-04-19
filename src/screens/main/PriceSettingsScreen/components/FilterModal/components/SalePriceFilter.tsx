@@ -1,236 +1,170 @@
-// // src/screens/main/PriceSettingsScreen/components/FilterModal/components/SalePriceFilter.tsx
-// import React, { useState, useEffect } from 'react';
-// import { TouchableOpacity, StyleSheet, TextInput, ViewStyle } from 'react-native';
-// import { Block, Text } from '@components';
-// import { AntDesign, Ionicons } from '@expo/vector-icons'; // Dùng cho mũi tên và tick
-// import { colors } from '@themes';
+import React, { useState, useRef } from 'react';
+import { TouchableOpacity, StyleSheet, View } from 'react-native';
+import { Block, Text, Modal } from '@components';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { colors } from '@themes';
 
-// // Kiểu cho toán tử so sánh
-// type ComparisonOperator = '<' | '<=' | '=' | '>' | '>=' | null; // null khi chọn '--'
+interface SalePriceFilterProps {
+    onFilterChange: (filter: { operator: string; compareValue: string }) => void;
+    initialOperator?: string;
+    initialCompareValue?: string;
+}
 
-// // Kiểu cho mục tiêu so sánh
-// type ComparisonTarget = 'fixedValue' | 'costPrice' | 'lastImportPrice' | null; // null khi chọn '-- Giá so sánh --'
+export const SalePriceFilter = ({
+    onFilterChange,
+    initialOperator = '— Giá so sánh —',
+    initialCompareValue = '— Giá so sánh —',
+}: SalePriceFilterProps) => {
+    const [isOperatorModalVisible, setIsOperatorModalVisible] = useState(false);
+    const [isCompareValueModalVisible, setIsCompareValueModalVisible] = useState(false);
+    const [selectedOperator, setSelectedOperator] = useState<string>(initialOperator || '— Giá so sánh —');
+    const [selectedCompareValue, setSelectedCompareValue] = useState<string>(initialCompareValue || '— Giá so sánh —');
+    const [operatorBorderColor, setOperatorBorderColor] = useState(colors.black);
+    const [compareValueBorderColor, setCompareValueBorderColor] = useState(colors.black);
 
-// // Định nghĩa cấu trúc filter cho giá bán
-// export interface SalePriceFilterState {
-//     operator: ComparisonOperator;
-//     target: ComparisonTarget;
-//     value: number | null; // Giá trị cố định nếu target là 'fixedValue'
-// }
+    const operatorRef = useRef<View>(null);
+    const compareValueRef = useRef<View>(null);
+    const [operatorPosition, setOperatorPosition] = useState({ x: 0, y: 0, width: 0, height: 0 });
+    const [compareValuePosition, setCompareValuePosition] = useState({ x: 0, y: 0, width: 0, height: 0 });
 
-// // Props cho component
-// export interface SalePriceFilterProps {
-//     currentFilter: SalePriceFilterState; // Filter hiện tại từ modal cha
-//     onFilterChange: (newFilter: SalePriceFilterState) => void; // Callback khi filter thay đổi
-//     containerStyle?: ViewStyle;
-// }
+    const operators = ['<', '<=', '=', '>', '>='];
+    const compareValues = ['Giá vốn', 'Giá nhập lần cuối'];
 
-// // Các tùy chọn cho dropdown
-// const operatorOptions: { label: string; value: ComparisonOperator }[] = [
-//     { label: '--', value: null },
-//     { label: '<', value: '<' },
-//     { label: '<=', value: '<=' },
-//     { label: '=', value: '=' },
-//     { label: '>', value: '>' },
-//     { label: '>=', value: '>=' },
-// ];
+    const handleOperatorSelect = (operator: string) => {
+        setSelectedOperator(operator);
+        setIsOperatorModalVisible(false);
+        setOperatorBorderColor(colors.black);
+        if (selectedCompareValue !== '— Giá so sánh —') {
+            onFilterChange({ operator, compareValue: selectedCompareValue });
+        }
+    };
 
-// const targetOptions: { label: string; value: ComparisonTarget }[] = [
-//     { label: '-- Giá so sánh --', value: 'fixedValue' }, // Giá trị cố định
-//     { label: 'Giá vốn', value: 'costPrice' },
-//     { label: 'Giá nhập lần cuối', value: 'lastImportPrice' },
-// ];
+    const handleCompareValueSelect = (value: string) => {
+        setSelectedCompareValue(value);
+        setIsCompareValueModalVisible(false);
+        setCompareValueBorderColor(colors.black);
+        if (selectedOperator !== '— Giá so sánh —') {
+            onFilterChange({ operator: selectedOperator, compareValue: value });
+        }
+    };
 
+    const measurePosition = (ref: React.RefObject<View>, setPosition: (position: { x: number; y: number; width: number; height: number }) => void) => {
+        ref.current?.measureInWindow((x, y, width, height) => {
+            setPosition({ x, y, width, height });
+        });
+    };
 
-// export const SalePriceFilter = ({
-//     currentFilter,
-//     onFilterChange,
-//     containerStyle,
-// }: SalePriceFilterProps) => {
-//     // State nội bộ để quản lý việc hiển thị dropdown
-//     const [isOperatorDropdownVisible, setIsOperatorDropdownVisible] = useState(false);
-//     const [isTargetDropdownVisible, setIsTargetDropdownVisible] = useState(false);
-//     const [isFixedValueInputFocused, setIsFixedValueInputFocused] = useState(false);
+    return (
+        <Block className="bg-white rounded-lg shadow-md ">
+            {/* Tiêu đề */}
+            <Block className="px-4 pt-3 pb-1">
+                <Text type="regular12" className="text-gray-600 mb-1">Giá bán</Text>
+            </Block>
+            <Block style={styles.separator} />
 
-//     // Lấy giá trị từ prop để hiển thị và cập nhật
-//     const { operator, target, value } = currentFilter;
+            {/* Hai dropdown trên cùng một dòng */}
+            <Block className="flex-row items-center justify-between px-4 pb-2">
+                {/* Dropdown toán tử */}
+                <View ref={operatorRef} style={{ width: '33%' }}>
+                    <TouchableOpacity
+                        onPress={() => {
+                            setIsOperatorModalVisible(true);
+                            setOperatorBorderColor(colors.green[500]);
+                            measurePosition(operatorRef, setOperatorPosition);
+                        }}
+                        style={[styles.dropdown, { borderColor: operatorBorderColor }]}
+                    >
+                        <Text type="regular14" className="text-gray-800">
+                            {selectedOperator || '— Giá so sánh —'}
+                        </Text>
+                        <MaterialCommunityIcons name="chevron-down" size={20} color={colors.gray[600]} />
+                    </TouchableOpacity>
+                </View>
 
-//     // Hàm cập nhật state trong modal cha
-//     const updateFilter = (changes: Partial<SalePriceFilterState>) => {
-//         onFilterChange({ ...currentFilter, ...changes });
-//     };
+                {/* Dropdown giá trị so sánh */}
+                <View ref={compareValueRef} style={{ width: '66%', marginLeft: 16 }}>
+                    <TouchableOpacity
+                        onPress={() => {
+                            setIsCompareValueModalVisible(true);
+                            setCompareValueBorderColor(colors.green[500]);
+                            measurePosition(compareValueRef, setCompareValuePosition);
+                        }}
+                        style={[styles.dropdown, { borderColor: compareValueBorderColor }]}
+                    >
+                        <Text type="regular14" className="text-gray-800">
+                            {selectedCompareValue || '— Giá so sánh —'}
+                        </Text>
+                        <MaterialCommunityIcons name="chevron-down" size={20} color={colors.gray[600]} />
+                    </TouchableOpacity>
+                </View>
+            </Block>
 
-//     // Xử lý chọn toán tử
-//     const handleOperatorSelect = (selectedOperator: ComparisonOperator) => {
-//         updateFilter({ operator: selectedOperator });
-//         setIsOperatorDropdownVisible(false);
-//         // Nếu chọn '--' thì cũng reset target và value
-//         if (selectedOperator === null) {
-//             updateFilter({ operator: null, target: 'fixedValue', value: null });
-//         }
-//     };
+            {/* Modal chọn toán tử */}
+            <Modal
+                isVisible={isOperatorModalVisible}
+                setIsVisible={setIsOperatorModalVisible}
+                position='bottom'
+                containerClassName="bg-white rounded-lg p-4 shadow-md"
+            >
+                <Text type="regular14" className="text-gray-800 mb-2">
+                    — Giá so sánh —
+                </Text>
+                {operators.map((operator) => (
+                    <TouchableOpacity
+                        key={operator}
+                        onPress={() => handleOperatorSelect(operator)}
+                        className="py-2 flex-row justify-between items-center"
+                    >
+                        <Text type="regular14" className="text-gray-800">
+                            {operator}
+                        </Text>
+                        {selectedOperator === operator && (
+                            <MaterialCommunityIcons name="check" size={20} color={colors.blue[500]} />
+                        )}
+                    </TouchableOpacity>
+                ))}
+            </Modal>
 
-//     // Xử lý chọn mục tiêu so sánh
-//     const handleTargetSelect = (selectedTargetValue: ComparisonTarget) => {
-//          const newTarget = selectedTargetValue ?? 'fixedValue'; // Mặc định là fixedValue nếu chọn '--'
-//          updateFilter({ target: newTarget, value: newTarget === 'fixedValue' ? value : null }); // Reset value nếu không phải fixed
-//          setIsTargetDropdownVisible(false);
-//     };
+            {/* Modal chọn giá trị so sánh */}
+            <Modal
+                isVisible={isCompareValueModalVisible}
+                setIsVisible={setIsCompareValueModalVisible}
+                position='bottom'
+                containerClassName="bg-white rounded-lg p-4 shadow-md"
+            >
+                <Text type="regular14" className="text-gray-800 mb-2">
+                    — Giá so sánh —
+                </Text>
+                {compareValues.map((value) => (
+                    <TouchableOpacity
+                        key={value}
+                        onPress={() => handleCompareValueSelect(value)}
+                        className="py-2 flex-row justify-between items-center"
+                    >
+                        <Text type="regular14" className="text-gray-800">
+                            {value}
+                        </Text>
+                        {selectedCompareValue === value && (
+                            <MaterialCommunityIcons name="check" size={20} color={colors.blue[500]} />
+                        )}
+                    </TouchableOpacity>
+                ))}
+            </Modal>
+            <Block style={[styles.separator, { backgroundColor: colors.black + '40', }]} />
+        </Block>
+    );
+};
 
-//     // Xử lý thay đổi giá trị cố định
-//     const handleFixedValueChange = (text: string) => {
-//         const numericValue = text.replace(/[^0-9]/g, ''); // Chỉ cho phép nhập số
-//         updateFilter({ value: numericValue ? parseInt(numericValue, 10) : null });
-//     };
-
-//     // Tìm label tương ứng để hiển thị
-//     const selectedOperatorLabel = operatorOptions.find(opt => opt.value === operator)?.label || '--';
-//     const selectedTargetLabel = targetOptions.find(opt => opt.value === target)?.label || '-- Giá so sánh --';
-
-//     return (
-//         <Block className="bg-white" style={containerStyle}>
-//             {/* Label */}
-//             <Block className="px-4 pt-3 pb-1">
-//                 <Text type="regular12" className="text-gray-600 mb-1">Giá bán</Text>
-//                 <Block style={styles.innerSeparator} />
-//             </Block>
-
-//             {/* Hàng chứa 2 dropdown trigger */}
-//             <Block className="flex-row items-center px-4 pt-2 pb-1">
-//                 {/* Dropdown Toán tử */}
-//                 <Block className="flex-1 mr-2 relative">
-//                     <TouchableOpacity
-//                         style={styles.dropdownTrigger}
-//                         onPress={() => setIsOperatorDropdownVisible(!isOperatorDropdownVisible)}
-//                     >
-//                         <Text type="regular14" className="flex-1">{selectedOperatorLabel}</Text>
-//                         <AntDesign name={isOperatorDropdownVisible ? "caretup" : "caretdown"} size={12} color={colors.black + '80'} />
-//                     </TouchableOpacity>
-//                     {isOperatorDropdownVisible && (
-//                         <Block style={[styles.dropdownMenu, styles.operatorDropdown]}>
-//                             {operatorOptions.map(opt => (
-//                                 <TouchableOpacity
-//                                     key={opt.value || 'null-op'}
-//                                     style={styles.dropdownItem}
-//                                     onPress={() => handleOperatorSelect(opt.value)}
-//                                 >
-//                                     <Text type="regular14" className={`flex-1 ${operator === opt.value ? 'text-blue-600' : ''}`}>{opt.label}</Text>
-//                                     {operator === opt.value && <Ionicons name="checkmark" size={18} color={colors.blue[500]} />}
-//                                 </TouchableOpacity>
-//                             ))}
-//                         </Block>
-//                     )}
-//                 </Block>
-
-//                 {/* Dropdown Mục tiêu */}
-//                 <Block className="flex-1 ml-2 relative">
-//                     <TouchableOpacity
-//                         style={styles.dropdownTrigger}
-//                         onPress={() => setIsTargetDropdownVisible(!isTargetDropdownVisible)}
-//                     >
-//                         <Text type="regular14" className="flex-1">{selectedTargetLabel}</Text>
-//                         <AntDesign name={isTargetDropdownVisible ? "caretup" : "caretdown"} size={12} color={colors.black + '80'} />
-//                     </TouchableOpacity>
-//                     {isTargetDropdownVisible && (
-//                         <Block style={[styles.dropdownMenu, styles.targetDropdown]}>
-//                             {targetOptions.map(opt => (
-//                                 <TouchableOpacity
-//                                     key={opt.value}
-//                                     style={styles.dropdownItem}
-//                                     onPress={() => handleTargetSelect(opt.value)}
-//                                 >
-//                                     <Text type="regular14" className={`flex-1 ${target === opt.value ? 'text-blue-600' : ''}`}>{opt.label}</Text>
-//                                     {target === opt.value && <Ionicons name="checkmark" size={18} color={colors.blue[500]} />}
-//                                 </TouchableOpacity>
-//                             ))}
-//                         </Block>
-//                     )}
-//                 </Block>
-//             </Block>
-
-//             {/* Ô nhập giá trị cố định (chỉ hiển thị khi target là 'fixedValue') */}
-//             {target === 'fixedValue' && operator !== null && ( // Chỉ hiện khi chọn toán tử và target là fixedValue
-//                 <Block className="px-4 pt-1 pb-1">
-//                     <TextInput
-//                         style={[styles.fixedValueInput, isFixedValueInputFocused && styles.textInputFocused]}
-//                         placeholder="Nhập giá trị"
-//                         placeholderTextColor={colors.black + '60'}
-//                         value={value !== null ? String(value) : ''}
-//                         onChangeText={handleFixedValueChange}
-//                         keyboardType="numeric"
-//                         onFocus={() => setIsFixedValueInputFocused(true)}
-//                         onBlur={() => setIsFixedValueInputFocused(false)}
-//                     />
-//                     {/* Đường kẻ dưới ô nhập giá trị */}
-//                     <Block style={[styles.innerSeparator, isFixedValueInputFocused && styles.separatorFocused]} />
-//                 </Block>
-//             )}
-
-//             {/* Đường kẻ cuối cùng */}
-//             <Block style={styles.finalSeparator} />
-//         </Block>
-//     );
-// };
-
-// const styles = StyleSheet.create({
-//     innerSeparator: {
-//         height: 1,
-//         backgroundColor: colors.black + '20',
-//     },
-//     finalSeparator: {
-//         height: 1,
-//         backgroundColor: colors.black + '20', // Màu giống inner nếu không cần phân biệt
-//         marginTop: 10, // Khoảng cách với phần tử trên
-//     },
-//     separatorFocused: {
-//         backgroundColor: '#22c55e', // Màu xanh lá khi input focus
-//     },
-//     dropdownTrigger: {
-//         flexDirection: 'row',
-//         alignItems: 'center',
-//         justifyContent: 'space-between',
-//         height: 40, // Chiều cao cố định cho dễ nhấn
-//         // Không cần border ở đây, dựa vào separator bên dưới
-//     },
-//     dropdownMenu: {
-//         position: 'absolute',
-//         top: 40, // Ngay dưới trigger
-//         backgroundColor: 'white',
-//         borderRadius: 4,
-//         borderWidth: 1,
-//         borderColor: colors.black + '20',
-//         shadowColor: '#000', // Shadow cho iOS
-//         shadowOffset: { width: 0, height: 2 },
-//         shadowOpacity: 0.1,
-//         shadowRadius: 4,
-//         elevation: 3, // Shadow cho Android
-//         zIndex: 2000, // Phải cao hơn các thành phần khác
-//     },
-//     operatorDropdown: {
-//         left: 0, // Căn trái
-//         // width: '100%', // Chiếm hết chiều rộng của Block cha
-//         minWidth: 80, // Đảm bảo đủ rộng cho các toán tử
-//     },
-//     targetDropdown: {
-//         right: 0, // Căn phải
-//         minWidth: 150, // Chiều rộng tối thiểu cho text dài hơn
-//     },
-//     dropdownItem: {
-//         flexDirection: 'row',
-//         alignItems: 'center',
-//         paddingVertical: 10,
-//         paddingHorizontal: 12,
-//         borderBottomWidth: 1,
-//         borderBottomColor: colors.black + '10',
-//     },
-//     fixedValueInput: {
-//         height: 40,
-//         fontSize: 14,
-//         color: colors.black,
-//         paddingVertical: 0,
-//         paddingHorizontal: 0, // Sát với đường kẻ dưới
-//     },
-//     textInputFocused: {
-//         // Style bổ sung khi input focus (nếu cần)
-//     },
-// });
+const styles = StyleSheet.create({
+    separator: {
+        height: 1,
+        backgroundColor: colors.black + '20',
+    },
+    dropdown: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        borderBottomWidth: 1,
+        marginBottom: 15,
+    },
+});

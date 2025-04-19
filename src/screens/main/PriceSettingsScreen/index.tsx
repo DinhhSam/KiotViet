@@ -7,6 +7,7 @@ import { ColumnVisibilityMenu } from './components/ColumnVisibilityMenu';
 import { colors } from '@themes';
 import { ColumnKey } from './components/columns'; 
 import { FilterModal } from './components/FilterModal'; 
+import { AddPriceListModal, PriceListData  } from './components/FilterModal/components/AddPriceListModal';
 
 
 // độ rộng các cột 
@@ -26,6 +27,7 @@ const totalPossibleTableWidth = Object.values(COLUMN_WIDTHS).reduce((sum, w) => 
 export const PricebookScreen = () => {
     const [isColumnMenuVisible, setIsColumnMenuVisible] = useState(false);
     const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
+    const [isAddPriceListModalVisible, setIsAddPriceListModalVisible] = useState(false);
 
     const {
         loading,
@@ -45,6 +47,17 @@ export const PricebookScreen = () => {
         applyFilters,   
     } = usePricebook(COLUMN_WIDTHS);
 
+    const openAddPriceListModal = () => {
+        // Tùy chọn: Có thể đóng FilterModal trước khi mở modal mới
+        // setIsFilterModalVisible(false);
+        setIsAddPriceListModalVisible(true);
+    };
+
+    const handleSaveNewPriceList = (newData: PriceListData) => {
+        console.log("Dữ liệu bảng giá mới cần lưu:", newData);
+        // TODO: Thêm logic gọi API hoặc cập nhật state để lưu bảng giá mới
+        setIsAddPriceListModalVisible(false); // Đóng modal sau khi lưu
+    };
     const renderFilterBarWithMenu = () => (
         <Block className="flex-row justify-between items-center p-2 bg-white border-b border-gray-200 h-12">
             <TouchableOpacity className="p-1" onPress={() => setIsFilterModalVisible(true)}>
@@ -120,6 +133,12 @@ export const PricebookScreen = () => {
                     applyFilters(newFilters);
                     setIsFilterModalVisible(false); 
                 }}
+                onOpenAddPriceList={openAddPriceListModal}
+            />
+             <AddPriceListModal
+                isVisible={isAddPriceListModalVisible}
+                onClose={() => setIsAddPriceListModalVisible(false)}
+                onSave={handleSaveNewPriceList}
             />
         </Container>
     );
