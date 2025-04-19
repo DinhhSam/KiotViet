@@ -7,5 +7,6 @@ enum routes {
   NOTIFICATIONS = 'Notifications',
   ACCOUNT = 'Account',
   LISTOFGOODS = 'ListOfGoods',
+  CHECKINVENTORY = 'CheckInventory',
 }
 export default routes;

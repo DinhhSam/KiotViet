@@ -1,21 +1,20 @@
 import React, { useState } from 'react';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import routes from '@navigation/routes';
-import { ListOfGoods, Account, Dashboard } from '@screens/main'; 
+import { ListOfGoods, Account, Dashboard, CheckInventory } from '@screens/main';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
 import Header from '../../components/common/Header';
 import { NavigatorScreenParams } from '@react-navigation/native';
 import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 
-
 // Define types for drawer navigation
 export type DrawerParamList = {
-  [routes.DASHBOARD]: undefined; 
+  [routes.DASHBOARD]: undefined;
   [routes.LISTOFGOODS]: undefined;
   [routes.ACCOUNT]: undefined;
+  [routes.CHECKINVENTORY]: undefined;
 };
-
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
 
@@ -30,34 +29,22 @@ export const MainStack = () => {
     <>
       <Drawer.Navigator
         drawerContent={(props) => <LeftDrawerContent {...props} />}
-
         screenOptions={({ navigation }) => ({
           drawerStyle: { width: '70%' },
           headerShown: true,
           header: (props) => (
-            <Header
-              onMenuPress={() => navigation.openDrawer()}
-              onUserPress={toggleRightDrawer}
-            />
+            <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
           ),
           headerTitle: '',
-        })}
-      >
-      
-        <Drawer.Screen
-          name={routes.DASHBOARD}
-          component={Dashboard}   
-        />
+        })}>
+        <Drawer.Screen name={routes.DASHBOARD} component={Dashboard} />
 
         <Drawer.Screen
           name={routes.LISTOFGOODS}
           component={ListOfGoods}
           options={({ navigation }) => ({
             header: () => (
-              <Header
-                onMenuPress={() => navigation.openDrawer()}
-                onUserPress={toggleRightDrawer}
-              />
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
             ),
             headerTitle: '',
           })}
@@ -68,20 +55,24 @@ export const MainStack = () => {
           component={Account}
           options={({ navigation }) => ({
             header: () => (
-              <Header
-                onMenuPress={() => navigation.openDrawer()}
-                onUserPress={toggleRightDrawer}
-              />
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+
+        <Drawer.Screen
+          name={routes.CHECKINVENTORY}
+          component={CheckInventory}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
             ),
             headerTitle: '',
           })}
         />
       </Drawer.Navigator>
-      <RightDrawerModal
-        isVisible={isRightDrawerVisible}
-        onClose={toggleRightDrawer}
-      />
+      <RightDrawerModal isVisible={isRightDrawerVisible} onClose={toggleRightDrawer} />
     </>
   );
 };
-

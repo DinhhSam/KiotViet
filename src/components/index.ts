@@ -25,5 +25,4 @@ export * from './common/RightDrawerModal';
 export * from './common/Header';
 export * from './common/Layout';
 export * from './common/Table';
-export { default as AddressPicker } from './common/AddressPicker'; 
-export { default as ProductHeader } from './common/ProductHeader';
+export { default as AddressPicker } from './common/AddressPicker';
