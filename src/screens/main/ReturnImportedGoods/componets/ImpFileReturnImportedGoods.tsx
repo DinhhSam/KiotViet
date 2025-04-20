@@ -14,17 +14,7 @@ import * as XLSX from 'xlsx';
 import routes from '@navigation/routes';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import { Block, Table, Text } from '@components';
-
-// Hàm định dạng thời gian hiện tại thành DD/MM/YYYY HH:mm
-const formatCurrentDateTime = () => {
-  const now = new Date();
-  const day = String(now.getDate()).padStart(2, '0');
-  const month = String(now.getMonth() + 1).padStart(2, '0'); // Tháng bắt đầu từ 0
-  const year = now.getFullYear();
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  return `${day}/${month}/${year} ${hours}:${minutes}`;
-};
+import { formatCurrentDateTime } from '@utils/dateTime';
 
 export const ImpFileReturnImportedGoods = () => {
   type DrawerParamList = {

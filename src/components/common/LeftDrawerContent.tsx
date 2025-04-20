@@ -12,6 +12,7 @@ import routes from '../../navigation/routes';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { EyeIconSolid } from './Icons/EyeIconSolid';
+import { DrawerParamList } from '@navigation/Stack';
 
 interface MenuItemProps {
   icon: React.ReactNode;
@@ -57,13 +58,6 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
     }
   };
 
-  type DrawerParamList = {
-    [routes.MAIN]: undefined;
-    [routes.EXPORTCANCEL]: undefined;
-    [routes.LISTOFGOODS]: undefined;
-    [routes.CHECKINVENTORY]: undefined;
-    [routes.RETURNIMPORTEDGOODS]: undefined;
-  };
   // dữ liệu
   const menuSections = [
     {
