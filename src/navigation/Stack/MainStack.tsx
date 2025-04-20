@@ -9,6 +9,8 @@ import {
   CreatePRScreen,
   ExportCancel,
   ImportFileScreenExpoertCancel,
+  ReturnImportedGoods,
+  ImpFileReturnImportedGoods,
 } from '@screens/main';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
@@ -109,6 +111,26 @@ export const MainStack = () => {
         <Drawer.Screen
           name={routes.IMPORT_FILE_SCREEN_EXPOERT_CANCEL}
           component={ImportFileScreenExpoertCancel}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+        <Drawer.Screen
+          name={routes.RETURNIMPORTEDGOODS}
+          component={ReturnImportedGoods}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+        <Drawer.Screen
+          name={routes.IMPFILERETURNIMPORTEDGOODS}
+          component={ImpFileReturnImportedGoods}
           options={({ navigation }) => ({
             header: () => (
               <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
