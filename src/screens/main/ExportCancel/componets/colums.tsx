@@ -13,9 +13,9 @@ type Column = {
 type InventoryColumnsProps = {
   inventories: any[];
   selected: string[];
-  favorites: string[]; // Thêm favorites
+  favorites: string[];
   toggleSelect: (id: string) => void;
-  toggleFavorite: (id: string) => void; // Thêm toggleFavorite
+  toggleFavorite: (id: string) => void;
   handleSort: (
     column:
       | 'inventoryCode'
@@ -25,7 +25,8 @@ type InventoryColumnsProps = {
       | 'totalDifference'
       | 'increaseDifference'
       | 'decreaseDifference'
-      | 'star',
+      | 'star'
+      | 'totalPriceDifference', // Thêm totalPriceDifference
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => void;
   sortState: {
@@ -36,7 +37,8 @@ type InventoryColumnsProps = {
     totalDifference: 'desc' | 'asc' | 'none';
     increaseDifference: 'desc' | 'asc' | 'none';
     decreaseDifference: 'desc' | 'asc' | 'none';
-    star: 'asc' | 'desc' | 'favoritesFirst' | 'none'; // Thêm star vào sortState
+    star: 'asc' | 'desc' | 'favoritesFirst' | 'none';
+    totalPriceDifference: 'desc' | 'asc' | 'none'; // Thêm totalPriceDifference
   };
 };
 
@@ -95,36 +97,14 @@ export const InventoryColumns = ({
     }
   };
 
-  // Logic cho cột time
-  const handleTimeSort = () => {
-    if (sortState.time === 'none') {
-      handleSort('time', 'asc');
-    } else if (sortState.time === 'asc') {
-      handleSort('time', 'desc');
-    } else if (sortState.time === 'desc') {
-      handleSort('time', 'none');
-    }
-  };
-
-  // Logic cho cột balanceDate
-  const handleBalanceDateSort = () => {
-    if (sortState.balanceDate === 'none') {
-      handleSort('balanceDate', 'asc');
-    } else if (sortState.balanceDate === 'asc') {
-      handleSort('balanceDate', 'desc');
-    } else if (sortState.balanceDate === 'desc') {
-      handleSort('balanceDate', 'none');
-    }
-  };
-
-  // Logic cho cột actualQuantity
-  const handleActualQuantitySort = () => {
-    if (sortState.actualQuantity === 'none') {
-      handleSort('actualQuantity', 'desc');
-    } else if (sortState.actualQuantity === 'desc') {
-      handleSort('actualQuantity', 'asc');
-    } else if (sortState.actualQuantity === 'asc') {
-      handleSort('actualQuantity', 'none');
+  // Logic cho cột totalPriceDifference
+  const handleTotalPriceDifferenceSort = () => {
+    if (sortState.totalPriceDifference === 'none') {
+      handleSort('totalPriceDifference', 'desc');
+    } else if (sortState.totalPriceDifference === 'desc') {
+      handleSort('totalPriceDifference', 'asc');
+    } else if (sortState.totalPriceDifference === 'asc') {
+      handleSort('totalPriceDifference', 'none');
     }
   };
 
@@ -169,7 +149,7 @@ export const InventoryColumns = ({
       ),
     },
     {
-      key: 'ExortCancelCode',
+      key: 'inventoryCode', // Đổi từ ExortCancelCode thành inventoryCode
       title: (
         <TouchableOpacity onPress={handleInventoryCodeSort} className="flex-row items-center">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
@@ -185,17 +165,20 @@ export const InventoryColumns = ({
           )}
         </TouchableOpacity>
       ),
+      render: (val) => <Text type="medium14">{val || 'N/A'}</Text>, // Thêm render
     },
     {
-      key: 'priceResutl',
+      key: 'totalPriceDifference', // Đổi từ priceResutl thành totalPriceDifference
       title: (
-        <TouchableOpacity onPress={handleTimeSort} className="flex-row items-center">
+        <TouchableOpacity
+          onPress={handleTotalPriceDifferenceSort}
+          className="flex-row items-center">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
-            Tổng giá trị
+            Tổng chênh
           </Text>
-          {sortState.time !== 'none' && (
+          {sortState.totalPriceDifference !== 'none' && (
             <AntDesign
-              name={sortState.time === 'asc' ? 'arrowup' : 'arrowdown'}
+              name={sortState.totalPriceDifference === 'asc' ? 'arrowup' : 'arrowdown'}
               size={16}
               color="#000"
               style={{ marginLeft: 4 }}
@@ -203,6 +186,11 @@ export const InventoryColumns = ({
           )}
         </TouchableOpacity>
       ),
+      render: (val) => (
+        <Text type="medium14">
+          {(val !== undefined && val !== null ? val : 0).toLocaleString()}
+        </Text>
+      ), // Thêm render
     },
   ];
 };
