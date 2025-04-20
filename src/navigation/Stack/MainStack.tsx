@@ -9,6 +9,8 @@ import {
   CreatePRScreen,
   ExportCancel,
   ImportFileScreenExpoertCancel,
+  ReturnImportedGoods,
+  ImpFileReturnImportedGoods,
 } from '@screens/main';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
@@ -27,6 +29,8 @@ export type DrawerParamList = {
   [routes.PRICE_SETTINGS_SCREEN]: undefined;
   [routes.EXPORTCANCEL]: undefined;
   [routes.IMPORTFILESCREENEXPOERTCANCEL]: undefined;
+  [routes.RETURNIMPORTEDGOODS]: undefined;
+  [routes.IMPFILERETURNIMPORTEDGOODS]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -109,6 +113,26 @@ export const MainStack = () => {
         <Drawer.Screen
           name={routes.IMPORTFILESCREENEXPOERTCANCEL}
           component={ImportFileScreenExpoertCancel}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+        <Drawer.Screen
+          name={routes.RETURNIMPORTEDGOODS}
+          component={ReturnImportedGoods}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+        <Drawer.Screen
+          name={routes.IMPFILERETURNIMPORTEDGOODS}
+          component={ImpFileReturnImportedGoods}
           options={({ navigation }) => ({
             header: () => (
               <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />

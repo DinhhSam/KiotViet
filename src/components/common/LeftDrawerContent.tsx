@@ -57,6 +57,13 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
     }
   };
 
+  type DrawerParamList = {
+    [routes.MAIN]: undefined;
+    [routes.EXPORTCANCEL]: undefined;
+    [routes.LISTOFGOODS]: undefined;
+    [routes.CHECKINVENTORY]: undefined;
+    [routes.RETURNIMPORTEDGOODS]: undefined;
+  };
   // dữ liệu
   const menuSections = [
     {
@@ -172,7 +179,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             <MaterialCommunityIcons name="backup-restore" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Trả hàng nhập',
-          onPress: () => console.log('Trả hàng nhập'),
+          onPress: () => navigateTo(routes.RETURNIMPORTEDGOODS),
         },
         {
           key: 'item-giaodich-chuyenhang',
@@ -496,13 +503,6 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
       </DrawerContentScrollView>
     </SafeAreaView>
   );
-};
-
-type DrawerParamList = {
-  [routes.MAIN]: undefined;
-  [routes.EXPORTCANCEL]: undefined;
-  [routes.LISTOFGOODS]: undefined;
-  [routes.CHECKINVENTORY]: undefined;
 };
 
 const styles = StyleSheet.create({
