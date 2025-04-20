@@ -12,7 +12,6 @@ import routes from '../../navigation/routes';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { EyeIconSolid } from './Icons/EyeIconSolid';
-import { DrawerParamList } from '@navigation/Stack';
 
 interface MenuItemProps {
   icon: React.ReactNode;
@@ -96,7 +95,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Danh mục',
-          onPress: () => navigateTo(routes.LIST_OF_GOODS),
+          onPress: () => navigateTo(routes.LISTOFGOODS),
         },
         {
           key: 'item-hanghoa-thietlapgia',
@@ -108,7 +107,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Thiết lập giá',
-          onPress: () => navigateTo(routes.PRICE_SETTINGS_SCREEN),
+          onPress: () => console.log('Thiết lập giá'),
         },
         {
           key: 'item-hanghoa-kiemkho',
@@ -120,7 +119,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Kiểm kho',
-          onPress: () => navigateTo(routes.CHECK_INVENTORY),
+          onPress: () => console.log('Kiểm kho'),
         },
       ],
     },
@@ -165,7 +164,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Nhập hàng',
-          onPress: () => console.log('Nhập hàng'),
+          onPress: () => navigateTo(routes.IMPORTGOODS),
         },
         {
           key: 'item-giaodich-trahangnhap',
@@ -173,7 +172,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             <MaterialCommunityIcons name="backup-restore" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Trả hàng nhập',
-          onPress: () => navigateTo(routes.RETURN_IMPORTED_GOODS),
+          onPress: () => console.log('Trả hàng nhập'),
         },
         {
           key: 'item-giaodich-chuyenhang',
@@ -197,7 +196,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Xuất hủy',
-          onPress: () => navigateTo(routes.EXPORT_CANCEL),
+          onPress: () => console.log('Xuất hủy'),
         },
       ],
     },
@@ -497,6 +496,10 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
       </DrawerContentScrollView>
     </SafeAreaView>
   );
+};
+
+type DrawerParamList = {
+  [routes.MAIN]: undefined;
 };
 
 const styles = StyleSheet.create({

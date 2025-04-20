@@ -14,3 +14,7 @@ export const impost = require('../../assets/images/impost.png');
 export const list = require('../../assets/images/list.png');
 export const magnify = require('../../assets/images/magnify.png');
 export const plus = require('../../assets/images/plus.png');
+export const back = require('../../assets/images/back.png');
+export const barcode = require('../../assets/images/barcode.png');
+export const eye = require('../../assets/images/eye.png');
+export const printer = require('../../assets/images/printer.png');
