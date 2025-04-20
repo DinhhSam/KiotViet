@@ -12,6 +12,7 @@ import routes from '../../navigation/routes';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { EyeIconSolid } from './Icons/EyeIconSolid';
+import { DrawerParamList } from '@navigation/Stack';
 
 interface MenuItemProps {
   icon: React.ReactNode;
@@ -172,7 +173,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             <MaterialCommunityIcons name="backup-restore" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Trả hàng nhập',
-          onPress: () => console.log('Trả hàng nhập'),
+          onPress: () => navigateTo(routes.RETURNIMPORTEDGOODS),
         },
         {
           key: 'item-giaodich-chuyenhang',
@@ -196,7 +197,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Xuất hủy',
-          onPress: () => console.log('Xuất hủy'),
+          onPress: () => navigateTo(routes.EXPORTCANCEL),
         },
       ],
     },
@@ -496,10 +497,6 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
       </DrawerContentScrollView>
     </SafeAreaView>
   );
-};
-
-type DrawerParamList = {
-  [routes.MAIN]: undefined;
 };
 
 const styles = StyleSheet.create({

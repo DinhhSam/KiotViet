@@ -8,6 +8,11 @@ enum routes {
   ACCOUNT = 'Account',
   LISTOFGOODS = 'ListOfGoods',
   CHECKINVENTORY = 'CheckInventory',
-   PRICE_SETTINGS_SCREEN = 'PriceSettingsScreen'
+  CREATEPRINVENTORY = 'CreatePrInventory',
+  PRICE_SETTINGS_SCREEN = 'PriceSettingsScreen',
+  EXPORTCANCEL = 'ExportCancel',
+  IMPORTFILESCREENEXPOERTCANCEL = 'ImportFileScreenExpoertCancel',
+  RETURNIMPORTEDGOODS = 'RenturnImportedGoods',
+  IMPFILERETURNIMPORTEDGOODS = 'ImpFileReturnImportedGoods',
 }
 export default routes;

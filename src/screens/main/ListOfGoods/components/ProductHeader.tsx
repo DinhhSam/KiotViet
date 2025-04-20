@@ -7,20 +7,22 @@ import { filter, impost, magnify, plus, list } from '@config/images';
 import ProductCreateModal from '../product-create/ProductCreateModal';
 import ImportExcel from './ImportExcel';
 import ExportExcel from './ExportExcel';
-import FilterModal from '../Filter/FilterModal'; // Import FilterModal
+import FilterModal from '../Filter/FilterModal';
+import AntDesign from '@expo/vector-icons/AntDesign';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
 
 const ProductHeader = ({ products, setProducts }: any) => {
   const [showMenu, setShowMenu] = useState(false);
   const [showFile, setShowFile] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showFilterModal, setShowFilterModal] = useState(false); // State cho FilterModal
+  const [showFilterModal, setShowFilterModal] = useState(false);
 
   return (
     <Block className="relative z-50 flex-row items-center bg-gray-100 px-4 py-3">
       <TouchableOpacity
         className="mr-3"
         onPress={() => {
-          setShowFilterModal(true); // Mở FilterModal khi nhấn nút filter
+          setShowFilterModal(true);
         }}>
         <Image source={filter} className="h-5 w-5" />
       </TouchableOpacity>
@@ -39,7 +41,7 @@ const ProductHeader = ({ products, setProducts }: any) => {
             setShowMenu(!showMenu);
             setShowFile(false);
           }}>
-          <Image source={plus} className="h-5 w-5" />
+          <AntDesign name="plus" size={20} color="#fff" />
         </TouchableOpacity>
         {showMenu && (
           <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
@@ -74,7 +76,7 @@ const ProductHeader = ({ products, setProducts }: any) => {
             setShowFile(!showFile);
             setShowMenu(false);
           }}>
-          <Image source={impost} className="h-5 w-5" />
+          <FontAwesome name="file" size={20} color="#fff" />
         </TouchableOpacity>
         {showFile && (
           <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">

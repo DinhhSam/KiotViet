@@ -1,7 +1,17 @@
 import React, { useState } from 'react';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import routes from '@navigation/routes';
-import { ListOfGoods, Account, Dashboard, CheckInventory } from '@screens/main';
+import {
+  ListOfGoods,
+  Account,
+  Dashboard,
+  CheckInventory,
+  CreatePRScreen,
+  ExportCancel,
+  ImportFileScreenExpoertCancel,
+  ReturnImportedGoods,
+  ImpFileReturnImportedGoods,
+} from '@screens/main';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
 import Header from '../../components/common/Header';
@@ -15,6 +25,12 @@ export type DrawerParamList = {
   [routes.LISTOFGOODS]: undefined;
   [routes.ACCOUNT]: undefined;
   [routes.CHECKINVENTORY]: undefined;
+  [routes.CREATEPRINVENTORY]: undefined;
+  [routes.PRICE_SETTINGS_SCREEN]: undefined;
+  [routes.EXPORTCANCEL]: undefined;
+  [routes.IMPORTFILESCREENEXPOERTCANCEL]: undefined;
+  [routes.RETURNIMPORTEDGOODS]: undefined;
+  [routes.IMPFILERETURNIMPORTEDGOODS]: undefined;
   [routes.PRICE_SETTINGS_SCREEN]: undefined;
 };
 
@@ -73,10 +89,59 @@ export const MainStack = () => {
             headerTitle: '',
           })}
         />
+
         <Drawer.Screen
-           name={routes.PRICE_SETTINGS_SCREEN}
-          component={PricebookScreen}
+          name={routes.CREATEPRINVENTORY}
+          component={CreatePRScreen}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
         />
+
+        <Drawer.Screen
+          name={routes.EXPORTCANCEL}
+          component={ExportCancel}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+        <Drawer.Screen
+          name={routes.IMPORTFILESCREENEXPOERTCANCEL}
+          component={ImportFileScreenExpoertCancel}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+        <Drawer.Screen
+          name={routes.RETURNIMPORTEDGOODS}
+          component={ReturnImportedGoods}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+        <Drawer.Screen
+          name={routes.IMPFILERETURNIMPORTEDGOODS}
+          component={ImpFileReturnImportedGoods}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+        <Drawer.Screen name={routes.PRICE_SETTINGS_SCREEN} component={PricebookScreen} />
       </Drawer.Navigator>
       <RightDrawerModal isVisible={isRightDrawerVisible} onClose={toggleRightDrawer} />
     </>
