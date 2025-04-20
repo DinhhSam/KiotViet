@@ -119,7 +119,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Kiểm kho',
-          onPress: () => console.log('Kiểm kho'),
+          onPress: () => navigateTo(routes.CHECKINVENTORY),
         },
       ],
     },
