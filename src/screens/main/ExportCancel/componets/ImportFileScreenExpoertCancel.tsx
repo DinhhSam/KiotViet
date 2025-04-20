@@ -15,13 +15,9 @@ import routes from '@navigation/routes';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import { Block, Table, Text } from '@components';
 import { formatCurrentDateTime } from '@utils';
+import { DrawerParamList } from '@navigation/Stack';
 
 export const ImportFileScreenExpoertCancel = () => {
-  type DrawerParamList = {
-    [routes.MAIN]: undefined;
-    [routes.EXPORT_CANCEL]: undefined;
-  };
-
   const navigateTo = (route?: keyof DrawerParamList) => {
     if (route) {
       requestCloseDrawer();

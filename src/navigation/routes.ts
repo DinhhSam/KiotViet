@@ -11,6 +11,6 @@ enum routes {
   CREATE_PRODUCT_INVENTORY = 'CreatePrInventory',
   PRICE_SETTINGS_SCREEN = 'PriceSettingsScreen',
   EXPORT_CANCEL = 'ExportCancel',
-  IMPORT_FILE_SCREEN_EXPOERT_CANCEL = 'ImportFileScreenExpoertCancel',
+  IMPORT_FILE_SCREEN_EXPORT_CANCEL = 'ImportFileScreenExportCancel',
 }
 export default routes;

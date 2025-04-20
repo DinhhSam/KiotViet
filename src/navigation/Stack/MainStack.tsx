@@ -27,7 +27,7 @@ export type DrawerParamList = {
   [routes.CHECK_INVENTORY]: undefined;
   [routes.CREATE_PRODUCT_INVENTORY]: undefined;
   [routes.EXPORT_CANCEL]: undefined;
-  [routes.IMPORT_FILE_SCREEN_EXPOERT_CANCEL]: undefined;
+  [routes.IMPORT_FILE_SCREEN_EXPORT_CANCEL]: undefined;
   [routes.PRICE_SETTINGS_SCREEN]: undefined;
 };
 
@@ -109,7 +109,7 @@ export const MainStack = () => {
           })}
         />
         <Drawer.Screen
-          name={routes.IMPORT_FILE_SCREEN_EXPOERT_CANCEL}
+          name={routes.IMPORT_FILE_SCREEN_EXPORT_CANCEL}
           component={ImportFileScreenExpoertCancel}
           options={({ navigation }) => ({
             header: () => (
@@ -129,7 +129,7 @@ export const MainStack = () => {
           })}
         />
         <Drawer.Screen
-          name={routes.IMPFILERETURNIMPORTEDGOODS}
+          name={routes.IMPORT_FILE_SCREEN_EXPORT_CANCEL}
           component={ImpFileReturnImportedGoods}
           options={({ navigation }) => ({
             header: () => (
