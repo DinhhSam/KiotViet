@@ -196,7 +196,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Xuất hủy',
-          onPress: () => console.log('Xuất hủy'),
+          onPress: () => navigateTo(routes.EXPORTCANCEL),
         },
       ],
     },
@@ -500,6 +500,9 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
 
 type DrawerParamList = {
   [routes.MAIN]: undefined;
+  [routes.EXPORTCANCEL]: undefined;
+  [routes.LISTOFGOODS]: undefined;
+  [routes.CHECKINVENTORY]: undefined;
 };
 
 const styles = StyleSheet.create({

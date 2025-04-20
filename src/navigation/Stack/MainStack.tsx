@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import routes from '@navigation/routes';
-import { ListOfGoods, Account, Dashboard, CheckInventory, CreatePRScreen } from '@screens/main';
+import {
+  ListOfGoods,
+  Account,
+  Dashboard,
+  CheckInventory,
+  CreatePRScreen,
+  ExportCancel,
+  ImportFileScreenExpoertCancel,
+} from '@screens/main';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
 import Header from '../../components/common/Header';
@@ -17,6 +25,8 @@ export type DrawerParamList = {
   [routes.CHECKINVENTORY]: undefined;
   [routes.CREATEPRINVENTORY]: undefined;
   [routes.PRICE_SETTINGS_SCREEN]: undefined;
+  [routes.EXPORTCANCEL]: undefined;
+  [routes.IMPORTFILESCREENEXPOERTCANCEL]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -78,6 +88,27 @@ export const MainStack = () => {
         <Drawer.Screen
           name={routes.CREATEPRINVENTORY}
           component={CreatePRScreen}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+
+        <Drawer.Screen
+          name={routes.EXPORTCANCEL}
+          component={ExportCancel}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
+        <Drawer.Screen
+          name={routes.IMPORTFILESCREENEXPOERTCANCEL}
+          component={ImportFileScreenExpoertCancel}
           options={({ navigation }) => ({
             header: () => (
               <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
