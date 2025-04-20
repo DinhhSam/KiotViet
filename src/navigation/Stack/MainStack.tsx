@@ -20,13 +20,12 @@ import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 // Define types for drawer navigation
 export type DrawerParamList = {
   [routes.DASHBOARD]: undefined;
-  [routes.LISTOFGOODS]: undefined;
+  [routes.LIST_OF_GOODS]: undefined;
   [routes.ACCOUNT]: undefined;
-  [routes.CHECKINVENTORY]: undefined;
-  [routes.CREATEPRINVENTORY]: undefined;
-  [routes.PRICE_SETTINGS_SCREEN]: undefined;
-  [routes.EXPORTCANCEL]: undefined;
-  [routes.IMPORTFILESCREENEXPOERTCANCEL]: undefined;
+  [routes.CHECK_INVENTORY]: undefined;
+  [routes.CREATE_PRODUCT_INVENTORY]: undefined;
+  [routes.EXPORT_CANCEL]: undefined;
+  [routes.IMPORT_FILE_SCREEN_EXPOERT_CANCEL]: undefined;
   [routes.PRICE_SETTINGS_SCREEN]: undefined;
 };
 
@@ -54,7 +53,7 @@ export const MainStack = () => {
         <Drawer.Screen name={routes.DASHBOARD} component={Dashboard} />
 
         <Drawer.Screen
-          name={routes.LISTOFGOODS}
+          name={routes.LIST_OF_GOODS}
           component={ListOfGoods}
           options={({ navigation }) => ({
             header: () => (
@@ -76,7 +75,7 @@ export const MainStack = () => {
         />
 
         <Drawer.Screen
-          name={routes.CHECKINVENTORY}
+          name={routes.CHECK_INVENTORY}
           component={CheckInventory}
           options={({ navigation }) => ({
             header: () => (
@@ -87,7 +86,7 @@ export const MainStack = () => {
         />
 
         <Drawer.Screen
-          name={routes.CREATEPRINVENTORY}
+          name={routes.CREATE_PRODUCT_INVENTORY}
           component={CreatePRScreen}
           options={({ navigation }) => ({
             header: () => (
@@ -98,7 +97,7 @@ export const MainStack = () => {
         />
 
         <Drawer.Screen
-          name={routes.EXPORTCANCEL}
+          name={routes.EXPORT_CANCEL}
           component={ExportCancel}
           options={({ navigation }) => ({
             header: () => (
@@ -108,7 +107,7 @@ export const MainStack = () => {
           })}
         />
         <Drawer.Screen
-          name={routes.IMPORTFILESCREENEXPOERTCANCEL}
+          name={routes.IMPORT_FILE_SCREEN_EXPOERT_CANCEL}
           component={ImportFileScreenExpoertCancel}
           options={({ navigation }) => ({
             header: () => (

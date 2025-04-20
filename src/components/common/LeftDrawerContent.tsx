@@ -95,7 +95,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Danh mục',
-          onPress: () => navigateTo(routes.LISTOFGOODS),
+          onPress: () => navigateTo(routes.LIST_OF_GOODS),
         },
         {
           key: 'item-hanghoa-thietlapgia',
@@ -119,7 +119,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Kiểm kho',
-          onPress: () => navigateTo(routes.CHECKINVENTORY),
+          onPress: () => navigateTo(routes.CHECK_INVENTORY),
         },
       ],
     },
@@ -196,7 +196,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Xuất hủy',
-          onPress: () => navigateTo(routes.EXPORTCANCEL),
+          onPress: () => navigateTo(routes.EXPORT_CANCEL),
         },
       ],
     },

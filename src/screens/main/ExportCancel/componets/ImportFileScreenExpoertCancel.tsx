@@ -14,22 +14,12 @@ import * as XLSX from 'xlsx';
 import routes from '@navigation/routes';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import { Block, Table, Text } from '@components';
-
-// Hàm định dạng thời gian hiện tại thành DD/MM/YYYY HH:mm
-const formatCurrentDateTime = () => {
-  const now = new Date();
-  const day = String(now.getDate()).padStart(2, '0');
-  const month = String(now.getMonth() + 1).padStart(2, '0'); // Tháng bắt đầu từ 0
-  const year = now.getFullYear();
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  return `${day}/${month}/${year} ${hours}:${minutes}`;
-};
+import { formatCurrentDateTime } from '@utils';
 
 export const ImportFileScreenExpoertCancel = () => {
   type DrawerParamList = {
     [routes.MAIN]: undefined;
-    [routes.EXPORTCANCEL]: undefined;
+    [routes.EXPORT_CANCEL]: undefined;
   };
 
   const navigateTo = (route?: keyof DrawerParamList) => {
@@ -108,7 +98,7 @@ export const ImportFileScreenExpoertCancel = () => {
       {/* Header */}
       <Block className="flex-row items-center justify-between border-b border-gray-200 bg-white p-4">
         <Block className="flex-row items-center">
-          <TouchableOpacity className="mr-3" onPress={() => navigateTo(routes.EXPORTCANCEL)}>
+          <TouchableOpacity className="mr-3" onPress={() => navigateTo(routes.EXPORT_CANCEL)}>
             <AntDesign name="arrowleft" size={24} color="black" />
           </TouchableOpacity>
           <Text type="bold20" className="text-lg font-semibold">

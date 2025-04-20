@@ -6,13 +6,11 @@ import FilterModal from './Filter';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import routes from '@navigation/routes';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
+import { DrawerParamList } from '@navigation/Stack';
 
 const Header = () => {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
-  type DrawerParamList = {
-    [routes.MAIN]: undefined;
-  };
 
   const navigateTo = (route?: keyof DrawerParamList) => {
     if (route) {
@@ -72,7 +70,7 @@ const Header = () => {
           {/* Nút Thêm (Plus) */}
           <TouchableOpacity
             className="mr-1 rounded-md bg-green-500 p-2"
-            onPress={() => navigateTo(routes.CREATEPRINVENTORY)}>
+            onPress={() => navigateTo(routes.CREATE_PRODUCT_INVENTORY)}>
             <AntDesign name="plus" size={20} color="#fff" />
           </TouchableOpacity>
 
