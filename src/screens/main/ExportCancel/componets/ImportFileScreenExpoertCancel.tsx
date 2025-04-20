@@ -93,14 +93,15 @@ export const ImportFileScreenExpoertCancel = () => {
     <Block className="flex-1 bg-gray-100">
       {/* Header */}
       <Block className="flex-row items-center justify-between border-b border-gray-200 bg-white p-4">
-        <Block className="flex-row items-center">
-          <TouchableOpacity className="mr-3" onPress={() => navigateTo(routes.EXPORT_CANCEL)}>
-            <AntDesign name="arrowleft" size={24} color="black" />
-          </TouchableOpacity>
-          <Text type="bold20" className="text-lg font-semibold">
+        <TouchableOpacity
+          className="mr-3 flex-row items-center"
+          onPress={() => navigateTo(routes.EXPORT_CANCEL)}>
+          <AntDesign name="arrowleft" size={24} color="black" />
+          <Text type="bold20" className="ml-2 text-lg font-semibold">
             Xuất huỷ
           </Text>
-        </Block>
+        </TouchableOpacity>
+
         <Block className="flex-row items-center">
           <TouchableOpacity className="mr-4">
             <AntDesign name="bars" size={24} color="black" />

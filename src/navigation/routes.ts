@@ -12,5 +12,7 @@ enum routes {
   PRICE_SETTINGS_SCREEN = 'PriceSettingsScreen',
   EXPORT_CANCEL = 'ExportCancel',
   IMPORT_FILE_SCREEN_EXPORT_CANCEL = 'ImportFileScreenExportCancel',
+  RETURN_IMPORTED_GOODS = 'ReturnImportedGoods',
+  IMPORT_FILE_RETURN_IMPORTED_GOODS = 'ImportFileReturnImportedGoods',
 }
 export default routes;

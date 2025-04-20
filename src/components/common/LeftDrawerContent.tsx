@@ -173,7 +173,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             <MaterialCommunityIcons name="backup-restore" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Trả hàng nhập',
-          onPress: () => navigateTo(routes.RETURNIMPORTEDGOODS),
+          onPress: () => navigateTo(routes.RETURN_IMPORTED_GOODS),
         },
         {
           key: 'item-giaodich-chuyenhang',

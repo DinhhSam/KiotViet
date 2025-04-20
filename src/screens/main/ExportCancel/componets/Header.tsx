@@ -65,7 +65,7 @@ const Header = () => {
           {/* Nút Thêm (Plus) */}
           <TouchableOpacity
             className="mr-1 rounded-md bg-green-500 p-2"
-            onPress={() => navigateTo(routes.IMPORT_FILE_SCREEN_EXPOERT_CANCEL)}>
+            onPress={() => navigateTo(routes.IMPORT_FILE_SCREEN_EXPORT_CANCEL)}>
             <AntDesign name="plus" size={20} color="#fff" />
           </TouchableOpacity>
 
