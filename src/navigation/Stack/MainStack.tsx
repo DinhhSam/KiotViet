@@ -10,20 +10,23 @@ import {
   ExportCancel,
   ImportFileScreenExpoertCancel,
   ReturnImportedGoods,
-  ImpFileReturnImportedGoods,
 } from '@screens/main';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
 import Header from '../../components/common/Header';
-import { PricebookScreen } from '@screens/main/PriceSettingsScreen';
+import ImportGoodsScreen from '@screens/main/ImportGoods'
 import { NavigatorScreenParams } from '@react-navigation/native';
 import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
+import ImportGoodsStack from '@navigation/Stack/ImportGoodsStack';
+import type { ImportGoodsStackParamList } from '@navigation/Stack/ImportGoodsStack';
 
 // Define types for drawer navigation
 export type DrawerParamList = {
   [routes.DASHBOARD]: undefined;
   [routes.LIST_OF_GOODS]: undefined;
   [routes.ACCOUNT]: undefined;
+  [routes.IMPORTGOODS]: NavigatorScreenParams<ImportGoodsStackParamList>;
+  [routes.CHECKINVENTORY]: undefined;
   [routes.CHECK_INVENTORY]: undefined;
   [routes.CREATE_PRODUCT_INVENTORY]: undefined;
   [routes.EXPORT_CANCEL]: undefined;
@@ -110,6 +113,7 @@ export const MainStack = () => {
             headerTitle: '',
           })}
         />
+
         <Drawer.Screen
           name={routes.IMPORT_FILE_SCREEN_EXPORT_CANCEL}
           component={ImportFileScreenExpoertCancel}
@@ -120,6 +124,7 @@ export const MainStack = () => {
             headerTitle: '',
           })}
         />
+
         <Drawer.Screen
           name={routes.RETURN_IMPORTED_GOODS}
           component={ReturnImportedGoods}
@@ -130,18 +135,29 @@ export const MainStack = () => {
             headerTitle: '',
           })}
         />
+
         <Drawer.Screen
-          name={routes.IMPORT_FILE_RETURN_IMPORTED_GOODS}
-          component={ImpFileReturnImportedGoods}
+          name={routes.IMPORTGOODS}
+          component={ImportGoodsStack}
+          listeners={({ navigation }) => ({
+            focus: () => {
+              navigation.navigate(routes.IMPORTGOODS, {
+                screen: 'ImportGoodsIndex', 
+              });
+            },
+          })}
           options={({ navigation }) => ({
             header: () => (
-              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+              <Header
+                onMenuPress={() => navigation.openDrawer()}
+                onUserPress={toggleRightDrawer}
+              />
             ),
             headerTitle: '',
           })}
         />
-        <Drawer.Screen name={routes.PRICE_SETTINGS_SCREEN} component={PricebookScreen} />
       </Drawer.Navigator>
+
       <RightDrawerModal isVisible={isRightDrawerVisible} onClose={toggleRightDrawer} />
     </>
   );

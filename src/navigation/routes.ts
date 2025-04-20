@@ -14,5 +14,6 @@ enum routes {
   IMPORT_FILE_SCREEN_EXPORT_CANCEL = 'ImportFileScreenExportCancel',
   RETURN_IMPORTED_GOODS = 'ReturnImportedGoods',
   IMPORT_FILE_RETURN_IMPORTED_GOODS = 'ImportFileReturnImportedGoods',
+  IMPORTGOODS = 'ImportGoods',
 }
 export default routes;
