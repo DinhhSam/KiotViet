@@ -27,6 +27,7 @@ export type DrawerParamList = {
   [routes.PRICE_SETTINGS_SCREEN]: undefined;
   [routes.EXPORTCANCEL]: undefined;
   [routes.IMPORTFILESCREENEXPOERTCANCEL]: undefined;
+  [routes.PRICE_SETTINGS_SCREEN]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
