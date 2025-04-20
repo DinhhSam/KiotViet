@@ -29,6 +29,8 @@ export type DrawerParamList = {
   [routes.EXPORT_CANCEL]: undefined;
   [routes.IMPORT_FILE_SCREEN_EXPORT_CANCEL]: undefined;
   [routes.PRICE_SETTINGS_SCREEN]: undefined;
+  [routes.RETURN_IMPORTED_GOODS]: undefined;
+  [routes.IMPORT_FILE_RETURN_IMPORTED_GOODS]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -119,7 +121,7 @@ export const MainStack = () => {
           })}
         />
         <Drawer.Screen
-          name={routes.RETURNIMPORTEDGOODS}
+          name={routes.RETURN_IMPORTED_GOODS}
           component={ReturnImportedGoods}
           options={({ navigation }) => ({
             header: () => (
@@ -129,7 +131,7 @@ export const MainStack = () => {
           })}
         />
         <Drawer.Screen
-          name={routes.IMPORT_FILE_SCREEN_EXPORT_CANCEL}
+          name={routes.IMPORT_FILE_RETURN_IMPORTED_GOODS}
           component={ImpFileReturnImportedGoods}
           options={({ navigation }) => ({
             header: () => (
