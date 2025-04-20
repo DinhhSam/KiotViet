@@ -7,160 +7,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { Table, Text } from '@components';
 import Header from './componets/Header';
 import { CheckBox } from '@components';
-
-// Định nghĩa cột
-const InventoryColumns = ({
-  inventories,
-  selected,
-  favorites,
-  toggleSelect,
-  toggleFavorite,
-  handleSort,
-  sortState,
-}) => {
-  // Logic cho cột Star
-  const getStarIcon = () => {
-    if (sortState.star === 'asc') {
-      return 'arrowup';
-    } else if (sortState.star === 'desc') {
-      return 'arrowdown';
-    } else if (sortState.star === 'favoritesFirst') {
-      return 'star';
-    }
-    return 'staro';
-  };
-
-  const getStarColor = () => {
-    if (
-      sortState.star === 'asc' ||
-      sortState.star === 'desc' ||
-      sortState.star === 'favoritesFirst'
-    ) {
-      return '#facc15';
-    }
-    return 'gray';
-  };
-
-  const handleStarPress = () => {
-    if (sortState.star === 'none') {
-      handleSort('star', 'asc');
-    } else if (sortState.star === 'asc') {
-      handleSort('star', 'desc');
-    } else if (sortState.star === 'desc') {
-      handleSort('star', 'favoritesFirst');
-    } else if (sortState.star === 'favoritesFirst') {
-      handleSort('star', 'none');
-    }
-  };
-
-  // Logic cho cột inventoryCode
-  const handleInventoryCodeSort = () => {
-    if (sortState.inventoryCode === 'none') {
-      handleSort('inventoryCode', 'asc');
-    } else if (sortState.inventoryCode === 'asc') {
-      handleSort('inventoryCode', 'desc');
-    } else if (sortState.inventoryCode === 'desc') {
-      handleSort('inventoryCode', 'none');
-    }
-  };
-
-  // Logic cho cột totalPriceDifference
-  const handleTotalPriceDifferenceSort = () => {
-    if (sortState.totalPriceDifference === 'none') {
-      handleSort('totalPriceDifference', 'desc');
-    } else if (sortState.totalPriceDifference === 'desc') {
-      handleSort('totalPriceDifference', 'asc');
-    } else if (sortState.totalPriceDifference === 'asc') {
-      handleSort('totalPriceDifference', 'none');
-    }
-  };
-
-  return [
-    {
-      key: 'checkbox',
-      title: (
-        <CheckBox
-          value={selected.length === inventories.length}
-          onValueChange={() => {
-            if (selected.length === inventories.length) {
-              selected.forEach((id) => toggleSelect(id));
-            } else {
-              inventories.forEach((inv) => {
-                if (!selected.includes(inv.id)) {
-                  toggleSelect(inv.id);
-                }
-              });
-            }
-          }}
-        />
-      ),
-      render: (_: any, row: any) => (
-        <CheckBox value={selected.includes(row.id)} onValueChange={() => toggleSelect(row.id)} />
-      ),
-    },
-    {
-      key: 'star',
-      title: (
-        <TouchableOpacity onPress={handleStarPress}>
-          <AntDesign name={getStarIcon()} size={20} color={getStarColor()} />
-        </TouchableOpacity>
-      ),
-      render: (_: any, row: any) => (
-        <TouchableOpacity onPress={() => toggleFavorite(row.id)}>
-          <AntDesign
-            name={favorites.includes(row.id) ? 'star' : 'staro'}
-            size={20}
-            color={favorites.includes(row.id) ? '#facc15' : 'gray'}
-          />
-        </TouchableOpacity>
-      ),
-    },
-    {
-      key: 'inventoryCode',
-      title: (
-        <TouchableOpacity onPress={handleInventoryCodeSort} className="flex-row items-center">
-          <Text type="medium14" className="text-xs font-bold text-gray-700">
-            Mã xuất huỷ
-          </Text>
-          {sortState.inventoryCode !== 'none' && (
-            <AntDesign
-              name={sortState.inventoryCode === 'asc' ? 'arrowup' : 'arrowdown'}
-              size={16}
-              color="#000"
-              style={{ marginLeft: 4 }}
-            />
-          )}
-        </TouchableOpacity>
-      ),
-      render: (val) => <Text type="medium14">{val || 'N/A'}</Text>,
-    },
-    {
-      key: 'totalPriceDifference',
-      title: (
-        <TouchableOpacity
-          onPress={handleTotalPriceDifferenceSort}
-          className="flex-row items-center">
-          <Text type="medium14" className="text-xs font-bold text-gray-700">
-            Tổng chênh lệch giá trị
-          </Text>
-          {sortState.totalPriceDifference !== 'none' && (
-            <AntDesign
-              name={sortState.totalPriceDifference === 'asc' ? 'arrowup' : 'arrowdown'}
-              size={16}
-              color="#000"
-              style={{ marginLeft: 4 }}
-            />
-          )}
-        </TouchableOpacity>
-      ),
-      render: (val) => (
-        <Text type="medium14">
-          {(val !== undefined && val !== null ? val : 0).toLocaleString()}
-        </Text>
-      ),
-    },
-  ];
-};
+import { InventoryColumns } from './componets/colums';
 
 // Hàm tạo dữ liệu mẫu
 const ExportCancelData = (count) => {
@@ -169,7 +16,7 @@ const ExportCancelData = (count) => {
   for (let i = 1; i <= count; i++) {
     inventories.push({
       id: `INV${String(i).padStart(3, '0')}`,
-      inventoryCode: `KK${String(i).padStart(3, '0')}`, // Đổi tên từ ExortCancelCode thành inventoryCode
+      inventoryCode: `KK${String(i).padStart(3, '0')}`,
       time: `08/05/2023 15:${String(i % 60).padStart(2, '0')}`,
       balanceDate: `08/05/2023 15:${String(i % 60).padStart(2, '0')}`,
       actualQuantity: 100 + i * 10,
@@ -183,7 +30,7 @@ const ExportCancelData = (count) => {
       productCode: `SP${String(i).padStart(6, '0')}`,
       productName: `VỈ LƯỢNG MICROFEL COMPLEX ${i}KG`,
       stockQuantity: 0,
-      totalPriceDifference: (i % 2 === 0 ? 1 : -1) * (i * 100000), // Đổi tên từ totalDifferenceValue thành totalPriceDifference
+      totalPriceDifference: (i % 2 === 0 ? 1 : -1) * (i * 100000),
     });
   }
   return inventories;
@@ -204,7 +51,7 @@ export const ExportCancel = () => {
     increaseDifference: 'none',
     decreaseDifference: 'none',
     star: 'none',
-    totalPriceDifference: 'none', // Thêm trạng thái sort cho totalPriceDifference
+    totalPriceDifference: 'none',
   });
   const [inventories, setInventories] = useState(initialInventoryData);
 
@@ -314,7 +161,7 @@ export const ExportCancel = () => {
     handleSort,
     sortState,
   });
-  // render detial
+
   const renderRowDetail = (row) => {
     if (!row) {
       return (

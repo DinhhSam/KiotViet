@@ -1,29 +1,23 @@
 import React, { useState } from 'react';
-import { TextInput, TouchableOpacity, ScrollView, Pressable, Alert } from 'react-native';
+import {
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Pressable,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import { AntDesign, Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as XLSX from 'xlsx';
 import routes from '@navigation/routes';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import { Block, Table, Text } from '@components';
-
-// Hàm định dạng thời gian hiện tại thành DD/MM/YYYY HH:mm
-const formatCurrentDateTime = () => {
-  const now = new Date();
-  const day = String(now.getDate()).padStart(2, '0');
-  const month = String(now.getMonth() + 1).padStart(2, '0'); // Tháng bắt đầu từ 0
-  const year = now.getFullYear();
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  return `${day}/${month}/${year} ${hours}:${minutes}`;
-};
+import { formatCurrentDateTime } from '@utils';
+import { DrawerParamList } from '@navigation/Stack';
 
 export const ImportFileScreenExpoertCancel = () => {
-  type DrawerParamList = {
-    [routes.MAIN]: undefined;
-    [routes.EXPORTCANCEL]: undefined;
-  };
-
   const navigateTo = (route?: keyof DrawerParamList) => {
     if (route) {
       requestCloseDrawer();
@@ -100,7 +94,7 @@ export const ImportFileScreenExpoertCancel = () => {
       {/* Header */}
       <Block className="flex-row items-center justify-between border-b border-gray-200 bg-white p-4">
         <Block className="flex-row items-center">
-          <TouchableOpacity className="mr-3" onPress={() => navigateTo(routes.EXPORTCANCEL)}>
+          <TouchableOpacity className="mr-3" onPress={() => navigateTo(routes.EXPORT_CANCEL)}>
             <AntDesign name="arrowleft" size={24} color="black" />
           </TouchableOpacity>
           <Text type="bold20" className="text-lg font-semibold">
@@ -129,132 +123,140 @@ export const ImportFileScreenExpoertCancel = () => {
         </Block>
       </Block>
 
-      <ScrollView className="flex- p-3">
-        {/* Hiển thị dữ liệu từ file Excel trong Table hoặc header mặc định */}
-        {excelData.length > 0 ? (
-          <Block className="flex-1">
-            <Table
-              columns={columns}
-              data={excelData}
-              containerClassName="px-2"
-              headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
-              headerCellClassName="text-xs font-bold text-gray-700 px-2"
-              rowClassName="border-b border-gray-200 py-2"
-              cellClassName="text-xs text-gray-800 px-2"
-              itemsPerPage={15}
-            />
-          </Block>
-        ) : isFileSelected ? null : (
-          <Block className="flex-row border-b border-gray-300 bg-blue-100 px-3 py-2">
-            <Text type="bold14" className="w-12 font-semibold text-gray-700">
-              STT
-            </Text>
-            <Text type="bold14" className="flex-1 font-semibold text-gray-700">
-              Mã hàng
-            </Text>
-            <Text type="bold14" className="flex-1 font-semibold text-gray-700">
-              Tên hàng
-            </Text>
-          </Block>
-        )}
-
-        {/* File Excel Upload - Hiển thị dưới Table nếu chưa chọn file */}
-        {!isFileSelected && (
-          <Block className="items-center justify-center border-b border-gray-200 py-10">
-            <Text type="bold14" className="text-base font-medium text-gray-700">
-              Thêm sản phẩm từ file Excel
-            </Text>
-            <Text type="bold14" className="mt-1 text-gray-500">
-              (Tải về file mẫu:{' '}
-              <Text type="bold14" className="text-blue-500 underline">
-                Excel file
+      {/* Nội dung chính với KeyboardAvoidingView và ScrollView */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        className="flex-1">
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: 100 }} // Thêm padding dưới cùng
+          keyboardShouldPersistTaps="handled" // Cho phép tương tác với các thành phần khác
+          className="flex-1 p-3">
+          {/* Hiển thị dữ liệu từ file Excel trong Table hoặc header mặc định */}
+          {excelData.length > 0 ? (
+            <Block className="flex-1">
+              <Table
+                columns={columns}
+                data={excelData}
+                containerClassName="px-2"
+                headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
+                headerCellClassName="text-xs font-bold text-gray-700 px-2"
+                rowClassName="border-b border-gray-200 py-2"
+                cellClassName="text-xs text-gray-800 px-2"
+                itemsPerPage={15}
+              />
+            </Block>
+          ) : isFileSelected ? null : (
+            <Block className="flex-row border-b border-gray-300 bg-blue-100 px-3 py-2">
+              <Text type="bold14" className="w-12 font-semibold text-gray-700">
+                STT
               </Text>
-              )
-            </Text>
-
-            <TouchableOpacity
-              className="mt-4 flex-row items-center rounded-md bg-green-600 px-6 py-3"
-              onPress={handlePickFile}>
-              <Feather name="upload" size={18} color="white" />
-              <Text type="bold14" className="ml-2 font-semibold text-white">
-                Chọn file dữ liệu
+              <Text type="bold14" className="flex-1 font-semibold text-gray-700">
+                Mã hàng
               </Text>
-            </TouchableOpacity>
-          </Block>
-        )}
+              <Text type="bold14" className="flex-1 font-semibold text-gray-700">
+                Tên hàng
+              </Text>
+            </Block>
+          )}
 
-        {/* Thông tin kiểm kho */}
-        <Block className="bg-white px-4 py-5">
-          <Block className="mb-3 flex-row justify-between">
+          {/* File Excel Upload - Hiển thị dưới Table nếu chưa chọn file */}
+          {!isFileSelected && (
+            <Block className="items-center justify-center border-b border-gray-200 py-10">
+              <Text type="bold14" className="text-base font-medium text-gray-700">
+                Thêm sản phẩm từ file Excel
+              </Text>
+              <Text type="bold14" className="mt-1 text-gray-500">
+                (Tải về file mẫu:{' '}
+                <Text type="bold14" className="text-blue-500 underline">
+                  Excel file
+                </Text>
+                )
+              </Text>
+
+              <TouchableOpacity
+                className="mt-4 flex-row items-center rounded-md bg-green-600 px-6 py-3"
+                onPress={handlePickFile}>
+                <Feather name="upload" size={18} color="white" />
+                <Text type="bold14" className="ml-2 font-semibold text-white">
+                  Chọn file dữ liệu
+                </Text>
+              </TouchableOpacity>
+            </Block>
+          )}
+
+          {/* Thông tin kiểm kho */}
+          <Block className="bg-white px-4 py-5">
+            <Block className="mb-3 flex-row justify-between">
+              <Block className="flex-row items-center">
+                <Feather name="user" size={16} color="gray" />
+                <Text type="bold14" className="ml-2 text-gray-700">
+                  Thanh Trung
+                </Text>
+              </Block>
+              <Block>
+                <Text type="bold14" className="text-gray-500">
+                  {formatCurrentDateTime()}
+                </Text>
+                <Block className="mt-1 h-[1px] w-full bg-gray-300" />
+              </Block>
+            </Block>
+
+            <Block className="mb-3 mt-2 flex-row justify-between">
+              <Text type="bold14" className="text-sm text-gray-500">
+                Mã kiểm kho
+              </Text>
+              <Block>
+                <TextInput placeholder="Mã phiếu tự động" className="text-sm text-gray-800" />
+                <Block className="w-200 mt-1 h-[1px] bg-gray-300" />
+              </Block>
+            </Block>
+
+            <Block className="mb-3 flex-row justify-between">
+              <Text type="bold14" className="text-sm text-gray-500">
+                Trạng thái
+              </Text>
+              <Text type="bold14" className="text-gray-700">
+                Phiếu tạm
+              </Text>
+            </Block>
+
+            <Block className="mb-3 flex-row justify-between">
+              <Text type="bold14" className="text-sm text-gray-500">
+                Tổng SL thực tế
+              </Text>
+              <Text type="bold14" className="text-gray-700">
+                0
+              </Text>
+            </Block>
+
             <Block className="flex-row items-center">
-              <Feather name="user" size={16} color="gray" />
-              <Text type="bold14" className="ml-2 text-gray-700">
-                Thanh Trung
+              <Feather name="edit-2" size={16} color="gray" />
+              <Text type="bold14" className="ml-2 text-sm text-gray-500">
+                Ghi chú
               </Text>
             </Block>
             <Block>
-              <Text type="bold14" className="text-gray-500">
-                {formatCurrentDateTime()}
+              <TextInput
+                placeholder="Nhập ghi chú"
+                multiline
+                className="border-b border-blue-200 py-1 text-sm text-gray-800"
+                style={{ padding: 0 }}
+              />
+            </Block>
+          </Block>
+
+          {/* Lịch sử kiểm */}
+          <Block className="border-t border-gray-200 bg-gray-50 px-4 py-3">
+            <Text type="bold14" className="mb-1 text-sm text-gray-500">
+              Kiểm gần đây
+            </Text>
+            <Block className="rounded-md border border-gray-200 bg-white p-3">
+              <Text type="bold14" className="text-sm italic text-gray-400">
+                Không có dữ liệu
               </Text>
-              <Block className="mt-1 h-[1px] w-full bg-gray-300" />
             </Block>
           </Block>
-
-          <Block className="mb-3 mt-2 flex-row justify-between">
-            <Text type="bold14" className="text-sm text-gray-500">
-              Mã kiểm kho
-            </Text>
-            <Block>
-              <TextInput placeholder="Mã phiếu tự động" />
-              <Block className="w-200 mt-1 h-[1px] bg-gray-300" />
-            </Block>
-          </Block>
-
-          <Block className="mb-3 flex-row justify-between">
-            <Text type="bold14" className="text-sm text-gray-500">
-              Trạng thái
-            </Text>
-            <Text type="bold14" className="text-gray-700">
-              Phiếu tạm
-            </Text>
-          </Block>
-
-          <Block className="mb-3 flex-row justify-between">
-            <Text type="bold14" className="text-sm text-gray-500">
-              Tổng SL thực tế
-            </Text>
-            <Text type="bold14" className="text-gray-700">
-              0
-            </Text>
-          </Block>
-
-          <Block className="flex-row items-center">
-            <Feather name="edit-2" size={16} color="gray" />
-            <Text type="bold14" className="ml-2 text-sm text-gray-500">
-              Ghi chú
-            </Text>
-          </Block>
-          <Block>
-            <TextInput
-              placeholder="Nhập ghi chú"
-              multiline
-              className="border-b border-blue-200 py-1 text-sm text-gray-800"
-              style={{ padding: 0 }}
-            />
-          </Block>
-        </Block>
-
-        {/* Lịch sử kiểm */}
-        <Block className="border-t border-gray-200 bg-gray-50 px-4 py-3">
-          <Text type="bold14" className="mb-1 text-sm text-gray-500">
-            Kiểm gần đây
-          </Text>
-          <Block className="rounded-md border border-gray-200 bg-white p-3">
-            <Text type="bold14" className="text-sm italic text-gray-400">
-              Không có dữ liệu
-            </Text>
-          </Block>
-        </Block>
+        </ScrollView>
 
         {/* Footer Buttons */}
         <Block className="flex-row justify-between border-t border-gray-200 bg-white px-4 py-4">
@@ -269,7 +271,7 @@ export const ImportFileScreenExpoertCancel = () => {
             </Text>
           </TouchableOpacity>
         </Block>
-      </ScrollView>
+      </KeyboardAvoidingView>
     </Block>
   );
 };
