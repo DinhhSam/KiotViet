@@ -2,7 +2,6 @@ import React from 'react';
 import { TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrawerContentScrollView, DrawerContentComponentProps } from '@react-navigation/drawer';
-import { CommonActions } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import clsx from 'clsx';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
@@ -23,18 +22,14 @@ interface MenuItemProps {
 
 const DrawerItem = ({ icon, title, onPress, isTitle = false }: MenuItemProps) => {
   const WrapperComponent = isTitle ? Block : TouchableOpacity;
-  const iconColor = isTitle ? colors.black : colors.black;
-  const iconSize = isTitle ? spacing.xxiv : spacing.xvi;
 
   return (
     <WrapperComponent
       onPress={onPress}
       className={clsx('flex-row items-center px-4', isTitle ? 'py-3' : 'py-2.5')}>
-      {/* phần icon */}
       <Block className={clsx('mr-3 w-6 items-center justify-center', !isTitle && 'ml-[15px]')}>
         {icon}
       </Block>
-      {/* Phần Text */}
       <Text
         type={isTitle ? 'semiBold14' : 'regular14'}
         className={clsx('ml-3 flex-1', isTitle ? 'text-gray-800' : 'text-gray-700')}>
@@ -47,7 +42,6 @@ const DrawerItem = ({ icon, title, onPress, isTitle = false }: MenuItemProps) =>
 const Separator = () => <Block className="mx-4 my-2 h-px bg-gray-200" />;
 
 const LeftDrawerContent = (props: DrawerContentComponentProps) => {
-  // Hàm điều hướng
   const navigateTo = (route?: keyof DrawerParamList) => {
     if (route) {
       requestCloseDrawer();
@@ -57,19 +51,16 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
     }
   };
 
-  // dữ liệu
   const menuSections = [
     {
-      //  1: Tổng quan
       title: {
         key: 'section-tongquan',
         icon: <EyeIconSolid width={spacing.xxiv} height={spacing.xxiv} color={colors.black} />,
         title: 'Tổng quan',
-        onPress: () => navigateTo(routes.MAIN),
+        onPress: () => navigateTo(routes.DASHBOARD),
       },
     },
     {
-      //  2: Hàng hóa
       title: {
         key: 'section-hanghoa',
         icon: (
@@ -80,9 +71,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
           />
         ),
         title: 'Hàng hóa',
-        onPress: () => {
-          /* Logic điều hướng hoặc xử lý */
-        },
+        onPress: () => {},
       },
       items: [
         {
@@ -95,7 +84,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Danh mục',
-          onPress: () => navigateTo(routes.LISTOFGOODS),
+          onPress: () => navigateTo(routes.LIST_OF_GOODS),
         },
         {
           key: 'item-hanghoa-thietlapgia',
@@ -107,7 +96,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Thiết lập giá',
-          onPress: () => console.log('Thiết lập giá'),
+          onPress: () => navigateTo(routes.PRICE_SETTINGS_SCREEN),
         },
         {
           key: 'item-hanghoa-kiemkho',
@@ -119,7 +108,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Kiểm kho',
-          onPress: () => console.log('Kiểm kho'),
+          onPress: () => navigateTo(routes.CHECK_INVENTORY),
         },
       ],
     },
@@ -128,17 +117,25 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
       title: {
         key: 'section-giaodich',
         icon: (
-          <MaterialCommunityIcons name="swap-horizontal" size={spacing.xxiv} color={colors.black} />
+          <MaterialCommunityIcons
+            name="swap-horizontal"
+            size={spacing.xxiv}
+            color={colors.black}
+          />
         ),
         title: 'Giao dịch',
-        onPress: () => {
-          /* Logic điều hướng hoặc xử lý */
-        },
+        onPress: () => {},
       },
       items: [
         {
           key: 'item-giaodich-hoadon',
-          icon: <MaterialCommunityIcons name="receipt" size={spacing.xvi} color={colors.black} />,
+          icon: (
+            <MaterialCommunityIcons
+              name="receipt"
+              size={spacing.xvi}
+              color={colors.black}
+            />
+          ),
           title: 'Hóa đơn',
           onPress: () => console.log('Hóa đơn'),
         },
@@ -169,10 +166,14 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
         {
           key: 'item-giaodich-trahangnhap',
           icon: (
-            <MaterialCommunityIcons name="backup-restore" size={spacing.xvi} color={colors.black} />
+            <MaterialCommunityIcons
+              name="backup-restore"
+              size={spacing.xvi}
+           color={colors.black}
+            />
           ),
           title: 'Trả hàng nhập',
-          onPress: () => console.log('Trả hàng nhập'),
+          onPress: () => navigateTo(routes.RETURN_IMPORTED_GOODS),
         },
         {
           key: 'item-giaodich-chuyenhang',
@@ -196,7 +197,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Xuất hủy',
-          onPress: () => console.log('Xuất hủy'),
+          onPress: () => navigateTo(routes.EXPORT_CANCEL),
         },
       ],
     },
@@ -213,7 +214,8 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
         ),
         title: 'Đối tác',
         onPress: () => {
-          /* Logic điều hướng hoặc xử lý */
+          // Không điều hướng ở tiêu đề
+          console.log('Mục Đối tác được chọn');
         },
       },
       items: [
@@ -231,9 +233,15 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
         },
         {
           key: 'item-doitac-nhacungcap',
-          icon: <MaterialCommunityIcons name="domain" size={spacing.xvi} color={colors.black} />,
+          icon: (
+            <MaterialCommunityIcons
+              name="domain"
+              size={spacing.xvi}
+              color={colors.black}
+            />
+          ),
           title: 'Nhà cung cấp',
-          onPress: () => console.log('Nhà cung cấp'),
+          onPress: () => console.log(' Nhà cung cấp'),
         },
       ],
     },
@@ -463,6 +471,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
         },
       ],
     },
+   
   ];
 
   return (
@@ -499,7 +508,14 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
 };
 
 type DrawerParamList = {
-  [routes.MAIN]: undefined;
+  [routes.DASHBOARD]: undefined;
+  [routes.LIST_OF_GOODS]: undefined;
+  [routes.PRICE_SETTINGS_SCREEN]: undefined;
+  [routes.CHECK_INVENTORY]: undefined;
+  [routes.IMPORTGOODS]: undefined;
+  [routes.RETURN_IMPORTED_GOODS]: undefined;
+  [routes.EXPORT_CANCEL]: undefined;
+  [routes.ACCOUNT]: undefined;
 };
 
 const styles = StyleSheet.create({
