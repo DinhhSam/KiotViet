@@ -11,6 +11,7 @@ import {
   ImportFileScreenExpoertCancel,
   ReturnImportedGoods,
 } from '@screens/main';
+import { PricebookScreen } from '@screens/main/PriceSettingsScreen';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
 import LeftDrawerContent from '../../components/common/LeftDrawerContent';
 import Header from '../../components/common/Header';
@@ -26,7 +27,6 @@ export type DrawerParamList = {
   [routes.LIST_OF_GOODS]: undefined;
   [routes.ACCOUNT]: undefined;
   [routes.IMPORTGOODS]: NavigatorScreenParams<ImportGoodsStackParamList>;
-  [routes.CHECKINVENTORY]: undefined;
   [routes.CHECK_INVENTORY]: undefined;
   [routes.CREATE_PRODUCT_INVENTORY]: undefined;
   [routes.EXPORT_CANCEL]: undefined;
@@ -155,6 +155,10 @@ export const MainStack = () => {
             ),
             headerTitle: '',
           })}
+        />
+        <Drawer.Screen
+           name={routes.PRICE_SETTINGS_SCREEN}
+          component={PricebookScreen}
         />
       </Drawer.Navigator>
 
