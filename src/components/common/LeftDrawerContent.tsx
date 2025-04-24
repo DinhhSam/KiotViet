@@ -220,7 +220,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
       },
       items: [
         {
-          key: 'item-doitac-khachhang',
+          key: 'item-user',
           icon: (
             <MaterialCommunityIcons
               name="account-outline"
@@ -229,7 +229,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Khách hàng',
-          onPress: () => console.log('Khách hàng'),
+          onPress: () => navigateTo(routes.USER_SCREEN),
         },
         {
           key: 'item-doitac-nhacungcap',

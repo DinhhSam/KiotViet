@@ -1,4 +1,5 @@
 const routes = {
+  LOGIN: 'Login',
   DASHBOARD: 'Dashboard',
   LIST_OF_GOODS: 'ListOfGoods',
   ACCOUNT: 'Account',
@@ -10,6 +11,7 @@ const routes = {
   RETURN_IMPORTED_GOODS: 'ReturnImportedGoods',
   IMPORT_FILE_RETURN_IMPORTED_GOODS: 'ImportFileReturnImportedGoods',
   PRICE_SETTINGS_SCREEN: 'PriceSettingsScreen',
+  USER_SCREEN: 'UserScreen',
 };
 
 export default routes;
