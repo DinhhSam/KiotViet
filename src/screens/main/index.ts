@@ -12,6 +12,8 @@ export * from './PriceSettingsScreen';
 export * from './ExportCancel';
 export * from './ReturnImportedGoods';
 export * from './PriceSettingsScreen';
+export * from './Order';
+export * from './RenturnGoods';
 
 export * from './Dashboard/components/RevenueBarChart';
 export * from './Dashboard/components/RevenuePieChart';
