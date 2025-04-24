@@ -1,11 +1,15 @@
-enum routes {
-  LOGIN = 'Login',
-  MAIN = 'Main',
-  REGISTER = 'Register',
-  DASHBOARD = 'Dashboard',
-  SETTINGS = 'Settings',
-  NOTIFICATIONS = 'Notifications',
-  ACCOUNT = 'Account',
-  LISTOFGOODS = 'ListOfGoods',
-}
+const routes = {
+  DASHBOARD: 'Dashboard',
+  LIST_OF_GOODS: 'ListOfGoods',
+  ACCOUNT: 'Account',
+  IMPORTGOODS: 'ImportGoods',
+  CHECK_INVENTORY: 'CheckInventory',
+  CREATE_PRODUCT_INVENTORY: 'CreatePRScreen',
+  EXPORT_CANCEL: 'ExportCancel',
+  IMPORT_FILE_SCREEN_EXPORT_CANCEL: 'ImportFileScreenExportCancel',
+  RETURN_IMPORTED_GOODS: 'ReturnImportedGoods',
+  IMPORT_FILE_RETURN_IMPORTED_GOODS: 'ImportFileReturnImportedGoods',
+  PRICE_SETTINGS_SCREEN: 'PriceSettingsScreen',
+};
+
 export default routes;
