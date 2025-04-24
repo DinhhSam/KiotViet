@@ -14,7 +14,10 @@ import {
   where,
   DocumentData,
   Firestore,
-  Query
+  Query,
+  orderBy,
+  limit,
+  startAfter
 } from 'firebase/firestore';
 import { CollectionName } from '../collectionNames';
 import app from '../configs/firebaseConfig'; 
@@ -107,6 +110,38 @@ export const queryCollection = async <T = DocumentData>(
   });
   const snapshot = await getDocs(q);
   return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as (T & { id: string })[];
+};
+// Truy vấn collection có phân trang
+export const queryCollectionWithPagination = async <T = DocumentData>(
+  collectionName: CollectionName,
+  queryParams: { field: string; operator: any; value: any }[],
+  page: number,
+  limitPerPage: number,
+  lastDoc?: any
+): Promise<{ data: (T & { id: string })[]; lastDoc: any }> => {
+  let q: Query<DocumentData> = collection(db, collectionName);
+  
+  // Áp dụng các điều kiện where
+  queryParams.forEach(({ field, operator, value }) => {
+    q = query(q, where(field, operator, value));
+  });
+
+  // Sắp xếp và phân trang
+  q = query(q, orderBy('createdAt', 'desc'), limit(limitPerPage));
+  if (lastDoc) {
+    q = query(q, startAfter(lastDoc));
+  }
+
+  const snapshot = await getDocs(q);
+  const data = snapshot.docs.map((doc) => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as (T & { id: string })[];
+
+  // Lấy document cuối cùng để dùng cho trang tiếp theo
+  const newLastDoc = snapshot.docs[snapshot.docs.length - 1] || null;
+
+  return { data, lastDoc: newLastDoc };
 };
 
 // Lắng nghe thay đổi collection
