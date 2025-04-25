@@ -20,7 +20,7 @@ import {
   startAfter
 } from 'firebase/firestore';
 import { CollectionName } from '../collectionNames';
-import app from '../configs/firebaseConfig'; 
+import app from '../config/firebaseConfig'; 
 
 const db = getFirestore(app); 
 
