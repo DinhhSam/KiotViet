@@ -10,6 +10,7 @@ import {
   ExportCancel,
   ImportFileScreenExpoertCancel,
   ReturnImportedGoods,
+  EmployeeManagementScreen,
 } from '@screens/main';
 import { PricebookScreen } from '@screens/main/PriceSettingsScreen';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
@@ -34,6 +35,7 @@ export type DrawerParamList = {
   [routes.PRICE_SETTINGS_SCREEN]: undefined;
   [routes.RETURN_IMPORTED_GOODS]: undefined;
   [routes.IMPORT_FILE_RETURN_IMPORTED_GOODS]: undefined;
+  [routes.EMPLOYEE_MANAGEMENT]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -142,7 +144,7 @@ export const MainStack = () => {
           listeners={({ navigation }) => ({
             focus: () => {
               navigation.navigate(routes.IMPORTGOODS, {
-                screen: 'ImportGoodsIndex', 
+                screen: 'ImportGoodsIndex',
               });
             },
           })}
@@ -157,7 +159,11 @@ export const MainStack = () => {
           })}
         />
         <Drawer.Screen
-           name={routes.PRICE_SETTINGS_SCREEN}
+          name={routes.EMPLOYEE_MANAGEMENT}
+          component={EmployeeManagementScreen} 
+        />
+        <Drawer.Screen
+          name={routes.PRICE_SETTINGS_SCREEN}
           component={PricebookScreen}
         />
       </Drawer.Navigator>

@@ -270,7 +270,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Nhân viên',
-          onPress: () => console.log('Nhân viên'),
+          onPress: () => navigateTo(routes.EMPLOYEE_MANAGEMENT),
         },
         {
           key: 'item-nhanvien-lichlamviec',
