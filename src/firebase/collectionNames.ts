@@ -1,6 +1,6 @@
 const COLLECTIONS = {
   USERS: 'users',
-  PRODUCTS: 'products',
+  PRODUCTS: 'goods',
   CATEGORY: 'category',
   BRANCHES: 'branches',
   SERVE: 'service',
