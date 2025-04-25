@@ -86,7 +86,7 @@ export interface InventoryFilterOptions {
   offset?: number;
 }
 
-const db = collection(getFirestore(app), COLLECTIONS.PRODUCTS);
+const db = getFirestore(app);
 
 // Small filter functions for each UI field
 const filterByStock = (
@@ -225,7 +225,7 @@ export const filterProductsByUIOptions = async (
     constraints.push(firestoreLimit(options.limit));
   }
 
-  const finalQuery = query(db, ...constraints);
+  const finalQuery = query(collection(db, COLLECTIONS.PRODUCTS), ...constraints);
   const snapshot = await getDocs(finalQuery);
 
   return snapshot.docs.map((doc) => ({
