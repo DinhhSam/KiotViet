@@ -21,6 +21,7 @@ import { NavigatorScreenParams } from '@react-navigation/native';
 import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 import ImportGoodsStack from '@navigation/Stack/ImportGoodsStack';
 import type { ImportGoodsStackParamList } from '@navigation/Stack/ImportGoodsStack';
+import UserScreen from '@screens/main/User';
 
 // Define types for drawer navigation
 export type DrawerParamList = {
@@ -36,6 +37,7 @@ export type DrawerParamList = {
   [routes.RETURN_IMPORTED_GOODS]: undefined;
   [routes.IMPORT_FILE_RETURN_IMPORTED_GOODS]: undefined;
   [routes.EMPLOYEE_MANAGEMENT]: undefined;
+  [routes.USER_SCREEN]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -165,6 +167,12 @@ export const MainStack = () => {
         <Drawer.Screen
           name={routes.PRICE_SETTINGS_SCREEN}
           component={PricebookScreen}
+            // name={routes.PRICE_SETTINGS_SCREEN}
+            // component={PricebookScreen}
+        />
+        <Drawer.Screen
+            name={routes.USER_SCREEN}
+            component={UserScreen}
         />
       </Drawer.Navigator>
 

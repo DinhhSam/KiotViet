@@ -5,7 +5,7 @@ import { InventoryTransaction, InventoryTransactionDraft, InventoryTransactionSt
 import COLLECTIONS from 'firebase/collectionNames';
 
 class InventoryService {
-  // Tạo mã phiếu tự động (e.g., CH001-1, CH001-2)
+  // Tạo mã phiếu tự động
   private async generateTransactionCode(type: InventoryTransactionType, itemIndex: number): Promise<string> {
     const prefix = type === InventoryTransactionType.TRANSFER
       ? 'CH'
@@ -17,8 +17,8 @@ class InventoryService {
       [{ field: 'type', operator: '==', value: type }]
     );
     const count = transactions.length + 1;
-    const baseCode = `${prefix}${count.toString().padStart(3, '0')}`; // e.g., CH001
-    return `${baseCode}-${itemIndex}`; // e.g., CH001-1, CH001-2
+    const baseCode = `${prefix}${count.toString().padStart(6, '0')}`; // e.g., CH000001
+    return `${baseCode}-${itemIndex}`; // e.g., CH000001-1, CH000001-2
   }
 
   // Lấy thông tin sản phẩm

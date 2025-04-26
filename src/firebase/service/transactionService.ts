@@ -2,9 +2,9 @@ import { getDocumentById, queryCollection, queryCollectionWithPagination, setDoc
 import { TransactionType } from '../enums/transaction';
 import { TransactionDTO, TransactionFilter, FundSummary } from '../types/transaction';
 import COLLECTIONS from 'firebase/collectionNames';
-import { serverTimestamp } from 'firebase/firestore';
 import { AppError } from 'firebase/exceptions/customException';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
+import { serverTimestamp } from '@react-native-firebase/firestore';
 
 // Tạo phiếu thu/chi
 class TransactionService {
@@ -16,7 +16,7 @@ class TransactionService {
       [{ field: 'type', operator: '==', value: type }]
     );
     const count = transactions.length + 1;
-    return `${prefix}${count.toString().padStart(3, '0')}`; // e.g., THU001, CHI001
+    return `${prefix}${count.toString().padStart(6, '0')}`; 
   }
 
   // Tạo phiếu thu/chi
@@ -25,7 +25,7 @@ class TransactionService {
   ): Promise<{ success: true; transactionId: string } | AppError> {
     try {
       // Tạo id tự động
-      const transactionId = await this.generateTransactionCode(transaction.type);
+      const transactionId = transaction.id || await this.generateTransactionCode(transaction.type);
 
       // Kiểm tra xem id đã tồn tại chưa
       const existingTransaction = await getDocumentById(COLLECTIONS.TRANSACTIONS, transactionId);

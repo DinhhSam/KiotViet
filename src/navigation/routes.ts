@@ -1,4 +1,5 @@
 const routes = {
+  LOGIN: 'Login',
   DASHBOARD: 'Dashboard',
   LIST_OF_GOODS: 'ListOfGoods',
   ACCOUNT: 'Account',
@@ -13,7 +14,7 @@ const routes = {
   SETTINGS: 'SettingsScreen', 
   NOTIFICATIONS: 'NotificationsScreen',
   EMPLOYEE_MANAGEMENT: 'EmployeeManagement',
-  LOGIN: 'Login',
+  USER_SCREEN: 'UserScreen',
 };
 
 export default routes;

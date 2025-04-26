@@ -4,7 +4,7 @@ import { TableColumns } from './components/colums';
 import ProductHeader from './components/ProductHeader';
 import ProductDetail from './components/renderRowDetail';
 
-// Hàm tạo dữ liệu sản phẩm mẫu
+// Hàm tạo dữ liệu sản phẩm mẫu§
 const generateProducts = (count: number) => {
   const products = [];
   for (let i = 120; i <= count; i++) {

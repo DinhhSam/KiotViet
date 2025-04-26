@@ -1,3 +1,5 @@
+import { TimeFilter } from "firebase/utils/FillterTimer";
+
 export enum CustomerType {
   PERSONAL = 'Personal',
   CORPORATE = 'Corporate',
@@ -9,10 +11,11 @@ export enum Sexual {
 }
 
 export interface Customer {
-  id: string;
+  id?: string;
   fullName: string;
   cardId?: string;
   taxCode?: string;
+  avatar?: string; 
   customerSegment: {
     type: CustomerType;
     companyName?: string;
@@ -23,7 +26,7 @@ export interface Customer {
   email?: string;
   facebook?: string;
   address?: {
-    street: string;
+    street?: string;
     ward?: string;
     district?: string;
     city?: string;
@@ -42,4 +45,25 @@ export interface Customer {
   updatedBy?: string;
 
   totalPurchases?: number;
+}
+
+export interface CustomerFilter {
+  timeFilter?: TimeFilter;
+  customerGroup?: string;
+  createdFromDate?: string; 
+  createdToDate?: string;
+  createdBy?: string;
+  customerType?: CustomerType;
+  gender?: Sexual;
+  dobFromDate?: string;
+  dobToDate?: string;
+  lastTransactionFromDate?: string;
+  lastTransactionToDate?: string;
+  totalPurchasesFrom?: number;
+  totalPurchasesTo?: number;
+  transactionFromDate?: string;
+  transactionToDate?: string;
+  province?: string;
+  district?: string;
+  status?: boolean;
 }
