@@ -1,24 +1,7 @@
-import {
-  collection,
-  query,
-  where,
-  getDocs,
-  Query,
-  DocumentData,
-  limit as firestoreLimit,
-  getFirestore,
-  QueryConstraint,
-  doc,
-  getDoc,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  Timestamp,
-} from 'firebase/firestore';
+import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
 
 import COLLECTIONS from '../collectionNames';
-import app from '../config/firebaseConfig';
-import { ProductType, Product } from '../types';
+import { ProductType, Product, Category, Brand } from '../types';
 
 
 // Filter Enums
@@ -81,90 +64,41 @@ export interface InventoryFilterOptions {
   offset?: number;
 }
 
-const db = getFirestore(app);
-
-// Small filter functions for each UI field
-const filterByStock = (
-  baseQuery: Query<DocumentData>,
-  stockStatus: StockFilterType,
-  CustomStockRange: { min?: number; target: number }
-): Query<DocumentData> => {
-  if (stockStatus === StockFilterType.ALL) {
-    return baseQuery;
-  }
-
-  const { target, min } = CustomStockRange;
-  switch (stockStatus) {
-    case StockFilterType.BELOW_MIN:
-      return query(baseQuery, where('inventory.current', '<=', target));
-    case StockFilterType.ABOVE_MAX:
-      return query(baseQuery, where('inventory.current', '>', target));
-    case StockFilterType.OUT_OF_STOCK:
-      return query(baseQuery, where('inventory.current', '==', 0));
-    case StockFilterType.CUSTOM:
-      if (min !== undefined) {
-        return query(
-          baseQuery,
-          where('inventory.current', '>=', min),
-          where('inventory.current', '<=', target)
-        );
-      }
-      return baseQuery;
-    default:
-      return baseQuery;
-  }
-};
-
-const filterByExpectedOutOfStock = (
-  baseQuery: Query<DocumentData>,
-  expectedOutOfStock?: { type: TimeRangeType; range?: { start: Date; end: Date } }
-): Query<DocumentData> => {
-  if (
-    !expectedOutOfStock ||
-    expectedOutOfStock.type !== TimeRangeType.CUSTOM ||
-    !expectedOutOfStock.range ||
-    !expectedOutOfStock.range.start ||
-    !expectedOutOfStock.range.end
-  ) {
-    return baseQuery;
-  }
-
-  return query(
-    baseQuery,
-    where('inventory.expectedOutDate', '>=', expectedOutOfStock.range.start),
-    where('inventory.expectedOutDate', '<=', expectedOutOfStock.range.end)
-  );
-};
-
-// Main filter function
 // Helper functions to generate constraints
 const getStockConstraints = (
   stockStatus: StockFilterType,
   stockRange: { min?: number; target: number }
-): QueryConstraint[] => {
+): ((query: FirebaseFirestoreTypes.CollectionReference) => FirebaseFirestoreTypes.Query) => {
   const { target, min } = stockRange;
+
   switch (stockStatus) {
     case StockFilterType.BELOW_MIN:
-      return [where('inventory.current', '<=', target)];
+      return (query) => query.where('inventory.current', '<=', target);
     case StockFilterType.ABOVE_MAX:
-      return [where('inventory.current', '>', target)];
+      return (query) => query.where('inventory.current', '>', target);
     case StockFilterType.OUT_OF_STOCK:
-      return [where('inventory.current', '==', 0)];
+      return (query) => query.where('inventory.current', '==', 0);
     case StockFilterType.CUSTOM:
       if (min !== undefined) {
-        return [where('inventory.current', '>=', min), where('inventory.current', '<=', target)];
+        return (query) =>
+          query.where('inventory.current', '>=', min).where('inventory.current', '<=', target);
       }
-      return [];
+      return (query) => query;
     default:
-      return [];
+      return (query) => query;
   }
 };
 
-const getTimeRangeConstraints = (field: string, timeFilter?: TimeFilter): QueryConstraint[] => {
+const getTimeRangeConstraints = (
+  field: string,
+  timeFilter?: TimeFilter
+): ((query: FirebaseFirestoreTypes.CollectionReference) => FirebaseFirestoreTypes.Query) => {
   if (!timeFilter || timeFilter.type !== TimeRangeType.CUSTOM || !timeFilter.range) {
-    return [];
+    return (query) => query;
   }
-  return [where(field, '>=', timeFilter.range.start), where(field, '<=', timeFilter.range.end)];
+
+  return (query) =>
+    query.where(field, '>=', timeFilter.range!.start).where(field, '<=', timeFilter.range!.end);
 };
 
 export const filterProductsByUIOptions = async (
@@ -174,7 +108,8 @@ export const filterProductsByUIOptions = async (
     throw new Error('Filter options are required');
   }
 
-  const constraints: QueryConstraint[] = [];
+  const collectionRef = firestore().collection(COLLECTIONS.PRODUCTS);
+  let query: FirebaseFirestoreTypes.Query = collectionRef;
 
   // Handle stock status
   if (options.stockStatus && options.stockStatus !== StockFilterType.ALL) {
@@ -182,54 +117,58 @@ export const filterProductsByUIOptions = async (
       target: options.customStockRange?.target ?? 0,
       min: options.customStockRange?.min,
     };
-    constraints.push(...getStockConstraints(options.stockStatus, stockRange));
+    const stockConstraint = getStockConstraints(options.stockStatus, stockRange);
+    query = stockConstraint(collectionRef);
   }
 
   // Handle time-based filters
   if (options.expectedOutOfStock) {
-    constraints.push(
-      ...getTimeRangeConstraints('inventory.expectedOutDate', options.expectedOutOfStock)
+    const timeConstraint = getTimeRangeConstraints(
+      'inventory.expectedOutDate',
+      options.expectedOutOfStock
     );
+    query = timeConstraint(collectionRef);
   }
 
   if (options.createdAt) {
-    constraints.push(...getTimeRangeConstraints('createdAt', options.createdAt));
+    const timeConstraint = getTimeRangeConstraints('createdAt', options.createdAt);
+    query = timeConstraint(collectionRef);
   }
 
   // Handle simple equality filters
   if (options.brandId) {
-    constraints.push(where('brandId', '==', options.brandId));
+    query = query.where('brandId', '==', options.brandId);
   }
   if (options.locationId) {
-    constraints.push(where('inventory.locationId', '==', options.locationId));
+    query = query.where('inventory.locationId', '==', options.locationId);
   }
   if (options.productType) {
-    constraints.push(where('type', '==', options.productType));
+    query = query.where('type', '==', options.productType);
   }
   if (options.directSales && options.directSales !== DirectSalesStatus.ALL) {
-    constraints.push(
-      where('isDirectSales', '==', options.directSales === DirectSalesStatus.HAS_DIRECT)
+    query = query.where(
+      'isDirectSales',
+      '==',
+      options.directSales === DirectSalesStatus.HAS_DIRECT
     );
   }
   if (options.isActive !== undefined) {
-    constraints.push(where('isActive', '==', options.isActive));
+    query = query.where('isActive', '==', options.isActive);
   }
 
   // Handle pagination
   if (options.limit) {
-    constraints.push(firestoreLimit(options.limit));
+    query = query.limit(options.limit);
   }
 
-  const finalQuery = query(collection(db, COLLECTIONS.PRODUCTS), ...constraints);
-  const snapshot = await getDocs(finalQuery);
-
+  const snapshot = await query.get();
   return snapshot.docs.map((doc) => ({
     id: doc.id,
     ...doc.data(),
   })) as Product[];
 };
 
-// CRUD Operations cho Product
+// CRUD Operations for Product
 // ======================
 
 /**
@@ -239,8 +178,8 @@ export const filterProductsByUIOptions = async (
  */
 export const getAllProducts = async (): Promise<Product[]> => {
   try {
-    const querySnapshot = await getDocs(collection(db, COLLECTIONS.PRODUCTS));
-    return querySnapshot.docs.map((doc) => ({
+    const snapshot = await firestore().collection(COLLECTIONS.PRODUCTS).get();
+    return snapshot.docs.map((doc) => ({
       id: doc.id,
       ...doc.data(),
     })) as Product[];
@@ -258,13 +197,11 @@ export const getAllProducts = async (): Promise<Product[]> => {
  */
 export const getProductById = async (productId: string): Promise<Product | null> => {
   try {
-    const docRef = doc(db, COLLECTIONS.PRODUCTS, productId);
-    const docSnap = await getDoc(docRef);
-
-    if (docSnap.exists()) {
+    const doc = await firestore().collection(COLLECTIONS.PRODUCTS).doc(productId).get();
+    if (doc.exists) {
       return {
-        id: docSnap.id,
-        ...docSnap.data(),
+        id: doc.id,
+        ...doc.data(),
       } as Product;
     }
     return null;
@@ -282,11 +219,13 @@ export const getProductById = async (productId: string): Promise<Product | null>
  */
 export const createProduct = async (productData: Omit<Product, 'id'>): Promise<string> => {
   try {
-    const docRef = await addDoc(collection(db, COLLECTIONS.PRODUCTS), {
-      ...productData,
-      createdAt: Timestamp.now(),
-      updatedAt: Timestamp.now(),
-    });
+    const docRef = await firestore()
+      .collection(COLLECTIONS.PRODUCTS)
+      .add({
+        ...productData,
+        createdAt: firestore.FieldValue.serverTimestamp(),
+        updatedAt: firestore.FieldValue.serverTimestamp(),
+      });
     return docRef.id;
   } catch (error) {
     console.error('Lỗi khi tạo sản phẩm:', error);
@@ -302,11 +241,13 @@ export const updateProduct = async (
   productData: Partial<Product>
 ): Promise<void> => {
   try {
-    const docRef = doc(db, COLLECTIONS.PRODUCTS, productId);
-    await updateDoc(docRef, {
-      ...productData,
-      updatedAt: Timestamp.now(),
-    });
+    await firestore()
+      .collection(COLLECTIONS.PRODUCTS)
+      .doc(productId)
+      .update({
+        ...productData,
+        updatedAt: firestore.FieldValue.serverTimestamp(),
+      });
   } catch (error) {
     console.error('Lỗi khi cập nhật sản phẩm:', error);
     throw error;
@@ -320,10 +261,143 @@ export const updateProduct = async (
  */
 export const deleteProduct = async (productId: string): Promise<void> => {
   try {
-    const docRef = doc(db, COLLECTIONS.PRODUCTS, productId);
-    await deleteDoc(docRef);
+    await firestore().collection(COLLECTIONS.PRODUCTS).doc(productId).delete();
   } catch (error) {
     console.error('Lỗi khi xóa sản phẩm:', error);
+    throw error;
+  }
+};
+
+/**
+ * Get all Product Categories
+ * @returns Category[]
+ * @throws Error if there is an issue
+ */
+export const getAllProductCategories = async (): Promise<Category[]> => {
+  try {
+    const snapshot = await firestore().collection(COLLECTIONS.CATEGORIES).get();
+    return snapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data(),
+    })) as Category[];
+  } catch (error) {
+    console.error('Lỗi khi lấy tất cả danh mục sản phẩm:', error);
+    throw error;
+  }
+};
+
+// =================================
+// Product Category CRUD Operations
+// =================================
+
+/**
+ * Get a Product Category by ID
+ * @param categoryId
+ * @returns Category | null if not found
+ * @throws Error if there is an issue
+ */
+export const getProductCategoryById = async (categoryId: string): Promise<Category | null> => {
+  try {
+    const doc = await firestore().collection(COLLECTIONS.CATEGORIES).doc(categoryId).get();
+    if (doc.exists) {
+      return {
+        id: doc.id,
+        ...doc.data(),
+      } as Category;
+    }
+    return null;
+  } catch (error) {
+    console.error('Lỗi khi lấy danh mục sản phẩm:', error);
+    throw error;
+  }
+};
+
+/**
+ * Create a new Product Category
+ * @param categoryData
+ * @returns ID of the new Product Category
+ * @throws Error if there is an issue
+ */
+export const createProductCategory = async (
+  categoryData: Omit<Category, 'id'>
+): Promise<string> => {
+  try {
+    const docRef = await firestore()
+      .collection(COLLECTIONS.CATEGORIES)
+      .add({
+        ...categoryData,
+        createdAt: firestore.FieldValue.serverTimestamp(),
+        updatedAt: firestore.FieldValue.serverTimestamp(),
+      });
+    return docRef.id;
+  } catch (error) {
+    console.error('Lỗi khi tạo danh mục sản phẩm:', error);
+    throw error;
+  }
+};
+
+// =================================
+// Product Brand CRUD Operations
+// =================================
+
+/**
+ * Get all Brand
+ * @returns Brand[]
+ * @throws Error if there is an issue
+ */
+export const getAllBrands = async (): Promise<Brand[]> => {
+  try {
+    const snapshot = await firestore().collection(COLLECTIONS.BRANDS).get();
+    return snapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data(),
+    })) as Brand[];
+  } catch (error) {
+    console.error('Lỗi khi lấy tất cả thương hiệu:', error);
+    throw error;
+  }
+};
+
+/**
+ * Get a Brand by ID
+ * @param brandId
+ * @returns Brand | null if not found
+ * @throws Error if there is an issue
+ */
+export const getBrandById = async (brandId: string): Promise<Brand | null> => {
+  try {
+    const doc = await firestore().collection(COLLECTIONS.BRANDS).doc(brandId).get();
+    if (doc.exists) {
+      return {
+        id: doc.id,
+        ...doc.data(),
+      } as Brand;
+    }
+    return null;
+  } catch (error) {
+    console.error('Lỗi khi lấy thương hiệu:', error);
+    throw error;
+  }
+};
+
+/**
+ * Create a new Brand
+ * @param brandData
+ * @returns ID of the new Brand
+ * @throws Error if there is an issue
+ */
+export const createBrand = async (brandData: Omit<Brand, 'id'>): Promise<string> => {
+  try {
+    const docRef = await firestore()
+      .collection(COLLECTIONS.BRANDS)
+      .add({
+        ...brandData,
+        createdAt: firestore.FieldValue.serverTimestamp(),
+        updatedAt: firestore.FieldValue.serverTimestamp(),
+      });
+    return docRef.id;
+  } catch (error) {
+    console.error('Lỗi khi tạo thương hiệu:', error);
     throw error;
   }
 };
