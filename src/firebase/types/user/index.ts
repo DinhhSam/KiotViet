@@ -1,4 +1,6 @@
+import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import { UserRole } from "firebase/constants/roles";
+import { FieldValue } from "firebase/firestore";
 
 export interface User {
     fullName: string;
@@ -16,8 +18,10 @@ export interface User {
     isFullSystem: boolean;
     phone: string;
     status?: UserStatus; 
-    createdAt?: any;
-    updatedAt?: any;
+    createdAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+    updatedAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+    createdBy?: string;
+    updatedBy: string;
   }
   
   export interface UserFilter {

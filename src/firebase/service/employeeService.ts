@@ -1,166 +1,258 @@
 import COLLECTIONS from 'firebase/collectionNames';
 import { Employee, EmployeeFilter } from 'firebase/types/employee';
-import { deleteDocument, getCollection, getDocumentById, queryCollection, setDocument, updateDocument } from './firestoreService';
+import {
+  getDocumentById,
+  queryCollection,
+  queryCollectionWithPagination,
+  setDocument,
+  updateDocument,
+  deleteDocument,
+  getCollection,
+} from 'firebase/service/firestoreService';
 import { Salary } from 'firebase/types/salary';
 import { uploadFile } from './storageService';
 import { serverTimestamp } from 'firebase/firestore';
 import { AppError } from 'firebase/exceptions/customException';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
+import { uploadFileToCloudinary } from './cloudinary/upload';
 
-//Lấy tất cả nhân viên
-export const getAllEmployees = async (): Promise<(Employee & { id: string })[]> => {
-  try {
-    const employees = await getCollection<Employee>(COLLECTIONS.EMPLOYEES);
-    return employees;
-  } catch (error) {
-    console.error("Error getting all employees:", error);
-    throw error;
+class EmployeeService {
+  // Tạo mã nhân viên tự động
+  private async generateEmployeeCode(): Promise<string> {
+    const employees = await getCollection<Employee>('employees');
+    const count = employees.length + 1;
+    return `NV${count.toString().padStart(6, '0')}`;
   }
-};
-// Tạo nhân viên
-export const createEmployeeOnFirestore = async (
-  employee: Employee,
-  avatarLocalPath?: string
-): Promise<{ success: true } | AppError> => {
-  try {
-    // Kiểm tra nếu ID đã tồn tại
-    const existingEmployee = await getDocumentById(COLLECTIONS.EMPLOYEES, employee.id);
-    if (existingEmployee) {
+
+  // Lấy tất cả nhân viên (có phân trang)
+  async getAllEmployees(
+    page: number = 1,
+    limitPerPage: number = 10,
+    lastDoc?: any
+  ): Promise<{ data: (Employee & { id: string })[]; lastDoc: any }> {
+    try {
+      const queryParams: { field: string; operator: any; value: any }[] = [];
+      const result = await queryCollectionWithPagination<Employee>(
+        COLLECTIONS.EMPLOYEES,
+        queryParams,
+        page,
+        limitPerPage,
+        lastDoc
+      );
+      return result;
+    } catch (error) {
+      console.error('Error getting all employees:', error);
+      throw error;
+    }
+  }
+
+  // Tạo nhân viên
+  async createEmployeeOnFirestore(
+    employee: Employee,
+    createdBy: string,
+    avatarLocalPath?: string
+  ): Promise<{ success: true; employeeId: string } | AppError> {
+    try {
+      // Kiểm tra các trường bắt buộc
+      if (!employee.name || !employee.salaryBranch || !employee.workingBranches) {
+        return {
+          success: false,
+          code: ErrorCode.MISSING_REQUIRED_FIELD,
+        };
+      }
+
+      // Tạo mã nhân viên tự động nếu không có ID
+      const employeeId = employee.id || (await this.generateEmployeeCode());
+
+      // Kiểm tra nếu ID đã tồn tại
+      const existingEmployee = await getDocumentById(COLLECTIONS.EMPLOYEES, employeeId);
+      if (existingEmployee) {
+        return {
+          success: false,
+          code: ErrorCode.ID_EXISTED,
+        };
+      }
+
+      // Upload avatar nếu có
+      let avatarUrl: string = '';
+      if (avatarLocalPath) {
+        try {
+          avatarUrl = await uploadFileToCloudinary(avatarLocalPath);
+        } catch (error: any) {
+          console.error('Failed to upload avatar to Cloudinary:', error.message || error);
+          avatarUrl = '';
+        }
+      }
+
+      // Gộp avatar URL và metadata vào employee
+      const employeeWithAvatar: Employee = {
+        ...employee,
+        id: employeeId,
+        avatarUrl: avatarUrl || employee.avatarUrl || '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        createdBy,
+        updatedBy: createdBy,
+        status: employee.status ?? true,
+      };
+
+      await setDocument(COLLECTIONS.EMPLOYEES, employeeId, employeeWithAvatar);
+      return { success: true, employeeId };
+    } catch (error) {
+      console.error('Error creating employee:', error);
       return {
         success: false,
-        code: ErrorCode.ID_EXISTED,
+        code: ErrorCode.UNKNOWN_ERROR,
       };
     }
-
-    // Upload avatar nếu có
-    const avatarUrl = await uploadEmployeeAvatar(avatarLocalPath);
-
-    // Gộp avatar URL vào employee
-    const employeeWithAvatar = {
-      ...employee,
-      avatarUrl: avatarUrl || employee.avatarUrl || '',
-      createdAt: serverTimestamp(),
-    };
-
-    // Lưu vào Firestore
-    await setDocument(COLLECTIONS.EMPLOYEES, employee.id, employeeWithAvatar);
-    return { success: true };
-
-  } catch (error) {
-    return {
-      success: false,
-      code: ErrorCode.UNKNOWN_ERROR,
-    };
-  }
-};
-//Cập nhật thông tin nhân viên
-export const updateEmployeeOnFirestore = async (
-  employeeId: string,
-  updatedData: Partial<Employee>
-): Promise<void> => {
-  try {
-    await updateDocument(COLLECTIONS.EMPLOYEES, employeeId, updatedData);
-  } catch (error) {
-    console.error('Error updating employee:', error);
-    throw error;
-  }
-};
-//Xóa nhân viên
-export const deleteEmployee = async (employeeId: string): Promise<void> => {
-  try {
-    await deleteDocument(COLLECTIONS.EMPLOYEES, employeeId);
-  } catch (error) {
-    console.error('Error deleting employee:', error);
-    throw error;
-  }
-};
-//Lấy lương nhân viên
-export const getEmployeeSalary = async (employeeId: string): Promise<Salary | null> => {
-  try {
-    const employee = await getDocumentById<Employee>(COLLECTIONS.EMPLOYEES, employeeId);
-    return employee?.salary || null;
-  } catch (error) {
-    console.error('Error getting employee salary:', error);
-    throw error;
-  }
-};
-// Cập nhật thiết lập lương
-export const updateEmployeeSalary = async (
-  employeeId: string,
-  updatedSalary: Salary
-): Promise<void> => {
-  try {
-    await updateDocument(COLLECTIONS.EMPLOYEES, employeeId, {
-      salary: updatedSalary,
-    });
-  } catch (error) {
-    console.error('Error updating employee salary:', error);
-    throw error;
-  }
-};
-//Upload avatar nhân viên
-const uploadEmployeeAvatar = async (localPath?: string): Promise<string | undefined> => {
-  if (!localPath) return undefined;
-
-  try {
-    const imagePath = `employees/${Date.now()}_${Math.floor(Math.random() * 10000)}.jpg`;
-    const downloadUrl = await uploadFile(imagePath, localPath);
-    return downloadUrl;
-  } catch (error) {
-    console.error('Error uploading avatar:', error);
-    throw error;
-  }
-};
-//Bộ loc nhân viên
-export const filterEmployees = async (
-  filters: EmployeeFilter
-): Promise<(Employee & { id: string })[]> => {
-  const queryParams: { field: string; operator: any; value: any }[] = [];
-
-  if (filters.status !== undefined) {
-    queryParams.push({ field: 'status', operator: '==', value: filters.status });
   }
 
-  if (filters.salaryBranch) {
-    queryParams.push({ field: 'salaryBranch', operator: '==', value: filters.salaryBranch });
+  // Cập nhật thông tin nhân viên
+  async updateEmployeeOnFirestore(
+    employeeId: string,
+    updatedData: Partial<Employee>,
+    updatedBy: string
+  ): Promise<void> {
+    try {
+      await updateDocument(COLLECTIONS.EMPLOYEES, employeeId, {
+        ...updatedData,
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+    } catch (error) {
+      console.error('Error updating employee:', error);
+      throw error;
+    }
   }
 
-  if (filters.department) {
-    queryParams.push({ field: 'department', operator: '==', value: filters.department });
+  // Xóa nhân viên
+  async deleteEmployee(employeeId: string): Promise<void> {
+    try {
+      await deleteDocument(COLLECTIONS.EMPLOYEES, employeeId);
+    } catch (error) {
+      console.error('Error deleting employee:', error);
+      throw error;
+    }
   }
 
-  if (filters.position) {
-    queryParams.push({ field: 'position', operator: '==', value: filters.position });
+  // Lấy lương nhân viên
+  async getEmployeeSalary(employeeId: string): Promise<Salary | null> {
+    try {
+      const employee = await getDocumentById<Employee>(COLLECTIONS.EMPLOYEES, employeeId);
+      return employee?.salary || null;
+    } catch (error) {
+      console.error('Error getting employee salary:', error);
+      throw error;
+    }
   }
 
-  // Đối với workingBranches là mảng => dùng array-contains
-  if (filters.workingBranchId) {
-    queryParams.push({
-      field: 'workingBranches',
-      operator: 'array-contains',
-      value: filters.workingBranchId,
-    });
+  // Cập nhật thiết lập lương
+  async updateEmployeeSalary(
+    employeeId: string,
+    updatedSalary: Salary,
+    updatedBy: string
+  ): Promise<void> {
+    try {
+      await updateDocument(COLLECTIONS.EMPLOYEES, employeeId, {
+        salary: updatedSalary,
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+    } catch (error) {
+      console.error('Error updating employee salary:', error);
+      throw error;
+    }
   }
 
-  const employees = await queryCollection<Employee>(COLLECTIONS.EMPLOYEES, queryParams);
-  return employees;
-};
-//Search nhân viên theo name or id
-export const searchEmployeesByNameOrId = async (keyword: string): Promise<(Employee & { id: string })[]> => {
-  try {
-    const allEmployees = await getCollection<Employee>(COLLECTIONS.EMPLOYEES);
-    const lowerKeyword = keyword.toLowerCase();
+  // Bộ lọc nhân viên (có phân trang)
+  async filterEmployees(
+    filters: EmployeeFilter,
+    page: number = 1,
+    limitPerPage: number = 10,
+    lastDoc?: any
+  ): Promise<{ data: (Employee & { id: string })[]; lastDoc: any }> {
+    const queryParams: { field: string; operator: any; value: any }[] = [];
 
-    const matchedEmployees = allEmployees.filter(emp => {
-      return (
-        emp.name.toLowerCase().includes(lowerKeyword) ||
-        emp.id.toLowerCase().includes(lowerKeyword)
+    if (filters.status !== undefined) {
+      queryParams.push({ field: 'status', operator: '==', value: filters.status });
+    }
+
+    if (filters.salaryBranch) {
+      queryParams.push({ field: 'salaryBranch', operator: '==', value: filters.salaryBranch });
+    }
+
+    if (filters.department) {
+      queryParams.push({ field: 'department', operator: '==', value: filters.department });
+    }
+
+    if (filters.position) {
+      queryParams.push({ field: 'position', operator: '==', value: filters.position });
+    }
+
+    if (filters.workingBranchId) {
+      queryParams.push({
+        field: 'workingBranches',
+        operator: 'array-contains',
+        value: filters.workingBranchId,
+      });
+    }
+
+    try {
+      const result = await queryCollectionWithPagination<Employee>(
+        COLLECTIONS.EMPLOYEES,
+        queryParams,
+        page,
+        limitPerPage,
+        lastDoc
       );
-    });
-
-    return matchedEmployees;
-  } catch (error) {
-    console.error('Error searching employees:', error);
-    throw error;
+      return result;
+    } catch (error) {
+      console.error('Error filtering employees:', error);
+      throw error;
+    }
   }
-};
+
+  // Tìm kiếm nhân viên theo tên hoặc ID (có phân trang)
+  async searchEmployeesByNameOrId(
+    keyword: string,
+    page: number = 1,
+    limitPerPage: number = 10,
+    lastDoc?: any
+  ): Promise<{ data: (Employee & { id: string })[]; lastDoc: any }> {
+    try {
+      const allEmployees = await queryCollectionWithPagination<Employee>(
+        COLLECTIONS.EMPLOYEES,
+        [],
+        page,
+        limitPerPage,
+        lastDoc
+      );
+      const lowerKeyword = keyword.toLowerCase();
+
+      const matchedEmployees = allEmployees.data.filter((emp) => {
+        return (
+          emp.name.toLowerCase().includes(lowerKeyword) ||
+          emp.id.toLowerCase().includes(lowerKeyword)
+        );
+      });
+
+      return { data: matchedEmployees, lastDoc: allEmployees.lastDoc };
+    } catch (error) {
+      console.error('Error searching employees:', error);
+      throw error;
+    }
+  }
+
+  // Search theo ID
+  async searchEmployeeById(id: string): Promise<(Employee & { id: string }) | null> {
+    try {
+      const employee = await getDocumentById<Employee>(COLLECTIONS.EMPLOYEES, id);
+      return employee ? { ...employee, id } : null;
+    } catch (error) {
+      console.error('Error searching employee by ID:', error);
+      throw error;
+    }
+  }
+}
+
+export default new EmployeeService();

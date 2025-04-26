@@ -1,9 +1,9 @@
-import { serverTimestamp } from 'firebase/firestore';
 import COLLECTIONS from '../collectionNames';
 import { User, UserFilter, UserStatus } from '../types/user';
 import { getCollection, getDocumentById, setDocument, updateDocument, deleteDocument, queryCollection } from './firestoreService';
 import { AppError } from '../exceptions/customException';
 import { ErrorCode } from '../exceptions/errorCode';
+import { serverTimestamp } from '@react-native-firebase/firestore';
 
 // Tạo người dùng mới
 export const createUser = async (user: User): Promise<{ success: true } | AppError> => {
