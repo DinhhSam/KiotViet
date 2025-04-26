@@ -55,12 +55,23 @@ const ProductHeader = ({ products, setProducts }: any) => {
                 Thêm hàng hoá
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity className="border-b border-gray-200 px-4 py-3">
+            <TouchableOpacity
+              className="border-b border-gray-200 px-4 py-3"
+              onPress={() => {
+                setShowCreateModal(true);
+                setShowMenu(false);
+              }}>
+
               <Text className="text-sm text-gray-800" type={'regular14'}>
                 Thêm dịch vụ
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity className="px-4 py-3">
+            <TouchableOpacity
+              className="px-4 py-3"
+              onPress={() => {
+                setShowCreateModal(true);
+                setShowMenu(false);
+              }}>
               <Text className="text-sm text-gray-800" type={'regular14'}>
                 Thêm combo - đóng gói
               </Text>
