@@ -20,6 +20,7 @@ import COLLECTIONS from '../collectionNames';
 import app from '../config/firebaseConfig';
 import { ProductType, Product } from '../types';
 
+
 // Filter Enums
 // ======================
 
