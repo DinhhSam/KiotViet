@@ -1,30 +1,30 @@
 import React from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
-
 import { Text } from '@components/base/Text';
 import { CheckBox } from '@components';
+import { Product } from 'firebase/types';
 
 type Column = {
   key: string;
   title: string | React.ReactNode;
-  render?: (val: any, row?: any) => React.ReactNode;
+  render?: (val: any, row?: Product) => React.ReactNode;
 };
 
 type TableColumnsProps = {
-  products: any[];
+  products: Product[];
   selected: string[];
   favorites: string[];
   toggleSelect: (id: string) => void;
   toggleFavorite: (id: string) => void;
   handleSort: (
-    column: 'id' | 'name' | 'salePrice' | 'star',
+    column: 'id' | 'name' | 'sellingPrice' | 'star',
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => void;
   sortState: {
     id: 'asc' | 'desc' | 'none';
     name: 'asc' | 'desc' | 'none';
-    salePrice: 'desc' | 'asc' | 'none';
+    sellingPrice: 'desc' | 'asc' | 'none';
     star: 'asc' | 'desc' | 'favoritesFirst' | 'none';
   };
 };
@@ -38,72 +38,43 @@ export const TableColumns = ({
   handleSort,
   sortState,
 }: TableColumnsProps): Column[] => {
-  // Logic để xác định biểu tượng hiển thị dựa trên sortState.star
+  console.log('Dữ liệu sản phẩm trong TableColumns:', products);
+
   const getStarIcon = () => {
-    if (sortState.star === 'asc') {
-      return 'arrowup';
-    } else if (sortState.star === 'desc') {
-      return 'arrowdown';
-    } else if (sortState.star === 'favoritesFirst') {
-      return 'star';
-    }
+    if (sortState.star === 'asc') return 'arrowup';
+    if (sortState.star === 'desc') return 'arrowdown';
+    if (sortState.star === 'favoritesFirst') return 'star';
     return 'staro';
   };
 
-  const getStarColor = () => {
-    if (
-      sortState.star === 'asc' ||
-      sortState.star === 'desc' ||
-      sortState.star === 'favoritesFirst'
-    ) {
-      return '#facc15';
-    }
-    return 'gray';
-  };
+  const getStarColor = () =>
+    sortState.star === 'asc' || sortState.star === 'desc' || sortState.star === 'favoritesFirst'
+      ? '#facc15'
+      : 'gray';
 
   const handleStarPress = () => {
-    if (sortState.star === 'none') {
-      handleSort('star', 'asc');
-    } else if (sortState.star === 'asc') {
-      handleSort('star', 'desc');
-    } else if (sortState.star === 'desc') {
-      handleSort('star', 'favoritesFirst');
-    } else if (sortState.star === 'favoritesFirst') {
-      handleSort('star', 'none');
-    }
+    if (sortState.star === 'none') handleSort('star', 'asc');
+    else if (sortState.star === 'asc') handleSort('star', 'desc');
+    else if (sortState.star === 'desc') handleSort('star', 'favoritesFirst');
+    else if (sortState.star === 'favoritesFirst') handleSort('star', 'none');
   };
 
-  // Logic cho cột id
   const handleIdSort = () => {
-    if (sortState.id === 'none') {
-      handleSort('id', 'asc'); // Lần 1: A → Z
-    } else if (sortState.id === 'asc') {
-      handleSort('id', 'desc'); // Lần 2: Z → A
-    } else if (sortState.id === 'desc') {
-      handleSort('id', 'none'); // Lần 3: Quay về ban đầu
-    }
+    if (sortState.id === 'none') handleSort('id', 'asc');
+    else if (sortState.id === 'asc') handleSort('id', 'desc');
+    else if (sortState.id === 'desc') handleSort('id', 'none');
   };
 
-  // Logic cho cột name
   const handleNameSort = () => {
-    if (sortState.name === 'none') {
-      handleSort('name', 'asc'); // Lần 1: A → Z
-    } else if (sortState.name === 'asc') {
-      handleSort('name', 'desc'); // Lần 2: Z → A
-    } else if (sortState.name === 'desc') {
-      handleSort('name', 'none'); // Lần 3: Quay về ban đầu
-    }
+    if (sortState.name === 'none') handleSort('name', 'asc');
+    else if (sortState.name === 'asc') handleSort('name', 'desc');
+    else if (sortState.name === 'desc') handleSort('name', 'none');
   };
 
-  // Logic cho cột salePrice
-  const handleSalePriceSort = () => {
-    if (sortState.salePrice === 'none') {
-      handleSort('salePrice', 'desc'); // Lần 1: Lớn → Thấp
-    } else if (sortState.salePrice === 'desc') {
-      handleSort('salePrice', 'asc'); // Lần 2: Thấp → Lớn
-    } else if (sortState.salePrice === 'asc') {
-      handleSort('salePrice', 'none'); // Lần 3: Quay về ban đầu
-    }
+  const handleSellingPriceSort = () => {
+    if (sortState.sellingPrice === 'none') handleSort('sellingPrice', 'desc');
+    else if (sortState.sellingPrice === 'desc') handleSort('sellingPrice', 'asc');
+    else if (sortState.sellingPrice === 'asc') handleSort('sellingPrice', 'none');
   };
 
   return [
@@ -117,15 +88,13 @@ export const TableColumns = ({
               selected.forEach((id) => toggleSelect(id));
             } else {
               products.forEach((p) => {
-                if (!selected.includes(p.id)) {
-                  toggleSelect(p.id);
-                }
+                if (!selected.includes(p.id)) toggleSelect(p.id);
               });
             }
           }}
         />
       ),
-      render: (_: any, row: any) => (
+      render: (_: any, row: Product) => (
         <CheckBox value={selected.includes(row.id)} onValueChange={() => toggleSelect(row.id)} />
       ),
     },
@@ -136,7 +105,7 @@ export const TableColumns = ({
           <AntDesign name={getStarIcon()} size={20} color={getStarColor()} />
         </TouchableOpacity>
       ),
-      render: (_: any, row: any) => (
+      render: (_: any, row: Product) => (
         <TouchableOpacity onPress={() => toggleFavorite(row.id)}>
           <AntDesign
             name={favorites.includes(row.id) ? 'star' : 'staro'}
@@ -163,6 +132,11 @@ export const TableColumns = ({
           )}
         </TouchableOpacity>
       ),
+      render: (_: any, row: Product) => (
+        <Text type="medium14" className="text-xs text-gray-800">
+          {row.id}
+        </Text>
+      ),
     },
     {
       key: 'name',
@@ -181,17 +155,35 @@ export const TableColumns = ({
           )}
         </TouchableOpacity>
       ),
+      render: (_: any, row: Product) => (
+        <Text type="medium14" className="text-xs text-gray-800">
+          {row.name}
+        </Text>
+      ),
     },
     {
-      key: 'salePrice',
+      key: 'category',
       title: (
-        <TouchableOpacity onPress={handleSalePriceSort} className="flex-row items-center">
+        <Text type="medium14" className="text-xs font-bold text-gray-700">
+          Danh mục
+        </Text>
+      ),
+      render: (_: any, row: Product) => (
+        <Text type="medium14" className="text-xs text-gray-800">
+          {typeof row.category === 'string' ? row.category : (row.category?.name ?? 'N/A')}
+        </Text>
+      ),
+    },
+    {
+      key: 'sellingPrice',
+      title: (
+        <TouchableOpacity onPress={handleSellingPriceSort} className="flex-row items-center">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
             Giá bán
           </Text>
-          {sortState.salePrice !== 'none' && (
+          {sortState.sellingPrice !== 'none' && (
             <AntDesign
-              name={sortState.salePrice === 'desc' ? 'arrowdown' : 'arrowup'}
+              name={sortState.sellingPrice === 'desc' ? 'arrowdown' : 'arrowup'}
               size={16}
               color="#000"
               style={{ marginLeft: 4 }}
@@ -199,7 +191,41 @@ export const TableColumns = ({
           )}
         </TouchableOpacity>
       ),
-      render: (val: number) => val.toLocaleString(),
+      render: (val: number | undefined, row: Product) => (
+        <Text type="medium14" className="text-xs text-gray-800">
+          {typeof row.sellingPrice === 'number' && !isNaN(row.sellingPrice)
+            ? row.sellingPrice.toLocaleString()
+            : 'N/A'}
+        </Text>
+      ),
+    },
+    {
+      key: 'costPrice',
+      title: (
+        <Text type="medium14" className="text-xs font-bold text-gray-700">
+          Giá vốn
+        </Text>
+      ),
+      render: (val: number | undefined, row: Product) => (
+        <Text type="medium14" className="text-xs text-gray-800">
+          {typeof row.costPrice === 'number' && !isNaN(row.costPrice)
+            ? row.costPrice.toLocaleString()
+            : 'N/A'}
+        </Text>
+      ),
+    },
+    {
+      key: 'inventory.current',
+      title: (
+        <Text type="medium14" className="text-xs font-bold text-gray-700">
+          Tồn kho
+        </Text>
+      ),
+      render: (_: any, row: Product) => (
+        <Text type="medium14" className="text-xs text-gray-800">
+          {row.inventory?.current ?? 0}
+        </Text>
+      ),
     },
   ];
 };

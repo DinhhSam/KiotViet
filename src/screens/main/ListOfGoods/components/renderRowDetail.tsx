@@ -1,207 +1,396 @@
 import React from 'react';
-import { Image, TouchableOpacity } from 'react-native';
+import { TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
-import Entypo from '@expo/vector-icons/Entypo';
 import { Alert } from 'react-native';
 import { Block, Text } from '@components';
+import { Product } from 'firebase/types';
+import { Timestamp } from 'firebase/firestore';
 
-const ProductDetail = ({ row }:any) => {
+const ProductDetail = ({ row }: { row: Product }) => {
+  console.log('Dữ liệu row trong ProductDetail:', row);
+  console.log('row.inventory:', row.inventory);
+  console.log('row.notes:', row.notes);
+  console.log('row.category:', row.category);
+  console.log('row.brand:', row.brand);
+
   const handleUpdate = () => {
     Alert.alert('Cập nhật', `Cập nhật sản phẩm ${row.id}`);
   };
 
-  const handlePrintLabel = () => {
-    Alert.alert('In tem mã', `In tem mã cho sản phẩm ${row.id}`);
+  const handleSave = () => {
+    Alert.alert('Lưu', `Lưu sản phẩm ${row.id}`);
+  };
+
+  const handleReturn = () => {
+    Alert.alert('Trả hàng', `Trả hàng sản phẩm ${row.id}`);
+  };
+
+  const handlePrint = () => {
+    Alert.alert('In', `In sản phẩm ${row.id}`);
   };
 
   const handleCopy = () => {
     Alert.alert('Sao chép', `Sao chép sản phẩm ${row.id}`);
   };
 
-  const handleStopBusiness = () => {
-    Alert.alert('Ngừng kinh doanh', `Ngừng kinh doanh sản phẩm ${row.id}`);
+  const handleCancel = () => {
+    Alert.alert('Hủy bỏ', `Hủy bỏ sản phẩm ${row.id}`);
   };
 
-  const handleDelete = () => {
-    Alert.alert('Xóa', `Xóa sản phẩm ${row.id}`);
-  };
+  const totalQuantity = row.itemDetails?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  const totalPrice = (typeof row.sellingPrice === 'number' ? row.sellingPrice : 0) * totalQuantity;
+  const discount = 0;
+  const amountDue = totalPrice - discount;
+  const amountPaid = amountDue;
+
+  const formatDate = (date: Timestamp | Date) =>
+    date instanceof Timestamp ? date.toDate().toLocaleString() : date.toLocaleString();
 
   return (
     <Block className="p-4">
-      <Text type="bold12" className="mb-2 text-center text-lg font-bold">
-        {row.name}
+      <Text type="bold12" className="mb-2 text-lg font-bold text-gray-800">
+        Chi tiết sản phẩm
       </Text>
-      <Block className="mb-4 flex-row justify-center">
-        <Block className="mx-1 flex-row items-center rounded bg-green-500 px-2 py-1">
-          <AntDesign name="check" size={16} color="#fff" />
-          <Text type="bold12" className="ml-1 text-xs text-white">
-            Bán trực tiếp
-          </Text>
-        </Block>
-        <Block className="mx-1 flex-row items-center rounded bg-red-500 px-2 py-1">
-          <AntDesign name="close" size={16} color="#fff" />
-          <Text type="bold12" className="ml-1 text-xs text-white">
-            Không tích điểm
-          </Text>
-        </Block>
-      </Block>
-      <Image
-        source={{ uri: row.image }}
-        className="mb-4 h-32 w-32 self-center"
-        resizeMode="contain"
-      />
+
       <Block className="mb-4">
-        {row?.id && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Mã hàng: {row.id}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.description && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Mô tả: {row.description}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.group && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Nhóm hàng: {row.group}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.type && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Loại hàng: {row.type}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.brand && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Thuong hiệu: {row.brand}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.note && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Ghi chú đặt hàng: {row.note}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.stockLimit && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Định mức tồn: {row.stockLimit}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.salePrice && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Giá bán: {row.salePrice.toLocaleString()}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.capitalPrice && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Giá vốn: {row.capitalPrice.toLocaleString()}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.supplier && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Nhà cung cấp: {row.supplier}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.weight && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Trọng lượng: {row.weight}
-            </Text>
-            <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.position && (
-          <>
-            <Text type="bold12" className="mt-2 text-sm font-bold text-gray-600">
-              Vị trí: {row.position}
-            </Text>
-          </>
-        )}
+        <Block className="flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Mã sản phẩm:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.id}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Tên sản phẩm:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.name}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Thương hiệu:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.brand?.name ?? 'N/A'} {/* Truy cập trường name của brand */}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Danh mục:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.category?.name ?? 'N/A'} {/* Truy cập trường name của category */}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Loại sản phẩm:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.type}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Giá vốn:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {typeof row.costPrice === 'number' && !isNaN(row.costPrice)
+              ? row.costPrice.toLocaleString()
+              : 'N/A'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Giá bán:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {typeof row.sellingPrice === 'number' && !isNaN(row.sellingPrice)
+              ? row.sellingPrice.toLocaleString()
+              : 'N/A'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Hoa hồng:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.commission ? `${row.commission.value} (${row.commission.type})` : 'N/A'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Số lượng tồn kho:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.inventory?.current ?? 0}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Tồn kho tối thiểu:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.inventory?.minStock ?? 'N/A'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Tồn kho tối đa:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.inventory?.maxStock ?? 'N/A'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Trọng lượng:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.weight ?? 'N/A'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Chi nhánh áp dụng:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {Array.isArray(row.branchSpecific) ? row.branchSpecific.join(', ') : 'N/A'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Mô tả:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.notes?.description ?? 'N/A'} {/* Đảm bảo truy cập đúng trường */}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Ghi chú:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.notes?.description ?? 'N/A'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Ghi chú hóa đơn:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.notes?.invoiceNote ?? 'N/A'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Bán trực tiếp:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.isDirectSales ? 'Có' : 'Không'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Trạng thái:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {row.isActive ? 'Hoạt động' : 'Không hoạt động'}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Ngày tạo:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {formatDate(row.createdAt)}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+        <Block className="mt-2 flex-row justify-between">
+          <Text type="bold12" className="text-sm text-gray-600">
+            Ngày cập nhật:
+          </Text>
+          <Text type="bold12" className="text-sm text-gray-800">
+            {formatDate(row.updatedAt)}
+          </Text>
+        </Block>
+        <Block className="mt-2 h-[1px] w-full bg-gray-300" />
       </Block>
-      <Block className="flex-row flex-wrap justify-center">
+
+      {row.itemDetails && row.itemDetails.length > 0 && (
+        <>
+          <Text type="bold12" className="mb-2 text-lg font-bold text-gray-800">
+            Danh sách sản phẩm con (Combo)
+          </Text>
+          <Block className="flex-row justify-between border-b border-gray-300 pb-2">
+            <Text type="bold12" className="text-sm font-bold text-gray-600">
+              Mã hàng
+            </Text>
+            <Text type="bold12" className="text-sm font-bold text-gray-600">
+              Số lượng
+            </Text>
+          </Block>
+          <Block className="mt-2">
+            {row.itemDetails.map((item, index) => (
+              <Block key={index} className="mt-1 flex-row justify-between">
+                <Text type="medium14" className="text-sm text-gray-800">
+                  {item.id}
+                </Text>
+                <Text type="medium14" className="text-sm text-gray-800">
+                  {item.quantity}
+                </Text>
+              </Block>
+            ))}
+          </Block>
+          <Block className="my-4 h-[1px] w-full bg-gray-300" />
+
+          <Block className="mb-4">
+            <Block className="flex-row justify-between">
+              <Text type="bold12" className="text-sm text-gray-600">
+                Tổng số lượng:
+              </Text>
+              <Text type="medium14" className="text-sm text-gray-800">
+                {totalQuantity}
+              </Text>
+            </Block>
+            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+            <Block className="mt-2 flex-row justify-between">
+              <Text type="bold12" className="text-sm text-gray-600">
+                Tổng tiền hàng:
+              </Text>
+              <Text type="medium14" className="text-sm text-gray-800">
+                {totalPrice.toLocaleString()}
+              </Text>
+            </Block>
+            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+            <Block className="mt-2 flex-row justify-between">
+              <Text type="bold12" className="text-sm text-gray-600">
+                Giảm giá hóa đơn:
+              </Text>
+              <Text type="medium14" className="text-sm text-gray-800">
+                {discount.toLocaleString()}
+              </Text>
+            </Block>
+            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+            <Block className="mt-2 flex-row justify-between">
+              <Text type="bold12" className="text-sm text-gray-600">
+                Khách cần trả:
+              </Text>
+              <Text type="medium14" className="text-sm text-gray-800">
+                {amountDue.toLocaleString()}
+              </Text>
+            </Block>
+            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
+
+            <Block className="mt-2 flex-row justify-between">
+              <Text type="bold12" className="text-sm text-gray-600">
+                Khách đã trả:
+              </Text>
+              <Text type="medium14" className="text-sm text-gray-800">
+                {amountPaid.toLocaleString()}
+              </Text>
+            </Block>
+          </Block>
+        </>
+      )}
+
+      <Block className="mt-4">
         <TouchableOpacity
-          className="m-1 flex-row items-center justify-center rounded bg-green-500 px-4 py-2"
-          onPress={handleUpdate}
-        >
-          <AntDesign name="check" size={15} color="#fff" />
-          <Text type="bold12" className="text-center text-sm font-bold text-white">
+          className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2"
+          onPress={handleUpdate}>
+          <AntDesign name="edit" size={16} color="#fff" />
+          <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
             Cập nhật
           </Text>
         </TouchableOpacity>
+
         <TouchableOpacity
-          className="m-1 flex-row items-center justify-center rounded bg-gray-500 px-4 py-2"
-          onPress={handlePrintLabel}
-        >
-          <MaterialCommunityIcons name="barcode" size={24} color="#fff" />
+          className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2"
+          onPress={handleSave}>
+          <AntDesign name="save" size={16} color="#fff" />
           <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
-            In tem mã
+            Lưu
           </Text>
         </TouchableOpacity>
+
         <TouchableOpacity
-          className="m-1 flex-row items-center justify-center rounded bg-green-500 px-4 py-2"
-          onPress={handleCopy}
-        >
-          <FontAwesome6 name="copy" size={15} color="#fff" />
+          className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2"
+          onPress={handleReturn}>
+          <AntDesign name="retweet" size={16} color="#fff" />
+          <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
+            Trả hàng
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          className="mb-2 flex-row items-center justify-center rounded bg-gray-500 py-2"
+          onPress={handlePrint}>
+          <MaterialCommunityIcons name="printer" size={16} color="#fff" />
+          <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
+            In
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2"
+          onPress={handleCopy}>
+          <FontAwesome6 name="copy" size={16} color="#fff" />
           <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
             Sao chép
           </Text>
         </TouchableOpacity>
+
         <TouchableOpacity
-          className="m-1 flex-row items-center justify-end rounded bg-red-500 px-4 py-2"
-          onPress={handleStopBusiness}
-        >
-          <Entypo name="lock" size={15} color="#fff" />
+          className="flex-row items-center justify-center rounded bg-red-500 py-2"
+          onPress={handleCancel}>
+          <AntDesign name="close" size={16} color="#fff" />
           <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
-            Ngừng kinh doanh
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          className="m-1 flex-row items-center justify-center rounded bg-red-500 px-4 py-2"
-          onPress={handleDelete}
-        >
-          <AntDesign name="delete" size={15} color="#fff" />
-          <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
-            Xóa
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          className="m-1 flex-row items-center justify-end rounded bg-red-500 px-4 py-2"
-          onPress={handleDelete}
-        >
-          <AntDesign name="shoppingcart" size={18} color="#fff" />
-          <Text type="bold12" className="ml-2 text-center text-sm font-bold text-white">
-            Nhập hàng
+            Hủy bỏ
           </Text>
         </TouchableOpacity>
       </Block>
