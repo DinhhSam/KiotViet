@@ -3,6 +3,7 @@ import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firest
 import COLLECTIONS from '../collectionNames';
 import { Product } from '../types';
 
+
 // Filter Enums
 // ======================
 
