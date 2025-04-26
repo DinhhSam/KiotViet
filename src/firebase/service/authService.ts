@@ -3,7 +3,7 @@ import {
   getAuth,
   signInWithCredential,
   GoogleAuthProvider,
-} from 'firebase/auth';
+} from '@react-native-firebase/auth';
 import { AppDispatch } from '@hooks';
 import { getCurrentUserData, removeAuthToken, removeUser, saveAuthToken, saveUser, saveUserGoogle } from 'firebase/storage/authStorage';
 import { AuthToken, AuthUser } from 'firebase/types/authUser';
@@ -26,7 +26,8 @@ export const signIn = async (username: string, password: string): Promise<string
         code: ErrorCode.USER_NOT_FOUND_BY_USERNAME,
       };
     }
-    console.log('Đăng nhập thành công');   
+    console.log('Đăng nhập thành công');
+   
     // Kiểm tra mật khẩu
     if (user.password !== password) {
       return {

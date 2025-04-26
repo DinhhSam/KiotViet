@@ -1,6 +1,7 @@
 import { Gender } from 'firebase/enums/employee';
 import { Salary } from '../salary';
 import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import { FieldValue } from 'firebase/firestore';
 
 export interface Employee {
   id: string;
@@ -30,8 +31,10 @@ export interface Employee {
 
   status?: boolean;
   salary?: Salary;
-  createdAt: FirebaseFirestoreTypes.Timestamp | Date;
-  createdBy: string;
+  createdAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+  updatedAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+  createdBy?: string;
+  updatedBy: string;
 }
 
 export interface EmployeeFilter {
