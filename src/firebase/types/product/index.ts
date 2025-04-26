@@ -21,8 +21,10 @@ export interface Product {
   category: Category; // nhóm sản phẩm
   type: ProductType; // loại sản phẩm
   brand?: Brand; // thương hiệu sản phẩm
+  image: string; // ảnh sản phẩm
   costPrice: number; // giá nhập
   sellingPrice: number; // giá bán
+  imgs?: string[]; // ảnh sản phẩm
 
   inventory?: {
     current: number; // số lượng hiện tại
