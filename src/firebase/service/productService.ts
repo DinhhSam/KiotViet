@@ -18,7 +18,7 @@ import {
 
 import COLLECTIONS from '../collectionNames';
 import app from '../config/firebaseConfig';
-import { Product } from '../types';
+import { ProductType, Product } from '../types';
 
 // Filter Enums
 // ======================
@@ -34,12 +34,6 @@ export enum StockFilterType {
 export enum TimeRangeType {
   ALL_TIME = 'all_time',
   CUSTOM = 'custom',
-}
-
-export enum ProductType {
-  PRODUCT = 'product',
-  SERVICE = 'serv',
-  COMBO = 'combo',
 }
 
 export enum DirectSalesStatus {
