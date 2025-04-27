@@ -1,18 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity } from 'react-native';
+import { ScrollView, TouchableOpacity } from 'react-native';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
-import { TextField, Button } from '@components';
-import { ProductType } from 'firebase/types';
+import { TextField } from '@components';
+import { ProductType } from 'firebase/types'; // Import ProductType for type checking
 
 interface ProductInfoTabProps {
   onChange: (data: any) => void;
+  initialType: ProductType; // Receive initial type as prop
 }
 
-const ProductInfoTab = ({ onChange }: ProductInfoTabProps) => {
+const ProductInfoTab = ({ onChange, initialType }: ProductInfoTabProps) => {
   const [productInfo, setProductInfo] = useState<any>({
     name: '',
-    type: ProductType.GOODS,
+    type: initialType, // Set the initial type from props
     costPrice: 0,
     sellingPrice: 0,
     description: '',
@@ -25,12 +26,17 @@ const ProductInfoTab = ({ onChange }: ProductInfoTabProps) => {
     weight: '',
   });
 
-  // Cập nhật dữ liệu khi thay đổi trong form
+  // Update the state when the type changes (from parent)
+  useEffect(() => {
+    setProductInfo((prev) => ({ ...prev, type: initialType }));
+  }, [initialType]);
+
   const handleChange = (field: string, value: any) => {
     const updatedProductInfo = { ...productInfo, [field]: value };
     setProductInfo(updatedProductInfo);
-    onChange(updatedProductInfo); // Truyền dữ liệu lên parent component
+    onChange(updatedProductInfo); // Send updated data to parent
   };
+
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
       <Block>
@@ -45,12 +51,32 @@ const ProductInfoTab = ({ onChange }: ProductInfoTabProps) => {
         />
 
         {/* Loại sản phẩm */}
-        <TextField
-          label="Loại sản phẩm"
-          placeholder="Chọn loại sản phẩm"
-          value={productInfo.type}
-          onChangeText={(value) => handleChange('type', value)}
-        />
+        <Text type="semiBold16" style={{ marginTop: 16, marginBottom: 8 }}>
+          Loại sản phẩm
+        </Text>
+        <Block row style={{ marginBottom: 16 }}>
+          {[
+            { label: 'Hàng hóa', value: ProductType.GOODS },
+            { label: 'Dịch vụ', value: ProductType.SERVICE },
+            { label: 'Combo Deere', value: ProductType.COMBO },
+          ].map((item) => (
+            <TouchableOpacity
+              key={item.value}
+              onPress={() => handleChange('type', item.value)}
+              style={{
+                backgroundColor: productInfo.type === item.value ? '#0066ff' : '#e0e0e0',
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+                borderRadius: 8,
+                marginRight: 8,
+              }}
+            >
+              <Text style={{ color: productInfo.type === item.value ? 'white' : 'black' }}>
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </Block>
 
         {/* Nhóm hàng */}
         <TextField
@@ -127,10 +153,8 @@ const ProductInfoTab = ({ onChange }: ProductInfoTabProps) => {
           value={productInfo.weight}
           onChangeText={(value) => handleChange('weight', value)}
         />
-
-
       </Block>
-    </ScrollView >
+    </ScrollView>
   );
 };
 

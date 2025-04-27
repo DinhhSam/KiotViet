@@ -3,14 +3,12 @@ import {
   ScrollView,
   TouchableOpacity,
   ViewStyle,
-  Pressable,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
   Keyboard,
   TouchableWithoutFeedback,
 } from 'react-native';
-import clsx from 'clsx';
 import {
   imgaquanly,
   imgbanhang,
@@ -22,7 +20,6 @@ import {
   Block,
   Text,
   TextField,
-  Button as CustomButton,
   Image,
   Container,
   CheckBox,
@@ -30,6 +27,8 @@ import {
 import { useAppDispatch } from '@hooks';
 import { setLoginStatus } from '@reduxs';
 import React from 'react';
+import { signIn } from '../../../firebase/service/authService'; 
+import { ErrorCode } from 'firebase/exceptions/errorCode';
 
 export const LoginScreen = () => {
   const dispatch = useAppDispatch();
@@ -42,12 +41,46 @@ export const LoginScreen = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const handleLogin = (mode: 'manager' | 'seller') => {
+  // Hàm đăng nhập với username và password
+  const handleLogin = async (mode: 'manager' | 'seller') => {
     setErrorMessage('');
-    console.log('Đăng nhập:', { username, mode });
-    dispatch(setLoginStatus(true));
+  
+    // 👇 Kiểm tra thiếu username hoặc password
+    if (!username || !password) {
+      setErrorMessage('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu');
+      return;
+    }
+  
+    try {
+      const result = await signIn(username, password);
+  
+      // 👇 Nếu trả về lỗi
+      if (typeof result !== 'string') {
+        switch (result.code) {
+          case ErrorCode.USER_NOT_FOUND_BY_USERNAME:
+            setErrorMessage('Tài khoản không tồn tại');
+            break;
+          case ErrorCode.PASSWORD_INVALID:
+            setErrorMessage('Mật khẩu không đúng');
+            break;
+          default:
+            setErrorMessage('Đăng nhập thất bại, vui lòng thử lại');
+            break;
+        }
+        return;
+      }
+  
+      // 👇 Nếu đăng nhập thành công
+      dispatch(setLoginStatus(true));
+      console.log('Đăng nhập thành công:', result);
+    } catch (error) {
+      console.error('Lỗi đăng nhập:', error);
+      setErrorMessage('Đăng nhập thất bại, thử lại sau.');
+    }
   };
+  
 
+  // Quên mật khẩu
   const handleForgotPassword = () => {
     if (!username) {
       setErrorMessage('Vui lòng nhập tên tài khoản');
@@ -57,6 +90,7 @@ export const LoginScreen = () => {
     setCurrentScreen('reset');
   };
 
+  // Đặt lại mật khẩu
   const handleResetPassword = () => {
     if (!newPassword || !confirmPassword) {
       setErrorMessage('Vui lòng nhập đầy đủ mật khẩu');
@@ -279,3 +313,4 @@ export const LoginScreen = () => {
     </Container>
   );
 };
+
