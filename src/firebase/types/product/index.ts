@@ -43,7 +43,7 @@ export interface Product {
     value: number;
   }; // hoa hồng
 
-  branchSpecific: string[]; // chi nhánh bán sản phẩm
+  branchSpecific: string; // chi nhánh bán sản phẩm
 
   locate?: string; // vị trí sản phẩm
 
