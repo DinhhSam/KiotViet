@@ -115,7 +115,7 @@ private getQueryParams(filters: ReportFilters): {
         ]
       );
   
-      let openingStock = product.inventory.current;
+      let openingStock = product.inventory?.current || 0;
       for (const transaction of transactionsBeforeStart) {
         if (transaction.type === 'IMPORT') {
           openingStock -= transaction.quantity;
@@ -272,11 +272,14 @@ private getQueryParams(filters: ReportFilters): {
       );
   
       let reports = products.map(product => {
-        const stock = product.inventory.current;
+        const stock = product.inventory?.current ?? 0;
+        const minStock = product.inventory?.minStock ?? 0;
+        const maxStock = product.inventory?.maxStock ?? 0;
+      
         const stockStatus =
-          stock < product.inventory.minStock ? 'LOW' :
-          stock > product.inventory.maxStock ? 'HIGH' : 'NORMAL';
-  
+          stock < minStock ? 'LOW' :
+          stock > maxStock ? 'HIGH' : 'NORMAL';
+      
         return {
           productId: product.id,
           productName: product.name,
@@ -285,11 +288,12 @@ private getQueryParams(filters: ReportFilters): {
           salesValue: stock * product.sellingPrice,
           costPrice: product.costPrice,
           inventoryValue: stock * product.costPrice,
-          minStock: product.inventory.minStock,
-          maxStock: product.inventory.maxStock,
+          minStock: minStock,
+          maxStock: maxStock,
           stockStatus,
         };
       });
+      
   
       if (filters.productName) {
         const searchTerm = filters.productName.toLowerCase();
