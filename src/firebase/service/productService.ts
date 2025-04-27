@@ -4,8 +4,6 @@ import COLLECTIONS from '../collectionNames';
 import { ProductType, Product, Category, Brand } from '../types';
 import { uploadMultipleFilesToCloudinary } from './cloudinary/upload';
 
-
-
 // Filter Enums
 // ======================
 
@@ -193,7 +191,7 @@ class ProductService {
       throw error;
     }
   }
-  async createProduct(productData: Omit<Product, 'id'>, fileUris?: string[]): Promise<string> {
+   async createProduct(productData: Omit<Product, 'id'>, fileUris?: string[]): Promise<string> {
     try {
       if (!productData) {
         throw new Error('Dữ liệu sản phẩm không được để trống');
