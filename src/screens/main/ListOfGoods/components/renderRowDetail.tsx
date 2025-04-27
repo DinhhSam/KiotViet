@@ -31,11 +31,11 @@ const formatDate = (date?: Timestamp | Date) => {
 
 const ProductDetail = ({ row }: { row: Product }) => {
   const handleUpdate = () => Alert.alert('Cập nhật', `Cập nhật sản phẩm ${row.id}`);
-  const handleSave   = () => Alert.alert('Lưu',       `Lưu sản phẩm ${row.id}`);
-  const handleReturn = () => Alert.alert('Trả hàng',  `Trả hàng sản phẩm ${row.id}`);
-  const handlePrint  = () => Alert.alert('In',        `In sản phẩm ${row.id}`);
-  const handleCopy   = () => Alert.alert('Sao chép',  `Sao chép sản phẩm ${row.id}`);
-  const handleCancel = () => Alert.alert('Hủy bỏ',    `Hủy bỏ sản phẩm ${row.id}`);
+  const handleSave = () => Alert.alert('Lưu', `Lưu sản phẩm ${row.id}`);
+  const handleReturn = () => Alert.alert('Trả hàng', `Trả hàng sản phẩm ${row.id}`);
+  const handlePrint = () => Alert.alert('In', `In sản phẩm ${row.id}`);
+  const handleCopy = () => Alert.alert('Sao chép', `Sao chép sản phẩm ${row.id}`);
+  const handleCancel = () => Alert.alert('Hủy bỏ', `Hủy bỏ sản phẩm ${row.id}`);
 
   return (
     <ScrollView className="bg-white">
@@ -47,6 +47,11 @@ const ProductDetail = ({ row }: { row: Product }) => {
         <InfoRow label="Loại sản phẩm" value={row.type} />
         <InfoRow label="Nhóm hàng" value={row.group?.name} />       
         <InfoRow label="Thương hiệu" value={row.brand?.name} />       
+
+        <InfoRow label="Vị trí" value={row.location?.name} />         
+        <InfoRow label="Giá vốn" value={row.costPrice?.toLocaleString()} />
+        <InfoRow label="Giá bán" value={row.sellingPrice?.toLocaleString()} />
+
         <InfoRow
           label="Hoa hồng"
           value={
@@ -55,15 +60,15 @@ const ProductDetail = ({ row }: { row: Product }) => {
               : '--'
           }
         />
-        <InfoRow label="Tồn kho hiện tại"    value={row.inventory?.current} />
-        <InfoRow label="Tồn kho tối thiểu"    value={row.inventory?.minStock} />
-        <InfoRow label="Tồn kho tối đa"       value={row.inventory?.maxStock} />
-        <InfoRow label="Trọng lượng"          value={row.weight} />
-        <InfoRow label="Mô tả"                value={row.description} />
-        <InfoRow label="Bán trực tiếp"        value={row.isDirectSales ? 'Có' : 'Không'} />
-        <InfoRow label="Trạng thái"           value={row.isActive ? 'Hoạt động' : 'Không hoạt động'} />
-        <InfoRow label="Ngày tạo"             value={formatDate(row.createdAt)} />
-        <InfoRow label="Ngày cập nhật"        value={formatDate(row.updatedAt)} />
+        <InfoRow label="Tồn kho hiện tại" value={row.inventory?.current} />
+        <InfoRow label="Tồn kho tối thiểu" value={row.inventory?.minStock} />
+        <InfoRow label="Tồn kho tối đa" value={row.inventory?.maxStock} />
+        <InfoRow label="Trọng lượng" value={row.weight} />
+        <InfoRow label="Mô tả" value={row.description} />
+        <InfoRow label="Bán trực tiếp" value={row.isDirectSales ? 'Có' : 'Không'} />
+        <InfoRow label="Trạng thái" value={row.isActive ? 'Hoạt động' : 'Không hoạt động'} />
+        <InfoRow label="Ngày tạo" value={formatDate(row.createdAt)} />
+        <InfoRow label="Ngày cập nhật" value={formatDate(row.updatedAt)} />
 
         {/* Nếu là combo, show thêm danh sách itemDetails */}
         {row.itemDetails?.length > 0 && (

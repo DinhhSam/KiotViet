@@ -8,6 +8,9 @@ import productService from 'firebase/service/productService'; // Không dùng us
 
 export const ListOfGoods = () => {
 
+  const branchId = 'branch10'; // ✅ Hardcode branchId
+
+
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
