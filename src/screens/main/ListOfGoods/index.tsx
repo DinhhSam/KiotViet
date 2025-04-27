@@ -8,7 +8,6 @@ import productService from 'firebase/service/productService'; // Không dùng us
 
 export const ListOfGoods = () => {
 
-
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
