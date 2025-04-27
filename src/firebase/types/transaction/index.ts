@@ -22,6 +22,7 @@ export interface TransactionDTO {
 
 //transaction fillter
 export type TransactionFilter = {
+  branchId: string;
   type?: TransactionType;
   fundSource?: FundSource;
   fromDate?: Date;

@@ -17,6 +17,15 @@ export const createUser = async (user: User): Promise<{ success: true } | AppErr
       };
     }
 
+    // Kiểm tra branch có tồn tại không
+    const branch = await getDocumentById<any>(COLLECTIONS.BRANCHES, user.branch);
+    if (!branch) {
+      return {
+        success: false,
+        code: ErrorCode.BRANCH_NOT_EXIST, 
+      };
+    }
+
     // Thêm thông tin thời gian tạo
     const userWithTimestamp = {
       ...user,

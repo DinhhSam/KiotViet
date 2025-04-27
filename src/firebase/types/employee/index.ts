@@ -14,6 +14,7 @@ export interface Employee {
   position?: string;
   loginAccountId?: string;
   note?: string;
+  branchId: string;
 
   // Thông tin cá nhân
   avatarUrl?: string;

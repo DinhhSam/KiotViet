@@ -26,12 +26,24 @@ class EmployeeService {
 
   // Lấy tất cả nhân viên (có phân trang)
   async getAllEmployees(
+    branchId: string,
     page: number = 1,
     limitPerPage: number = 10,
     lastDoc?: any
-  ): Promise<{ data: (Employee & { id: string })[]; lastDoc: any }> {
+  ): Promise<{ data: (Employee & { id: string })[]; lastDoc: any } | AppError> {
     try {
       const queryParams: { field: string; operator: any; value: any }[] = [];
+
+      const branch = await getDocumentById<any>(COLLECTIONS.BRANCHES, branchId);
+      if (!branch) {
+        return {
+          success: false,
+          code: ErrorCode.BRANCH_NOT_EXIST,
+        };
+      }
+      // Thêm điều kiện lọc theo branchId
+      queryParams.push({ field: 'branchId', operator: '==', value: branchId });
+
       const result = await queryCollectionWithPagination<Employee>(
         COLLECTIONS.EMPLOYEES,
         queryParams,
@@ -39,9 +51,10 @@ class EmployeeService {
         limitPerPage,
         lastDoc
       );
+
       return result;
     } catch (error) {
-      console.error('Error getting all employees:', error);
+      console.error('Error getting employees by branch:', error);
       throw error;
     }
   }
@@ -49,7 +62,6 @@ class EmployeeService {
   // Tạo nhân viên
   async createEmployeeOnFirestore(
     employee: Employee,
-    createdBy: string,
     avatarLocalPath?: string
   ): Promise<{ success: true; employeeId: string } | AppError> {
     try {
@@ -91,8 +103,6 @@ class EmployeeService {
         avatarUrl: avatarUrl || employee.avatarUrl || '',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-        createdBy,
-        updatedBy: createdBy,
         status: employee.status ?? true,
       };
 

@@ -111,6 +111,7 @@ class TransactionService {
     filter: TransactionFilter
   ): TransactionDTO[] {
     return transactions.filter((tx) => {
+      if (filter.branchId && tx.branchId !== filter.branchId) return false;
       if (filter.type && tx.type !== filter.type) return false;
       if (filter.fundSource && tx.fundSource !== filter.fundSource) return false;
       if (filter.expenseType && tx.expenseType !== filter.expenseType) return false;
@@ -140,6 +141,10 @@ class TransactionService {
     lastDoc?: any
   ): Promise<{ data: (TransactionDTO & { id: string })[]; lastDoc: any }> {
     const queryParams: { field: string; operator: any; value: any }[] = [];
+
+    if (filter.branchId) {
+      queryParams.push({ field: 'branchId', operator: '==', value: new Date(filter.branchId) });
+    }
 
     if (filter.type) {
       queryParams.push({ field: 'type', operator: '==', value: filter.type });

@@ -16,6 +16,7 @@ export interface Customer {
   cardId?: string;
   taxCode?: string;
   avatar?: string; 
+  branchId: string;
   customerSegment: {
     type: CustomerType;
     companyName?: string;

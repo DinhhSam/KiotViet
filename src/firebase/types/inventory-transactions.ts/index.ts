@@ -24,7 +24,7 @@ export enum InventoryTransactionStatus {
     stockAfter?: number; // For CHECK
     discrepancy?: number; // For CHECK
     reason?: string; // For DESTROY, CHECK
-    branchId?: string; // Branch performing the transaction
+    branchId: string; // Branch performing the transaction
     staffId?: string;
     relatedBranchIds: string[];
     status: InventoryTransactionStatus; // Trạng thái: Tạm hoặc Hoàn thành
