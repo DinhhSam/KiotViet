@@ -164,27 +164,44 @@ class ProductService {
     })) as Product[];
   }
 
-  async getAllProducts(): Promise<Product[]> {
+  async getAllProducts(branchId: string): Promise<Product[]> {
     try {
-      const snapshot = await firestore().collection(COLLECTIONS.PRODUCTS).get();
-      return snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as Product[];
+      if (!branchId) {
+        throw new Error('branchId không được để trống');
+      }
+
+      const productsRef = firestore().collection(COLLECTIONS.PRODUCTS).doc(branchId);
+
+      // Lấy tất cả subcollections bằng cách sử dụng collection() thay vì getCollections()
+      const products: Product[] = [];
+
+      // Lấy danh sách tất cả các subcollections
+      const snapshot = await productsRef.collection('products').get();
+
+      // Duyệt qua từng document trong collection
+      snapshot.forEach((doc) => {
+        if (doc.exists) {
+          products.push(doc.data() as Product);
+        }
+      });
+
+      return products;
     } catch (error) {
       console.error('Lỗi khi lấy tất cả sản phẩm:', error);
       throw error;
     }
   }
 
-  async getProductById(productId: string): Promise<Product | null> {
+  async getProductById(branchId: string, productId: string): Promise<Product | null> {
     try {
-      const doc = await firestore().collection(COLLECTIONS.PRODUCTS).doc(productId).get();
+      const doc = await firestore()
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(branchId)
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(productId)
+        .get();
       if (doc.exists) {
-        return {
-          id: doc.id,
-          ...doc.data(),
-        } as Product;
+        return doc.data() as Product;
       }
       return null;
     } catch (error) {
@@ -193,13 +210,23 @@ class ProductService {
     }
   }
 
-  async createProduct(productData: Omit<Product, 'id'>, fileUris?: string[]): Promise<string> {
+  async createProduct(
+    productData: Omit<Product, 'id'> & { branchSpecific: string },
+    fileUris?: string[]
+  ): Promise<string> {
     try {
+      // Validate input data
       if (!productData) {
         throw new Error('Dữ liệu sản phẩm không được để trống');
       }
+
+      if (!productData.branchSpecific || typeof productData.branchSpecific !== 'string') {
+        throw new Error('Chi nhánh sản phẩm không hợp lệ');
+      }
+
+      // Upload images if provided
       let uploadedUrls: string[] = [];
-      if (fileUris) {
+      if (fileUris && fileUris.length > 0) {
         try {
           uploadedUrls = await uploadMultipleFilesToCloudinary(fileUris);
           if (!uploadedUrls.length) {
@@ -211,19 +238,27 @@ class ProductService {
         }
       }
 
-      const docRef = firestore().collection(COLLECTIONS.PRODUCTS).doc();
-      const newId = docRef.id;
+      // Generate a new product ID
+      const productId = firestore().collection(COLLECTIONS.PRODUCTS).doc().id;
 
-      // Set data với ID được gắn vào trường _id
-      await docRef.set({
-        _id: newId,
+      const productDataWithId = {
+        id: productId,
         ...productData,
         imgs: uploadedUrls,
         createdAt: firestore.FieldValue.serverTimestamp(),
         updatedAt: firestore.FieldValue.serverTimestamp(),
-      });
+      };
 
-      return docRef.id;
+      // Create product document in the specified branch
+      const productRef = firestore()
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(productData.branchSpecific)
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(productId);
+
+      await productRef.set(productDataWithId);
+
+      return productId;
     } catch (error) {
       console.error('Lỗi khi tạo sản phẩm:', error);
       throw error;
@@ -245,7 +280,7 @@ class ProductService {
     }
   }
 
-  async deleteProduct(productId: string): Promise<void> {
+  async deleteProduct(branchId: string, productId: string): Promise<void> {
     try {
       await firestore().collection(COLLECTIONS.PRODUCTS).doc(productId).delete();
     } catch (error) {
