@@ -247,7 +247,7 @@ class ProductService {
 
   async deleteProduct(productId: string): Promise<void> {
     try {
-      await firestore().collection(COLLECTIONS.PRODUCTS).doc(productId).delete();
+      await firestore().collection(COLLECTIONS.CATEGORIES).doc(productId).delete();
     } catch (error) {
       console.error('Lỗi khi xóa sản phẩm:', error);
       throw error;
@@ -285,7 +285,7 @@ class ProductService {
 
   async createProductCategory(categoryData: Omit<Category, 'id'>): Promise<string> {
     try {
-      const docRef = firestore().collection(COLLECTIONS.PRODUCTS).doc();
+      const docRef = firestore().collection(COLLECTIONS.CATEGORIES).doc();
       const newId = docRef.id;
       await docRef.set({
         _id: newId,
@@ -331,7 +331,7 @@ class ProductService {
 
   async createBrand(brandData: Omit<Brand, 'id'>): Promise<string> {
     try {
-      const docRef = firestore().collection(COLLECTIONS.PRODUCTS).doc();
+      const docRef = firestore().collection(COLLECTIONS.BRANDS).doc();
       const newId = docRef.id;
       await docRef.set({
         _id: newId,
