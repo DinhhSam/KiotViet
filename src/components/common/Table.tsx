@@ -3,8 +3,7 @@ import { Text } from '@components/base/Text';
 import React, { useState, useEffect } from 'react';
 import { ScrollView, TouchableOpacity, Dimensions } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
-
-type Column = {
+export type Column = {
   key: string;
   title: string | React.ReactNode;
   render?: (val: any, row?: any) => React.ReactNode;
