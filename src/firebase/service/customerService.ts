@@ -1,6 +1,6 @@
 import COLLECTIONS from '../collectionNames';
 import { Customer, CustomerFilter, CustomerType } from '../types/customer';
-import { getCollection, queryCollectionWithPagination, setDocument } from './firestoreService';
+import { getCollection, getDocumentById, queryCollectionWithPagination, setDocument } from './firestoreService';
 import { calculateDateRange } from '../utils/DateUtils';
 import { uploadFileToCloudinary } from './cloudinary/upload';
 import { AppError } from 'firebase/exceptions/customException';
@@ -15,7 +15,7 @@ class CustomerService {
 
   // Thêm khách hàng mới
   async createCustomer(
-    customerData: Partial<Customer>,
+    customerData: Customer,
     createdBy: string,
     localPath?: string
   ): Promise<{ success: true; customerId: string } | AppError> { 
@@ -24,6 +24,15 @@ class CustomerService {
         return {
           success: false,
           code: ErrorCode.MISSING_REQUIRED_FIELD,
+        };
+      }
+
+      // Kiểm tra branch có tồn tại không
+      const branch = await getDocumentById<any>(COLLECTIONS.BRANCHES, customerData.branchId);
+      if (!branch) {
+        return {
+          success: false,
+          code: ErrorCode.BRANCH_NOT_EXIST, 
         };
       }
   
@@ -48,6 +57,7 @@ class CustomerService {
           type: customerData.customerSegment?.type || CustomerType.PERSONAL,
           companyName: customerData.customerSegment?.companyName || '',
         },
+        branchId: customerData.branchId || '',
         avatar: avatarUrl,
         phone: customerData.phone || [],
         email: customerData.email || '',

@@ -20,7 +20,7 @@ export interface User {
     status?: UserStatus; 
     createdAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
     updatedAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
-    createdBy?: string;
+    createdBy: string;
     updatedBy: string;
   }
   
