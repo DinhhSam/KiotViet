@@ -41,11 +41,9 @@ export const LoginScreen = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Hàm đăng nhập với username và password
   const handleLogin = async (mode: 'manager' | 'seller') => {
     setErrorMessage('');
-  
-    // 👇 Kiểm tra thiếu username hoặc password
+
     if (!username || !password) {
       setErrorMessage('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu');
       return;
@@ -54,7 +52,6 @@ export const LoginScreen = () => {
     try {
       const result = await signIn(username, password);
   
-      // 👇 Nếu trả về lỗi
       if (typeof result !== 'string') {
         switch (result.code) {
           case ErrorCode.USER_NOT_FOUND_BY_USERNAME:

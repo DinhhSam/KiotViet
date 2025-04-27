@@ -16,12 +16,11 @@ export enum ProductType {
 }
 
 export interface Product {
-  id: string; // id của sản phẩm
+  id?: string; // id của sản phẩm
   name: string; // tên sản phẩm
   category: Category; // nhóm sản phẩm
   type: ProductType; // loại sản phẩm
   brand?: Brand; // thương hiệu sản phẩm
-  image: string; // ảnh sản phẩm
   costPrice: number; // giá nhập
   sellingPrice: number; // giá bán
   imgs?: string[]; // ảnh sản phẩm
