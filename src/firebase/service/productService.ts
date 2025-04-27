@@ -4,7 +4,6 @@ import COLLECTIONS from '../collectionNames';
 import { ProductType, Product, Category, Brand } from '../types';
 import { uploadMultipleFilesToCloudinary } from './cloudinary/upload';
 
-
 // Filter Enums
 // ======================
 
@@ -64,7 +63,6 @@ export interface InventoryFilterOptions {
   limit?: number;
   offset?: number;
 }
-
 class ProductService {
   private getStockConstraints(
     stockStatus: StockFilterType,
@@ -126,7 +124,6 @@ class ProductService {
       );
       query = timeConstraint(collectionRef);
     }
-
     if (options.createdAt) {
       const timeConstraint = this.getTimeRangeConstraints('createdAt', options.createdAt);
       query = timeConstraint(collectionRef);
@@ -159,6 +156,7 @@ class ProductService {
     }
 
     const snapshot = await query.get();
+
     return snapshot.docs.map((doc) => ({
       id: doc.id,
       ...doc.data(),
@@ -175,9 +173,9 @@ class ProductService {
     } catch (error) {
       console.error('Lỗi khi lấy tất cả sản phẩm:', error);
       throw error;
+
     }
   }
-
   async getProductById(productId: string): Promise<Product | null> {
     try {
       const doc = await firestore().collection(COLLECTIONS.PRODUCTS).doc(productId).get();
@@ -193,8 +191,7 @@ class ProductService {
       throw error;
     }
   }
-
-  async createProduct(productData: Omit<Product, 'id'>, fileUris?: string[]): Promise<string> {
+   async createProduct(productData: Omit<Product, 'id'>, fileUris?: string[]): Promise<string> {
     try {
       if (!productData) {
         throw new Error('Dữ liệu sản phẩm không được để trống');

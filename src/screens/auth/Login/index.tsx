@@ -43,7 +43,7 @@ export const LoginScreen = () => {
 
   const handleLogin = async (mode: 'manager' | 'seller') => {
     setErrorMessage('');
-  
+
     if (!username || !password) {
       setErrorMessage('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu');
       return;
@@ -52,7 +52,6 @@ export const LoginScreen = () => {
     try {
       const result = await signIn(username, password);
   
-
       if (typeof result !== 'string') {
         switch (result.code) {
           case ErrorCode.USER_NOT_FOUND_BY_USERNAME:
@@ -88,6 +87,7 @@ export const LoginScreen = () => {
     setCurrentScreen('reset');
   };
 
+  // Đặt lại mật khẩu
   const handleResetPassword = () => {
     if (!newPassword || !confirmPassword) {
       setErrorMessage('Vui lòng nhập đầy đủ mật khẩu');
