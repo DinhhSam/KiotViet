@@ -247,7 +247,7 @@ class ProductService {
 
   async deleteProduct(productId: string): Promise<void> {
     try {
-      await firestore().collection(COLLECTIONS.CATEGORIES).doc(productId).delete();
+      await firestore().collection(COLLECTIONS.PRODUCTS).doc(productId).delete();
     } catch (error) {
       console.error('Lỗi khi xóa sản phẩm:', error);
       throw error;
