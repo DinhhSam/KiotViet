@@ -1,4 +1,3 @@
-// src/screens/main/PriceSettingsScreen/components/FilterModal/components/FilterSection.tsx
 import React from 'react';
 import { Block, Text } from '@components';
 

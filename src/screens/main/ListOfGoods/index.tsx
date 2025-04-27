@@ -1,52 +1,56 @@
-import React, { useState, useMemo } from 'react';
-import { Block, Table } from '@components';
+import { Block, Table, Text } from '@components';
 import { TableColumns } from './components/colums';
 import ProductHeader from './components/ProductHeader';
 import ProductDetail from './components/renderRowDetail';
-
-// Hàm tạo dữ liệu sản phẩm mẫu
-const generateProducts = (count: number) => {
-  const products = [];
-  for (let i = 120; i <= count; i++) {
-    products.push({
-      id: `SP1251152${i}`,
-      name: `PRODUCT ${i}`,
-      salePrice: 50000 + i * 1000,
-      capitalPrice: 50000 + i * 500,
-      costPrice: 0,
-      stock: 0,
-      createdAt: `11/04/2025 07:${i < 10 ? '0' + i : i}`,
-      outOfStockDate: '---',
-      image: 'https://cdn-app.kiotviet.vn/retailler/Content/img/default-product.png',
-      group: 'PHÂN BÓN LÁ',
-      type: 'Hàng hóa',
-      note: `note${i}`,
-      stockLimit: '0 > 999,999,999',
-      weight: `${i}kg`,
-      supplier: `shoppe${i}`,
-      position: `${i}`,
-      brand: `Thuong hieu ${i}`,
-      description: `Mo ta ${i}`,
-      isDirectSale: true,
-      isPointAccumulated: false,
-    });
-  }
-  return products;
-};
-
-// Tạo products ban đầu
-let initialProducts = generateProducts(1000);
+import { Product } from 'firebase/types';
+import { useState, useEffect, useMemo } from 'react';
+import productService from 'firebase/service/productService'; // Không dùng useSelector nữa
 
 export const ListOfGoods = () => {
+  const branchId = 'branch10'; // ✅ Hardcode branchId
+
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [sortState, setSortState] = useState({
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [sortState, setSortState] = useState<{
+    id: 'asc' | 'desc' | 'none';
+    name: 'asc' | 'desc' | 'none';
+    sellingPrice: 'asc' | 'desc' | 'none';
+    star: 'asc' | 'desc' | 'favoritesFirst' | 'none';
+  }>({
     id: 'none',
     name: 'none',
-    salePrice: 'none',
+    sellingPrice: 'none',
     star: 'none',
   });
-  const [products, setProducts] = useState(initialProducts);
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      setLoading(true);
+      try {
+        const fetchedProducts = await productService.getAllProducts(branchId);
+        console.log('Danh sách sản phẩm:', fetchedProducts);
+
+        const validProducts = fetchedProducts.map((product) => ({
+          ...product,
+          sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
+          costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
+        }));
+
+        setProducts(validProducts);
+      } catch (error) {
+        console.error('Lỗi khi fetch sản phẩm:', error);
+        setError('Lỗi khi lấy dữ liệu sản phẩm');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
@@ -57,13 +61,13 @@ export const ListOfGoods = () => {
   };
 
   const handleSort = (
-    column: 'id' | 'name' | 'salePrice' | 'star',
+    column: 'id' | 'name' | 'sellingPrice' | 'star',
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => {
     setSortState((prev) => ({
       id: column === 'id' ? mode : 'none',
       name: column === 'name' ? mode : 'none',
-      salePrice: column === 'salePrice' ? mode : 'none',
+      sellingPrice: column === 'sellingPrice' ? mode : 'none',
       star: column === 'star' ? mode : 'none',
     }));
   };
@@ -74,7 +78,7 @@ export const ListOfGoods = () => {
     if (sortState.star === 'asc') {
       updatedProducts.sort((a, b) => a.id.localeCompare(b.id));
     } else if (sortState.star === 'desc') {
-      updatedProducts.sort((a, b) => b.id.localeCompare(b.id));
+      updatedProducts.sort((a, b) => b.id.localeCompare(a.id));
     } else if (sortState.star === 'favoritesFirst') {
       updatedProducts.sort((a, b) => {
         const aIsFavorite = favorites.includes(a.id) ? -1 : 1;
@@ -86,26 +90,26 @@ export const ListOfGoods = () => {
     if (sortState.id === 'asc') {
       updatedProducts.sort((a, b) => a.id.localeCompare(b.id));
     } else if (sortState.id === 'desc') {
-      updatedProducts.sort((a, b) => b.id.localeCompare(b.id));
+      updatedProducts.sort((a, b) => b.id.localeCompare(a.id));
     }
 
     if (sortState.name === 'asc') {
       updatedProducts.sort((a, b) => a.name.localeCompare(b.name));
     } else if (sortState.name === 'desc') {
-      updatedProducts.sort((a, b) => b.name.localeCompare(b.name));
+      updatedProducts.sort((a, b) => b.name.localeCompare(a.name));
     }
 
-    if (sortState.salePrice === 'desc') {
-      updatedProducts.sort((a, b) => b.salePrice - a.salePrice);
-    } else if (sortState.salePrice === 'asc') {
-      updatedProducts.sort((a, b) => a.salePrice - b.salePrice);
+    if (sortState.sellingPrice === 'desc') {
+      updatedProducts.sort((a, b) => b.sellingPrice - a.sellingPrice);
+    } else if (sortState.sellingPrice === 'asc') {
+      updatedProducts.sort((a, b) => a.sellingPrice - b.sellingPrice);
     }
 
     return updatedProducts;
   }, [sortState, favorites, products]);
 
   const columns = TableColumns({
-    products: products,
+    products: sortedProducts,
     selected,
     favorites,
     toggleSelect,
@@ -114,9 +118,38 @@ export const ListOfGoods = () => {
     sortState,
   });
 
-  const renderRowDetail = (row: any) => {
+  const renderRowDetail = (row: Product) => {
+    console.log('Chi tiết sản phẩm:', row.id);
     return <ProductDetail row={row} />;
   };
+
+  if (loading) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14">Đang tải dữ liệu...</Text>
+      </Block>
+    );
+  }
+
+  if (error) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14" className="text-red-500">
+          {error}
+        </Text>
+      </Block>
+    );
+  }
+
+  if (!loading && !error && sortedProducts.length === 0) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14" className="text-gray-600">
+          Không có sản phẩm nào để hiển thị.
+        </Text>
+      </Block>
+    );
+  }
 
   return (
     <Block className="flex-1 bg-white">

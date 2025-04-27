@@ -1,50 +1,80 @@
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import {
   getAuth,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut as firebaseSignOut,
   signInWithCredential,
   GoogleAuthProvider,
-} from 'firebase/auth';
+} from '@react-native-firebase/auth';
 import { AppDispatch } from '@hooks';
-import { authToken, setLoginStatus } from '@reduxs';
-import { removeAuthToken, removeUser, saveAuthToken, saveUser } from 'firebase/storage/authStorage';
+import { getCurrentUserData, removeAuthToken, removeUser, saveAuthToken, saveUser, saveUserGoogle } from 'firebase/storage/authStorage';
 import { AuthToken, AuthUser } from 'firebase/types/authUser';
-import { setDocument } from './firestoreService';
+import { getDocumentById, setDocument } from './firestoreService';
 import { UserRole } from 'firebase/constants/roles';
 import COLLECTIONS from 'firebase/collectionNames';
+import { User } from 'firebase/types/user';
+import { ErrorCode } from 'firebase/exceptions/errorCode';
+import { AppError } from 'firebase/exceptions/customException';
 
 const auth = getAuth();
-// Đăng ký
-export const signUp = async (email: string, password: string): Promise<string> => {
-  const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-  return userCredential.user.uid;
-};
 
-// Đăng nhập
-export const signIn = async (email: string, password: string): Promise<string> => {
-  const userCredential = await signInWithEmailAndPassword(auth, email, password);
-  return userCredential.user.uid;
+// Đăng nhập 
+export const signIn = async (username: string, password: string): Promise<string | AppError> => {  try {
+    // Tìm người dùng theo username trong Firestore
+    const user = await getDocumentById<User>(COLLECTIONS.USERS, username);
+    if (!user) {
+      return {
+        success: false,
+        code: ErrorCode.USER_NOT_FOUND_BY_USERNAME,
+      };
+    }
+    console.log('Đăng nhập thành công');
+   
+    // Kiểm tra mật khẩu
+    if (user.password !== password) {
+      return {
+        success: false,
+        code: ErrorCode.PASSWORD_INVALID,
+      };
+    }
+
+    // Lưu thông tin vào local storage
+    saveUser(user);
+
+    return username;
+  } catch (error) {
+    console.error('Error signing in:', error);
+    throw error;
+  }
 };
 
 // Đăng xuất
 export const signOut = async (dispatch: AppDispatch): Promise<void> => {
-  await firebaseSignOut(auth);
-  await GoogleSignin.signOut();
-
-  await removeAuthToken();
-  await removeUser();
-
-  dispatch(authToken(''));
-  dispatch(setLoginStatus(false));
+  try {
+    // Xóa thông tin đăng nhập
+    await removeAuthToken();
+    await removeUser();
+  } catch (error) {
+    console.error('Error signing out:', error);
+    throw error;
+  }
 };
 
 // Lấy người dùng hiện tại
-export const getCurrentUser = async () => {
-  return auth.currentUser;
-};
+export const getCurrentUser = async (): Promise<User | null> => {
+  try {
+    // Lấy username từ AsyncStorage
+    const userData = getCurrentUserData()
+    if (!userData) {
+      return null;
+    }
 
+    // Lấy thông tin người dùng từ Firestore dựa trên username
+    const user = await getDocumentById<User>(COLLECTIONS.USERS, userData.username);
+    return user;
+  } catch (error) {
+    console.error('Error getting current user:', error);
+    return null;
+  }
+};
 // Đăng nhập với Google
 export const signInWithGoogle = async (dispatch: AppDispatch) => {
   try {
@@ -79,11 +109,9 @@ export const signInWithGoogle = async (dispatch: AppDispatch) => {
       true
     );
 
-    //set local store , set state
-    saveUser(user);
+    //set local store
+    saveUserGoogle(user);
     saveAuthToken(token);
-    dispatch(authToken(token.accessToken));
-    dispatch(setLoginStatus(true));
 
     return { user, token };
   } catch (e) {

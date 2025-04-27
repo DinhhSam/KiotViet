@@ -1,11 +1,18 @@
 const COLLECTIONS = {
   USERS: 'users',
   PRODUCTS: 'products',
+  BRANDS: 'brands',
+  CATEGORIES: 'categories',
   CATEGORY: 'category',
-  BRAND: 'brand',
+  BRANCHES: 'branches',
   SERVE: 'service',
   COMBO: 'combo',
-  TRANSACTIONS: 'transactions',
+  TRANSACTIONS: 'transactions', 
+  BRANCH_INVENTORIES: 'branchInventories',
+  INVENTORY_TRANSACTIONS: 'inventoryTransactions',
+  RECEIPTS: 'receipts',
+  RETURNS: 'returns',
+  CUSTOMERS: 'customers',
   EMPLOYEES: 'employees'
 } as const;
 
