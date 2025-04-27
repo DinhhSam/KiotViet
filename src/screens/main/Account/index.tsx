@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ScrollView } from 'react-native';
 import {
   Block,
@@ -8,6 +8,7 @@ import {
   Container,
 } from '@components';
 import { AddressPicker } from '@components';
+import { getCurrentUser } from '../../../firebase/service/authService'; // Import hàm lấy thông tin người dùng
 
 export const Account = () => {
   const [form, setForm] = useState({
@@ -20,7 +21,10 @@ export const Account = () => {
     email: '',
     address: '',
     ward: '',
-    date: '',
+    city: '', // Thành phố (city)
+    district: '', // Quận (district)
+    role: '', // Vai trò (role)
+    branch: '', // Chi nhánh (branch)
     note: '',
   });
 
@@ -28,6 +32,33 @@ export const Account = () => {
   const [openDistrict, setOpenDistrict] = useState(false);
   const [openWard, setOpenWard] = useState(false);
 
+  // Lấy thông tin người dùng từ Firebase
+  useEffect(() => {
+    const fetchUserData = async () => {
+      const user = await getCurrentUser();
+      if (user) {
+        setForm({
+          fullName: user.fullName || '',
+          username: user.username || '',
+          phone: user.phone || '',
+          email: user.email || '',
+          address: user.address || '',
+          ward: user.ward || '',
+          city: user.city || '', 
+          district: user.district || '',
+          role: user.role || '', 
+          branch: user.branch || '', 
+          note: user.note || '',
+          currentPassword: '', 
+          newPassword: '',
+          confirmPassword: '',
+        });
+      }
+    };
+  
+    fetchUserData();
+  }, []); // Chạy một lần khi component được mount
+  
   const handleChange = (field: string, value: string) => {
     setForm({ ...form, [field]: value });
   };
@@ -84,6 +115,7 @@ export const Account = () => {
             placeholder="Tên đăng nhập"
             value={form.username}
             onChangeText={(val) => handleChange('username', val)}
+            editable={false}  // Đảm bảo trường này không thể chỉnh sửa
           />
 
           <Text type="semiBold16" className="mt-4">
@@ -179,3 +211,4 @@ export const Account = () => {
 };
 
 export default Account;
+
