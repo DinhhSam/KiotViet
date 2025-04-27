@@ -2,13 +2,19 @@ import { Block, Table, Text } from '@components';
 import { TableColumns } from './components/colums';
 import ProductHeader from './components/ProductHeader';
 import ProductDetail from './components/renderRowDetail';
-import productService from 'firebase/service/productService';
 import { Product } from 'firebase/types';
 import { useState, useEffect, useMemo } from 'react';
+import productService from 'firebase/service/productService'; // Không dùng useSelector nữa
 
 export const ListOfGoods = () => {
+  const branchId = 'branch10'; // ✅ Hardcode branchId
+
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
   const [sortState, setSortState] = useState<{
     id: 'asc' | 'desc' | 'none';
     name: 'asc' | 'desc' | 'none';
@@ -20,33 +26,29 @@ export const ListOfGoods = () => {
     sellingPrice: 'none',
     star: 'none',
   });
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchProducts = async () => {
       setLoading(true);
       try {
-        const fetchedProducts = await productService.getAllProducts();
-        console.log('>>>>>>>>>>>>>>:', fetchedProducts);
+        const fetchedProducts = await productService.getAllProducts(branchId);
+        console.log('Danh sách sản phẩm:', fetchedProducts);
 
-        // Đảm bảo tất cả sản phẩm có sellingPrice và costPrice
         const validProducts = fetchedProducts.map((product) => ({
           ...product,
-          sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0, // Giá trị mặc định nếu thiếu
-          costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0, // Giá trị mặc định nếu thiếu
+          sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
+          costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
         }));
 
         setProducts(validProducts);
       } catch (error) {
-        console.error('Lỗi khi fetch sản phẩm trong ListOfGoods:', error);
+        console.error('Lỗi khi fetch sản phẩm:', error);
         setError('Lỗi khi lấy dữ liệu sản phẩm');
       } finally {
         setLoading(false);
-        console.log('Hoàn tất fetch sản phẩm, loading:', false);
       }
     };
+
     fetchProducts();
   }, []);
 
@@ -94,7 +96,7 @@ export const ListOfGoods = () => {
     if (sortState.name === 'asc') {
       updatedProducts.sort((a, b) => a.name.localeCompare(b.name));
     } else if (sortState.name === 'desc') {
-      updatedProducts.sort((a, b) => b.name.localeCompare(b.name));
+      updatedProducts.sort((a, b) => b.name.localeCompare(a.name));
     }
 
     if (sortState.sellingPrice === 'desc') {
@@ -103,7 +105,6 @@ export const ListOfGoods = () => {
       updatedProducts.sort((a, b) => a.sellingPrice - b.sellingPrice);
     }
 
-    console.log('Danh sách sản phẩm sau khi sắp xếp (sau):', updatedProducts);
     return updatedProducts;
   }, [sortState, favorites, products]);
 
@@ -118,7 +119,7 @@ export const ListOfGoods = () => {
   });
 
   const renderRowDetail = (row: Product) => {
-    console.log('Hiển thị chi tiết sản phẩm:', row.id);
+    console.log('Chi tiết sản phẩm:', row.id);
     return <ProductDetail row={row} />;
   };
 
