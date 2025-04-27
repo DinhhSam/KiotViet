@@ -42,13 +42,14 @@ const ProductDetail = ({ row }: { row: Product }) => {
       <Block className="p-4">
         <Text type="bold16" className="mb-4">Chi tiết sản phẩm</Text>
 
-        <InfoRow label="Mã sản phẩm"value={row.id} />
-        <InfoRow label="Tên sản phẩm"value={row.name} />
-        <InfoRow label="Loại sản phẩm"value={row.type} />
-        <InfoRow label="Nhóm hàng"value={row.group} />
-        <InfoRow label="Thương hiệu"value={row.brand} />
-        <InfoRow label="Vị trí"value={row.location} />
-        <InfoRow label="Giá vốn"value={row.costPrice?.toLocaleString()} />
+        <InfoRow label="Mã sản phẩm" value={row.id} />
+        <InfoRow label="Tên sản phẩm" value={row.name} />
+        <InfoRow label="Loại sản phẩm" value={row.type} />
+        <InfoRow label="Nhóm hàng" value={row.group?.name} />       
+        <InfoRow label="Thương hiệu" value={row.brand?.name} />       
+        <InfoRow label="Vị trí" value={row.location?.name} />        
+        <InfoRow label="Giá vốn" value={row.costPrice?.toLocaleString()} />
+        <InfoRow label="Giá bán" value={row.sellingPrice?.toLocaleString()} />
         <InfoRow label="Giá bán"value={row.sellingPrice?.toLocaleString()} />
         <InfoRow
           label="Hoa hồng"

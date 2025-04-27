@@ -86,20 +86,23 @@ const ProductCreateModal = ({
   // Handle saving the product
   const handleSave = async () => {
     try {
+      const branchId = 'branch10'; 
+  
       const payload = {
         ...productData,
-        branchSpecific: productData.branchSpecific ?? [],
+        branchSpecific: branchId, 
         isDirectSales: productData.isDirectSales ?? true,
         createdAt: new Date(),
         updatedAt: new Date(),
         isActive: true,
       };
-
-      console.log('Đang lưu lên Firestore:', payload);
+  
+      console.log('Đang lưu sản phẩm lên Firestore:', payload);
+  
       const newId = await productService.createProduct(payload);
-
+  
       onSaved?.({ id: newId, ...payload });
-
+  
       Alert.alert('Thành công', 'Đã thêm sản phẩm mới!');
       onClose();
     } catch (error: any) {
@@ -107,6 +110,7 @@ const ProductCreateModal = ({
       Alert.alert('Lỗi', error.message || 'Không thể tạo sản phẩm.');
     }
   };
+  
 
   return (
     <Modal visible={visible} transparent animationType="fade">

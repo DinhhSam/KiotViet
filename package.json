@@ -7,7 +7,9 @@
     "start": "expo start",
     "prebuild": "expo prebuild",
     "lint": "eslint \"**/*.{js,jsx,ts,tsx}\" && prettier -c \"**/*.{js,jsx,ts,tsx,json}\"",
-    "format": "eslint \"**/*.{js,jsx,ts,tsx}\" --fix && prettier \"**/*.{js,jsx,ts,tsx,json}\" --write"
+    "format": "eslint \"**/*.{js,jsx,ts,tsx}\" --fix && prettier \"**/*.{js,jsx,ts,tsx,json}\" --write",
+    "build:apk": "cd android && ./gradlew assembleRelease && cd ..",
+    "build:aab": "cd android && ./gradlew bundleRelease && cd .."
   },
   "dependencies": {
     "@notifee/react-native": "^9.1.8",
