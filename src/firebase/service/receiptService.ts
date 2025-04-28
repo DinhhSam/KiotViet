@@ -14,7 +14,7 @@ class ReceiptService {
         throw new Error('Chi nhánh hoá đơn không hợp lệ');
       }
 
-      const receiptId = firestore().collection(COLLECTIONS.PRODUCTS).doc().id;
+      const receiptId = firestore().collection(COLLECTIONS.RECEIPTS).doc().id;
 
       const mReceipt = {
         id: receiptId,
@@ -176,7 +176,21 @@ class ReceiptService {
       // Chờ tất cả các cập nhật sản phẩm hoàn tất
       await Promise.all(productUpdates);
 
-      // Xóa hóa đơn
+      // Tạo document mới trong subcollection 'return'
+      const returnRef = firestore()
+        .collection(COLLECTIONS.RECEIPTS)
+        .doc(receiptData.branchId)
+        .collection('return')
+        .doc(receiptData.id);
+
+      // Lưu thông tin hóa đơn gốc vào document return
+      await returnRef.set({
+        ...currentReceipt,
+        returnedAt: firestore.FieldValue.serverTimestamp(),
+        status: 'RETURNED',
+      });
+
+      // Xóa hóa đơn gốc
       await firestore()
         .collection(COLLECTIONS.RECEIPTS)
         .doc(receiptData.branchId)
