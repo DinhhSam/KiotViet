@@ -47,9 +47,11 @@ const ProductDetail = ({ row }: { row: Product }) => {
         <InfoRow label="Loại sản phẩm" value={row.type} />
         <InfoRow label="Nhóm hàng" value={row.group?.name} />       
         <InfoRow label="Thương hiệu" value={row.brand?.name} />       
+
         <InfoRow label="Vị trí" value={row.location?.name} />         
         <InfoRow label="Giá vốn" value={row.costPrice?.toLocaleString()} />
         <InfoRow label="Giá bán" value={row.sellingPrice?.toLocaleString()} />
+
         <InfoRow
           label="Hoa hồng"
           value={

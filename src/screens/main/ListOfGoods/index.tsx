@@ -7,7 +7,9 @@ import { useState, useEffect, useMemo } from 'react';
 import productService from 'firebase/service/productService'; // Không dùng useSelector nữa
 
 export const ListOfGoods = () => {
+
   const branchId = 'branch10'; // ✅ Hardcode branchId
+
 
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
