@@ -269,6 +269,8 @@ class ProductService {
     try {
       await firestore()
         .collection(COLLECTIONS.PRODUCTS)
+        .doc(productData.branchSpecific)
+        .collection(COLLECTIONS.PRODUCTS)
         .doc(productId)
         .update({
           ...productData,
@@ -282,16 +284,25 @@ class ProductService {
 
   async deleteProduct(branchId: string, productId: string): Promise<void> {
     try {
-      await firestore().collection(COLLECTIONS.PRODUCTS).doc(productId).delete();
+      await firestore()
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(branchId)
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(productId)
+        .delete();
     } catch (error) {
       console.error('Lỗi khi xóa sản phẩm:', error);
       throw error;
     }
   }
 
-  async getAllProductCategories(): Promise<Category[]> {
+  async getAllProductCategories(branchId: string): Promise<Category[]> {
     try {
-      const snapshot = await firestore().collection(COLLECTIONS.CATEGORIES).get();
+      const snapshot = await firestore()
+        .collection(COLLECTIONS.CATEGORIES)
+        .doc(branchId)
+        .collection(COLLECTIONS.CATEGORIES)
+        .get();
       return snapshot.docs.map((doc) => ({
         id: doc.id,
         ...doc.data(),
@@ -318,9 +329,16 @@ class ProductService {
     }
   }
 
-  async createProductCategory(categoryData: Omit<Category, 'id'>): Promise<string> {
+  async createProductCategory(
+    branchId: string,
+    categoryData: Omit<Category, 'id'>
+  ): Promise<string> {
     try {
-      const docRef = firestore().collection(COLLECTIONS.CATEGORIES).doc();
+      const docRef = firestore()
+        .collection(COLLECTIONS.CATEGORIES)
+        .doc(branchId)
+        .collection(COLLECTIONS.CATEGORIES)
+        .doc();
       const newId = docRef.id;
       await docRef.set({
         _id: newId,
@@ -335,27 +353,31 @@ class ProductService {
     }
   }
 
-  async getAllBrands(): Promise<Brand[]> {
+  async getAllBrands(branchId: string): Promise<Brand[]> {
     try {
-      const snapshot = await firestore().collection(COLLECTIONS.BRANDS).get();
-      return snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as Brand[];
+      const snapshot = await firestore()
+        .collection(COLLECTIONS.BRANDS)
+        .doc(branchId)
+        .collection(COLLECTIONS.BRANDS)
+        .get();
+      return snapshot.docs.map((doc) => doc.data()) as Brand[];
     } catch (error) {
       console.error('Lỗi khi lấy tất cả thương hiệu:', error);
       throw error;
     }
   }
 
-  async getBrandById(brandId: string): Promise<Brand | null> {
+  async getBrandById(branchId: string, brandId: string): Promise<Brand | null> {
     try {
-      const doc = await firestore().collection(COLLECTIONS.BRANDS).doc(brandId).get();
+      const doc = await firestore()
+        .collection(COLLECTIONS.BRANDS)
+        .doc(branchId)
+        .collection(COLLECTIONS.BRANDS)
+        .doc(brandId)
+        .get();
+
       if (doc.exists) {
-        return {
-          id: doc.id,
-          ...doc.data(),
-        } as Brand;
+        return doc.data() as Brand;
       }
       return null;
     } catch (error) {
@@ -364,9 +386,13 @@ class ProductService {
     }
   }
 
-  async createBrand(brandData: Omit<Brand, 'id'>): Promise<string> {
+  async createBrand(branchId: string, brandData: Omit<Brand, 'id'>): Promise<string> {
     try {
-      const docRef = firestore().collection(COLLECTIONS.BRANDS).doc();
+      const docRef = firestore()
+        .collection(COLLECTIONS.BRANDS)
+        .doc(branchId)
+        .collection(COLLECTIONS.BRANDS)
+        .doc();
       const newId = docRef.id;
       await docRef.set({
         _id: newId,
