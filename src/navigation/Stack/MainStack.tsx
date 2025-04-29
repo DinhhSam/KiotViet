@@ -14,6 +14,7 @@ import {
   Order,
   ReturnGoods,
   EmployeeManagementScreen,
+  Payment,
 } from '@screens/main';
 import { PricebookScreen } from '@screens/main/PriceSettingsScreen';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
@@ -43,6 +44,7 @@ export type DrawerParamList = {
   [routes.RETURNGOODS]: undefined;
   [routes.EMPLOYEE_MANAGEMENT]: undefined;
   [routes.USER_SCREEN]: undefined;
+  [routes.PAYMENT]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -202,19 +204,10 @@ export const MainStack = () => {
             ),
             headerTitle: '',
           })}
-          name={routes.EMPLOYEE_MANAGEMENT}
-          component={EmployeeManagementScreen} 
         />
-        <Drawer.Screen
-          name={routes.PRICE_SETTINGS_SCREEN}
-          component={PricebookScreen}
-            // name={routes.PRICE_SETTINGS_SCREEN}
-            // component={PricebookScreen}
-        />
-        <Drawer.Screen
-            name={routes.USER_SCREEN}
-            component={UserScreen}
-        />
+
+        <Drawer.Screen name={routes.PAYMENT} component={Payment} />
+        <Drawer.Screen name={routes.USER_SCREEN} component={UserScreen} />
       </Drawer.Navigator>
 
       <RightDrawerModal isVisible={isRightDrawerVisible} onClose={toggleRightDrawer} />

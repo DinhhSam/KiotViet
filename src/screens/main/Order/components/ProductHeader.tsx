@@ -11,6 +11,9 @@ import AntDesign from '@expo/vector-icons/AntDesign';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Feather from '@expo/vector-icons/Feather';
 import { CheckBox } from '@components';
+import { DrawerParamList } from '@navigation/Stack';
+import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
+import routes from '@navigation/routes';
 
 const ProductHeader = ({ products, setProducts }: any) => {
   const [showMenu, setShowMenu] = useState(false);
@@ -46,6 +49,15 @@ const ProductHeader = ({ products, setProducts }: any) => {
     { label: 'Trạng thái', checked: false },
   ]);
 
+  const navigateTo = (route?: keyof DrawerParamList) => {
+    if (route) {
+      requestCloseDrawer();
+      requestNavigate(route);
+    } else {
+      console.log('Item without route clicked or section header');
+    }
+  };
+
   const toggleMenuItem = (index: number) => {
     setMenuItems((prevItems) =>
       prevItems.map((item, i) => (i === index ? { ...item, checked: !item.checked } : item))
@@ -79,9 +91,13 @@ const ProductHeader = ({ products, setProducts }: any) => {
         </TouchableOpacity>
         {showMenu && (
           <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
-            <TouchableOpacity className="border-b border-gray-200 px-4 py-3" onPress={() => {}}>
+            <TouchableOpacity
+              className="border-b border-gray-200 px-4 py-3"
+              onPress={() => {
+                navigateTo(routes.PAYMENT);
+              }}>
               <Text className="text-sm text-gray-800" type={'regular14'}>
-                Thêm hàng hoá
+                Thêm hoá đơn
               </Text>
             </TouchableOpacity>
           </Block>
