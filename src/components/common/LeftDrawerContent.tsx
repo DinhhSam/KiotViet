@@ -344,7 +344,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             <MaterialCommunityIcons name="calendar-end" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Cuối ngày',
-          onPress: () => console.log('Cuối ngày'),
+          onPress: () => navigateTo(routes.END_OF_DAY_REPORT),
         },
         {
           key: 'item-baocao-banhang',

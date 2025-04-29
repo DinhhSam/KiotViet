@@ -25,7 +25,7 @@ import HomeContainer, { BottomTabParamList } from '@navigation/HomeContainer';
 import ImportGoodsStack from '@navigation/Stack/ImportGoodsStack';
 import type { ImportGoodsStackParamList } from '@navigation/Stack/ImportGoodsStack';
 import UserScreen from '@screens/main/User';
-
+import EndOfDayReportScreen from '@screens/main/EndOfDayReportScreen';
 // Define types for drawer navigation
 export type DrawerParamList = {
   [routes.DASHBOARD]: undefined;
@@ -43,6 +43,7 @@ export type DrawerParamList = {
   [routes.RETURNGOODS]: undefined;
   [routes.EMPLOYEE_MANAGEMENT]: undefined;
   [routes.USER_SCREEN]: undefined;
+  [routes.END_OF_DAY_REPORT]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -206,14 +207,12 @@ export const MainStack = () => {
           component={EmployeeManagementScreen} 
         />
         <Drawer.Screen
-          name={routes.PRICE_SETTINGS_SCREEN}
-          component={PricebookScreen}
-            // name={routes.PRICE_SETTINGS_SCREEN}
-            // component={PricebookScreen}
-        />
-        <Drawer.Screen
             name={routes.USER_SCREEN}
             component={UserScreen}
+        />
+        <Drawer.Screen
+          name={routes.END_OF_DAY_REPORT}
+          component={EndOfDayReportScreen}
         />
       </Drawer.Navigator>
 
