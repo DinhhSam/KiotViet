@@ -16,7 +16,7 @@ export interface TransactionDTO {
   note?: string;
   isAccounted: boolean;
   status: TransactionStatus;
-  createdAt: FirebaseFirestoreTypes.Timestamp | Date;
+  createdAt: Date;
   createdBy: string;
 }
 
@@ -55,6 +55,11 @@ export interface ExpenseType {
   id: string;
   name: string;
   description: string;
+  type: TransactionType
+}
+export interface ExpenseTypeFilter {
+  type?: TransactionType;
+  name?: string; // Lọc theo tên
 }
 export interface FundSummary {
   beginningFund: number;

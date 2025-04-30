@@ -52,4 +52,5 @@ export interface Receipt {
   createdAt: Date;
   updatedAt: Date;
   staffId: string;
+  chanelId: string;
 }
