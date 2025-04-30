@@ -47,7 +47,9 @@ export interface Receipt {
     paymentMethod: PaymentMethod; // phương thức thanh toán
   };
 
-  noted?: string; // ghi chú
-  createdAt?: Date;
-  updatedAt?: Date;
+  noted?: string;
+  createdAt: Date;
+  updatedAt: Date;
+  staffId: string;
+  chanelId: string;
 }
