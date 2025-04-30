@@ -4,7 +4,7 @@ export * from './Notification';
 export * from './Setting';
 export * from './ListOfGoods';
 export * from './CheckInventory';
-export * from './EmployeeManagement'
+export * from './EmployeeManagement';
 
 export * from './Dashboard/components/RevenueBarChart';
 export * from './Dashboard/components/RevenuePieChart';
@@ -28,3 +28,4 @@ export * from './PriceSettingsScreen/usePricebook';
 export * from './ExportCancel/componets/ImportFileScreenExpoertCancel';
 export * from './ReturnImportedGoods/componets/ImpFileReturnImportedGoods';
 export * from './PriceSettingsScreen/usePricebook';
+export * from './Order/components/Payment';
