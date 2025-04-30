@@ -1,4 +1,5 @@
 import firestore from '@react-native-firebase/firestore';
+import { ChannelSales } from 'firebase/types/channelSales';
 import { Receipt } from 'firebase/types/receipt';
 
 import COLLECTIONS from '../collectionNames';
@@ -126,21 +127,6 @@ class ReceiptService {
     }
   }
 
-  async deleteProduct(receiptData: Partial<Receipt>): Promise<string> {
-    try {
-      await firestore()
-        .collection(COLLECTIONS.RECEIPTS)
-        .doc(receiptData.branchId)
-        .collection(COLLECTIONS.RECEIPTS)
-        .doc(receiptData.id)
-        .delete();
-      return 'Xóa hoá đơn thành công';
-    } catch (error) {
-      console.error('>>>>>Receipt Service 115: ', error);
-      throw new Error('Lỗi khi xoá hoá đơn ', error as Error);
-    }
-  }
-
   async returnReceipt(receiptData: Partial<Receipt>): Promise<string> {
     try {
       if (!receiptData.id || !receiptData.branchId) {
@@ -202,6 +188,27 @@ class ReceiptService {
     } catch (error) {
       console.error('Receipt Service - returnReceipt:', error);
       throw new Error('Lỗi khi trả đơn hàng: ' + (error as Error).message);
+    }
+  }
+
+  async createChannelSales(channelSales: ChannelSales): Promise<string> {
+    try {
+      const docRef = firestore()
+        .collection(COLLECTIONS.CHANNEL_SALES)
+        .doc(channelSales.branchId)
+        .collection(COLLECTIONS.CHANNEL_SALES)
+        .doc();
+      const newId = docRef.id;
+      await docRef.set({
+        _id: newId,
+        ...channelSales,
+        createdAt: firestore.FieldValue.serverTimestamp(),
+        updatedAt: firestore.FieldValue.serverTimestamp(),
+      });
+      return 'Tạo kênh bán thành công';
+    } catch (error) {
+      console.error('Receipt Service - createChannelSales:', error);
+      throw new Error('Lỗi khi tạo kênh bán hàng: ' + (error as Error).message);
     }
   }
 }

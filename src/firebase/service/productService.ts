@@ -313,9 +313,14 @@ class ProductService {
     }
   }
 
-  async getProductCategoryById(categoryId: string): Promise<Category | null> {
+  async getProductCategoryById(mCategory: Category): Promise<Category | null> {
     try {
-      const doc = await firestore().collection(COLLECTIONS.CATEGORIES).doc(categoryId).get();
+      const doc = await firestore()
+        .collection(COLLECTIONS.CATEGORIES)
+        .doc(mCategory.branchId)
+        .collection(COLLECTIONS.CATEGORIES)
+        .doc(mCategory.id)
+        .get();
       if (doc.exists) {
         return {
           id: doc.id,
@@ -329,19 +334,16 @@ class ProductService {
     }
   }
 
-  async createProductCategory(
-    branchId: string,
-    categoryData: Omit<Category, 'id'>
-  ): Promise<string> {
+  async createProductCategory(categoryData: Omit<Category, 'id'>): Promise<string> {
     try {
       const docRef = firestore()
         .collection(COLLECTIONS.CATEGORIES)
-        .doc(branchId)
+        .doc(categoryData.branchId)
         .collection(COLLECTIONS.CATEGORIES)
         .doc();
       const newId = docRef.id;
       await docRef.set({
-        _id: newId,
+        id: newId,
         ...categoryData,
         createdAt: firestore.FieldValue.serverTimestamp(),
         updatedAt: firestore.FieldValue.serverTimestamp(),
@@ -367,13 +369,13 @@ class ProductService {
     }
   }
 
-  async getBrandById(branchId: string, brandId: string): Promise<Brand | null> {
+  async getBrandById(mBrand: Brand): Promise<Brand | null> {
     try {
       const doc = await firestore()
         .collection(COLLECTIONS.BRANDS)
-        .doc(branchId)
+        .doc(mBrand.branchId)
         .collection(COLLECTIONS.BRANDS)
-        .doc(brandId)
+        .doc(mBrand.id)
         .get();
 
       if (doc.exists) {
@@ -386,16 +388,16 @@ class ProductService {
     }
   }
 
-  async createBrand(branchId: string, brandData: Omit<Brand, 'id'>): Promise<string> {
+  async createBrand(brandData: Omit<Brand, 'id'>): Promise<string> {
     try {
       const docRef = firestore()
         .collection(COLLECTIONS.BRANDS)
-        .doc(branchId)
+        .doc(brandData.branchId)
         .collection(COLLECTIONS.BRANDS)
         .doc();
       const newId = docRef.id;
       await docRef.set({
-        _id: newId,
+        id: newId,
         ...brandData,
         createdAt: firestore.FieldValue.serverTimestamp(),
         updatedAt: firestore.FieldValue.serverTimestamp(),
