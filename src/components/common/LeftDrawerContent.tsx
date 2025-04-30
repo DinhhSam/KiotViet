@@ -117,11 +117,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
       title: {
         key: 'section-giaodich',
         icon: (
-          <MaterialCommunityIcons
-            name="swap-horizontal"
-            size={spacing.xxiv}
-            color={colors.black}
-          />
+          <MaterialCommunityIcons name="swap-horizontal" size={spacing.xxiv} color={colors.black} />
         ),
         title: 'Giao dịch',
         onPress: () => {},
@@ -129,15 +125,9 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
       items: [
         {
           key: 'item-giaodich-hoadon',
-          icon: (
-            <MaterialCommunityIcons
-              name="receipt"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
+          icon: <MaterialCommunityIcons name="receipt" size={spacing.xvi} color={colors.black} />,
           title: 'Hóa đơn',
-          onPress: () => console.log('Hóa đơn'),
+          onPress: () => navigateTo(routes.ORDER),
         },
         {
           key: 'item-giaodich-trahang',
@@ -149,7 +139,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Trả hàng',
-          onPress: () => console.log('Trả hàng'),
+          onPress: () => navigateTo(routes.RETURNGOODS),
         },
         {
           key: 'item-giaodich-nhaphang',
@@ -166,11 +156,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
         {
           key: 'item-giaodich-trahangnhap',
           icon: (
-            <MaterialCommunityIcons
-              name="backup-restore"
-              size={spacing.xvi}
-           color={colors.black}
-            />
+            <MaterialCommunityIcons name="backup-restore" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Trả hàng nhập',
           onPress: () => navigateTo(routes.RETURN_IMPORTED_GOODS),
@@ -233,13 +219,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
         },
         {
           key: 'item-doitac-nhacungcap',
-          icon: (
-            <MaterialCommunityIcons
-              name="domain"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
+          icon: <MaterialCommunityIcons name="domain" size={spacing.xvi} color={colors.black} />,
           title: 'Nhà cung cấp',
           onPress: () => console.log(' Nhà cung cấp'),
         },
@@ -270,7 +250,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Nhân viên',
-          onPress: () => console.log('Nhân viên'),
+          onPress: () => navigateTo(routes.EMPLOYEE_MANAGEMENT),
         },
         {
           key: 'item-nhanvien-lichlamviec',
@@ -471,7 +451,6 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
         },
       ],
     },
-   
   ];
 
   return (

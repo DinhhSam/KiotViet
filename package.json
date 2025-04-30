@@ -7,7 +7,9 @@
     "start": "expo start",
     "prebuild": "expo prebuild",
     "lint": "eslint \"**/*.{js,jsx,ts,tsx}\" && prettier -c \"**/*.{js,jsx,ts,tsx,json}\"",
-    "format": "eslint \"**/*.{js,jsx,ts,tsx}\" --fix && prettier \"**/*.{js,jsx,ts,tsx,json}\" --write"
+    "format": "eslint \"**/*.{js,jsx,ts,tsx}\" --fix && prettier \"**/*.{js,jsx,ts,tsx,json}\" --write",
+    "build:apk": "cd android && ./gradlew assembleRelease && cd ..",
+    "build:aab": "cd android && ./gradlew bundleRelease && cd .."
   },
   "dependencies": {
     "@notifee/react-native": "^9.1.8",
@@ -45,6 +47,7 @@
     "expo-status-bar": "~2.0.1",
     "expo-system-ui": "~4.0.8",
     "expo-updates": "^0.27.2",
+    "firebase": "^11.6.1",
     "formik": "^2.4.6",
     "linking": "0.1.0-beta.5",
     "lottie-react-native": "7.1.0",

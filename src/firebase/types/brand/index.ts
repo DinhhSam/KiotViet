@@ -1,4 +1,5 @@
 export interface Brand {
-  id: string;
+  id?: string;
   name: string;
+  branchId: string;
 }

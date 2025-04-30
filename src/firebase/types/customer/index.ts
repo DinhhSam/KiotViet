@@ -1,4 +1,4 @@
-import { TimeFilter } from "firebase/utils/FillterTimer";
+import { TimeFilter } from 'firebase/utils/FillterTimer';
 
 export enum CustomerType {
   PERSONAL = 'Personal',
@@ -15,7 +15,7 @@ export interface Customer {
   fullName: string;
   cardId?: string;
   taxCode?: string;
-  avatar?: string; 
+  avatar?: string;
   branchId: string;
   customerSegment: {
     type: CustomerType;
@@ -51,7 +51,7 @@ export interface Customer {
 export interface CustomerFilter {
   timeFilter?: TimeFilter;
   customerGroup?: string;
-  createdFromDate?: string; 
+  createdFromDate?: string;
   createdToDate?: string;
   createdBy?: string;
   customerType?: CustomerType;

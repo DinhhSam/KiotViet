@@ -1,35 +1,20 @@
-import { useState } from 'react';
 import {
   ScrollView,
   TouchableOpacity,
   ViewStyle,
-  Pressable,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
   Keyboard,
   TouchableWithoutFeedback,
 } from 'react-native';
-import clsx from 'clsx';
-import {
-  imgaquanly,
-  imgbanhang,
-  imgBackground,
-  LOGO,
-  vietNam,
-} from '@config/images';
-import {
-  Block,
-  Text,
-  TextField,
-  Button as CustomButton,
-  Image,
-  Container,
-  CheckBox,
-} from '@components';
+import { imgaquanly, imgbanhang, imgBackground, LOGO, vietNam } from '@config/images';
+import { Block, Text, TextField, Image, Container, CheckBox } from '@components';
 import { useAppDispatch } from '@hooks';
 import { setLoginStatus } from '@reduxs';
-import React from 'react';
+import { signIn } from '../../../firebase/service/authService';
+import { ErrorCode } from 'firebase/exceptions/errorCode';
+import React, { useState } from 'react';
 
 export const LoginScreen = () => {
   const dispatch = useAppDispatch();
@@ -42,12 +27,42 @@ export const LoginScreen = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const handleLogin = (mode: 'manager' | 'seller') => {
+  const handleLogin = async (mode: 'manager' | 'seller') => {
     setErrorMessage('');
-    console.log('Đăng nhập:', { username, mode });
-    dispatch(setLoginStatus(true));
+
+    if (!username || !password) {
+      setErrorMessage('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu');
+      return;
+    }
+
+    try {
+      const result = await signIn(username, password);
+
+      if (typeof result !== 'string') {
+        switch (result.code) {
+          case ErrorCode.USER_NOT_FOUND_BY_USERNAME:
+            setErrorMessage('Tài khoản không tồn tại');
+            break;
+          case ErrorCode.PASSWORD_INVALID:
+            setErrorMessage('Mật khẩu không đúng');
+            break;
+          default:
+            setErrorMessage('Đăng nhập thất bại, vui lòng thử lại');
+            break;
+        }
+        return;
+      }
+
+      // 👇 Nếu đăng nhập thành công
+      dispatch(setLoginStatus(true));
+      console.log('Đăng nhập thành công:', result);
+    } catch (error) {
+      console.error('Lỗi đăng nhập:', error);
+      setErrorMessage('Đăng nhập thất bại, thử lại sau.');
+    }
   };
 
+  // Quên mật khẩu
   const handleForgotPassword = () => {
     if (!username) {
       setErrorMessage('Vui lòng nhập tên tài khoản');
@@ -57,6 +72,7 @@ export const LoginScreen = () => {
     setCurrentScreen('reset');
   };
 
+  // Đặt lại mật khẩu
   const handleResetPassword = () => {
     if (!newPassword || !confirmPassword) {
       setErrorMessage('Vui lòng nhập đầy đủ mật khẩu');
@@ -77,17 +93,15 @@ export const LoginScreen = () => {
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <KeyboardAvoidingView
             className="flex-1"
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <ScrollView
               contentContainerStyle={{ flexGrow: 1 } as ViewStyle}
               contentContainerClassName="justify-center items-center p-4"
-              keyboardShouldPersistTaps="handled"
-            >
+              keyboardShouldPersistTaps="handled">
               {currentScreen === 'login' && (
-                <Block className="bg-white rounded-2xl w-full max-w-md p-6 shadow-md">
-                  <Block className="items-center mb-6">
-                    <Image source={LOGO} className="w-32 h-12" resizeMode="contain" />
+                <Block className="w-full max-w-md rounded-2xl bg-white p-6 shadow-md">
+                  <Block className="mb-6 items-center">
+                    <Image source={LOGO} className="h-12 w-32" resizeMode="contain" />
                   </Block>
 
                   <Block className="mb-4">
@@ -109,7 +123,7 @@ export const LoginScreen = () => {
                     />
                   </Block>
 
-                  <Block className="flex-row justify-between items-center mb-2">
+                  <Block className="mb-2 flex-row items-center justify-between">
                     <CheckBox
                       value={rememberMe}
                       onValueChange={() => setRememberMe(!rememberMe)}
@@ -122,8 +136,7 @@ export const LoginScreen = () => {
                       onPress={() => {
                         setErrorMessage('');
                         setCurrentScreen('forgot');
-                      }}
-                    >
+                      }}>
                       <Text type="regular14" className="text-blue-600">
                         Quên mật khẩu?
                       </Text>
@@ -131,19 +144,18 @@ export const LoginScreen = () => {
                   </Block>
 
                   {errorMessage ? (
-                    <Text className="text-red-500 text-sm mb-2" type="regular12">
+                    <Text className="mb-2 text-sm text-red-500" type="regular12">
                       {errorMessage}
                     </Text>
                   ) : null}
 
-                  <Block className="flex-row mt-2 w-full overflow-hidden rounded-xl">
+                  <Block className="mt-2 w-full flex-row overflow-hidden rounded-xl">
                     <Block className="w-1/2">
                       <TouchableOpacity
                         onPress={() => handleLogin('manager')}
-                        className="bg-blue-600 flex-row items-center justify-center py-3 rounded-none rounded-l-xl"
-                      >
-                        <Image source={imgaquanly} className="w-5 h-5 mr-2" />
-                        <Text className="text-white text-base font-bold" type="regular16">
+                        className="flex-row items-center justify-center rounded-none rounded-l-xl bg-blue-600 py-3">
+                        <Image source={imgaquanly} className="mr-2 h-5 w-5" />
+                        <Text className="text-base font-bold text-white" type="regular16">
                           Quản lý
                         </Text>
                       </TouchableOpacity>
@@ -151,10 +163,9 @@ export const LoginScreen = () => {
                     <Block className="w-1/2">
                       <TouchableOpacity
                         onPress={() => handleLogin('seller')}
-                        className="bg-green-500 flex-row items-center justify-center py-3 rounded-none rounded-r-xl"
-                      >
-                        <Image source={imgbanhang} className="w-5 h-5 mr-2" />
-                        <Text className="text-white text-base font-bold" type="regular16">
+                        className="flex-row items-center justify-center rounded-none rounded-r-xl bg-green-500 py-3">
+                        <Image source={imgbanhang} className="mr-2 h-5 w-5" />
+                        <Text className="text-base font-bold text-white" type="regular16">
                           Bán hàng
                         </Text>
                       </TouchableOpacity>
@@ -164,9 +175,9 @@ export const LoginScreen = () => {
               )}
 
               {currentScreen === 'forgot' && (
-                <Block className="bg-white rounded-2xl w-full max-w-md p-6 shadow-md">
-                  <Block className="items-center mb-6">
-                    <Text className="text-3xl font-bold text-center text-gray-800" type="regular12">
+                <Block className="w-full max-w-md rounded-2xl bg-white p-6 shadow-md">
+                  <Block className="mb-6 items-center">
+                    <Text className="text-center text-3xl font-bold text-gray-800" type="regular12">
                       Quên mật khẩu
                     </Text>
                   </Block>
@@ -181,24 +192,22 @@ export const LoginScreen = () => {
                   </Block>
 
                   {errorMessage ? (
-                    <Text className="text-red-500 text-sm mb-4" type="regular12">
+                    <Text className="mb-4 text-sm text-red-500" type="regular12">
                       {errorMessage}
                     </Text>
                   ) : null}
 
                   <TouchableOpacity
                     onPress={handleForgotPassword}
-                    className="bg-blue-600 py-3 rounded-xl items-center mb-4"
-                  >
-                    <Text className="text-white font-bold text-base" type="regular12">
+                    className="mb-4 items-center rounded-xl bg-blue-600 py-3">
+                    <Text className="text-base font-bold text-white" type="regular12">
                       Lấy lại mật khẩu
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
                     onPress={() => setCurrentScreen('login')}
-                    className="items-center"
-                  >
+                    className="items-center">
                     <Text className="text-blue-600" type="regular12">
                       ← Quay lại đăng nhập
                     </Text>
@@ -207,9 +216,9 @@ export const LoginScreen = () => {
               )}
 
               {currentScreen === 'reset' && (
-                <Block className="bg-white rounded-2xl w-full max-w-md p-6 shadow-md">
-                  <Block className="items-center mb-6">
-                    <Text className="text-xl font-bold text-center text-gray-700" type="regular12">
+                <Block className="w-full max-w-md rounded-2xl bg-white p-6 shadow-md">
+                  <Block className="mb-6 items-center">
+                    <Text className="text-center text-xl font-bold text-gray-700" type="regular12">
                       Đặt lại mật khẩu
                     </Text>
                   </Block>
@@ -235,24 +244,22 @@ export const LoginScreen = () => {
                   </Block>
 
                   {errorMessage ? (
-                    <Text className="text-red-500 text-sm mb-4" type="regular12">
+                    <Text className="mb-4 text-sm text-red-500" type="regular12">
                       {errorMessage}
                     </Text>
                   ) : null}
 
                   <TouchableOpacity
                     onPress={handleResetPassword}
-                    className="bg-blue-600 py-3 rounded-xl items-center mb-4"
-                  >
-                    <Text className="text-white font-bold text-base" type="regular12">
+                    className="mb-4 items-center rounded-xl bg-blue-600 py-3">
+                    <Text className="text-base font-bold text-white" type="regular12">
                       Xác nhận
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
                     onPress={() => setCurrentScreen('login')}
-                    className="items-center"
-                  >
+                    className="items-center">
                     <Text className="text-blue-600" type="regular12">
                       ← Quay lại đăng nhập
                     </Text>
@@ -265,8 +272,8 @@ export const LoginScreen = () => {
                 <Text type="regular14" className="text-white">
                   Hỗ trợ: 1900 6522
                 </Text>
-                <TouchableOpacity className="flex-row items-center mt-2">
-                  <Image source={vietNam} className="w-5 h-5 mr-2" />
+                <TouchableOpacity className="mt-2 flex-row items-center">
+                  <Image source={vietNam} className="mr-2 h-5 w-5" />
                   <Text className="text-white" type="regular12">
                     Tiếng Việt
                   </Text>
