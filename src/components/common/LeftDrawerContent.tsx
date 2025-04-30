@@ -352,7 +352,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             <MaterialCommunityIcons name="point-of-sale" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Bán hàng',
-          onPress: () => console.log('BC Bán hàng'),
+          onPress: () => navigateTo(routes.SALES_ANALYTICS),
         },
         {
           key: 'item-baocao-dathang',

@@ -18,6 +18,7 @@ const routes = {
   EMPLOYEE_MANAGEMENT: 'EmployeeManagement',
   USER_SCREEN: 'UserScreen',
   END_OF_DAY_REPORT: 'EndOfDayReportScreen',
+  SALES_ANALYTICS: 'SalesAnalytics',
 };
 
 export default routes;
