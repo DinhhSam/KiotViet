@@ -33,6 +33,8 @@ export interface ReceiptItem {
 export interface Receipt {
   id?: string; // auto generated
   branchId: string; // chi nhánh
+  staffId: string; // nhân viên tạo sản phẩm
+  chanelId: string; // kênh bán sản phẩm
 
   customerId?: string; // khách hàng
 
