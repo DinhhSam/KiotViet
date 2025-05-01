@@ -5,6 +5,7 @@ import SalesByDateTable from './components/SalesByDateTable';
 import SalesReportTemplate from './components/SalesReportTemplate';
 import ExportSalesPDFButton from './components/ExportSalesPDFButton';
 
+
 const SalesAnalyticsScreen = () => {
   const [tableData, setTableData] = useState<any[]>([]); // để lưu rawData
 
