@@ -344,7 +344,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             <MaterialCommunityIcons name="calendar-end" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Cuối ngày',
-          onPress: () => console.log('Cuối ngày'),
+          onPress: () => navigateTo(routes.END_OF_DAY_REPORT),
         },
         {
           key: 'item-baocao-banhang',
@@ -352,7 +352,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             <MaterialCommunityIcons name="point-of-sale" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Bán hàng',
-          onPress: () => console.log('BC Bán hàng'),
+          onPress: () => navigateTo(routes.SALES_ANALYTICS),
         },
         {
           key: 'item-baocao-dathang',
