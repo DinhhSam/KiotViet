@@ -33,6 +33,8 @@ export interface ReceiptItem {
 export interface Receipt {
   id?: string; // auto generated
   branchId: string; // chi nhánh
+  staffId: string; // nhân viên tạo sản phẩm
+  chanelId: string; // kênh bán sản phẩm
 
   customerId?: string; // khách hàng
 
@@ -45,7 +47,9 @@ export interface Receipt {
     paymentMethod: PaymentMethod; // phương thức thanh toán
   };
 
-  noted?: string; // ghi chú
-  createdAt?: Date;
-  updatedAt?: Date;
+  noted?: string;
+  createdAt: Date;
+  updatedAt: Date;
+  staffId: string;
+  chanelId: string;
 }
