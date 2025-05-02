@@ -1,13 +1,19 @@
-import { addDocument, updateDocument, queryCollection } from './firestoreService';
+import { addDocument, updateDocument, queryCollection, setDocument } from './firestoreService';
 import COLLECTIONS from '../collectionNames';
 import { Branch } from 'firebase/types/branch';
 
 class BranchService {
-  // Tạo một chi nhánh mới
+  // Tạo một chi nhánh mới, sử dụng branch.id làm document ID
   async createBranch(branch: Branch): Promise<string> {
     try {
-      const branchId = await addDocument(COLLECTIONS.BRANCHES, branch);
-      return branchId;
+      // Kiểm tra xem branch.id có tồn tại không
+      if (!branch.id) {
+        throw new Error('Branch ID is required to create a new branch');
+      }
+
+      // Sử dụng setDocument để đặt document ID bằng branch.id
+      await setDocument(COLLECTIONS.BRANCHES, branch.id, branch);
+      return branch.id;
     } catch (error) {
       console.error('Error creating branch: ', error);
       throw error;
@@ -62,4 +68,4 @@ class BranchService {
   }
 }
 
-export default new BranchService;
+export default new BranchService();

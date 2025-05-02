@@ -1,44 +1,49 @@
-import { TimeFilter } from "firebase/utils/FillterTimer";
+// Enum cho các mối quan tâm của báo cáo
+export enum OrderReportConcern {
+  ORDER_LIST = 'ORDER_LIST',
+  ORDER_BY_PRODUCT = 'ORDER_BY_PRODUCT',
+}
 
-export enum OrderStatus {
-    WAITING = 'WAITING',
-    PENDING = 'PENDING',
-    CONFIRMED = 'CONFIRMED',
-    SHIPPED = 'SHIPPED',
-    DELIVERED = 'DELIVERED',
-    CANCELLED = 'CANCELLED',
-  }
+// Type cho bộ lọc báo cáo
 export interface ReportFilters {
-  timeFilter?: TimeFilter;
-  startDate?: Date;
-  endDate?: Date;
-  branchId?: string;
-  status?: OrderStatus;
-  customerId?: string;
-  customerName?: string;
-  customerPhone?: string;
-  productId?: string;
-  productName?: string;
-  category?: string;
+  startDate: Date;
+  endDate: Date;
+  branchId: string;
+  concern: OrderReportConcern;
+  status?: string;
+  customer?: string;
+  salesChannel?: string;
+  salesChannelDetail?: string;
+  product?: string;
+  productType?: string;
   brand?: string;
-  group?: string;
-  staffId?: string;
-  //pagination
-  page?: number;
-  limit?: number;
-  lastDoc?: any;
+  productGroup?: string;
+  employee?: string;
 }
 
-export interface TransactionOrderReport {
-  receiptId: string; 
-  createdAt: string; 
+// Type cho báo cáo danh sách đơn đặt hàng
+export interface OrderListReport {
+  orderId: string;
+  createdAt: Date;
   customerName: string;
-  totalQuantity: number; 
-  totalAmount: number; 
+  quantity: number;
+  totalPrice: number;
+  discount: number;
+  vat: number;
+  finalPrice: number;
+  paidAmount: number;
+  remainingAmount: number;
+  status: string;
 }
-export interface GoodsOrderReport {
+
+// Type cho báo cáo đặt hàng theo hàng hóa
+export interface OrderByProductReport {
   productId: string;
   productName: string;
-  totalQuantity: number;
-  totalAmount: number;
+  orderedQuantity: number;
+  listedValue: number;
+  orderedValue: number;
+  discount: number;
+  receivedQuantity: number;
+  remainingQuantity: number;
 }

@@ -3,6 +3,7 @@ const COLLECTIONS = {
   PRODUCTS: 'products',
   BRANDS: 'brands',
   CATEGORIES: 'categories',
+  CHANNEL_SALES: 'channelSales',
   CATEGORY: 'category',
   BRANCHES: 'branches',
   SERVE: 'service',

@@ -6,13 +6,13 @@ import { AppError } from 'firebase/exceptions/customException';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
 import { serverTimestamp } from '@react-native-firebase/firestore';
 
-// Tạo phiếu thu/chi
+// Tạo phiếu thu/chi
 class TransactionService {
   // Tạo mã giao dịch tự động (e.g., THU001, CHI001)
-  private async generateTransactionCode(type: TransactionType): Promise<string> {
+  private async generateTransactionCode(type: TransactionType, branchId: string): Promise<string> {
     const prefix = type === TransactionType.REVENUE ? 'THU' : 'CHI';
     const transactions = await queryCollection<TransactionDTO>(
-      COLLECTIONS.TRANSACTIONS,
+      `transactions/${branchId}/transactions`, // Thay đổi đường dẫn
       [{ field: 'type', operator: '==', value: type }]
     );
     const count = transactions.length + 1;
@@ -21,14 +21,18 @@ class TransactionService {
 
   // Tạo phiếu thu/chi
   async createTransaction(
-    transaction: TransactionDTO
+    transaction: TransactionDTO,
+    branchId: string // Thêm branchId vào tham số
   ): Promise<{ success: true; transactionId: string } | AppError> {
     try {
       // Tạo id tự động
-      const transactionId = transaction.id || await this.generateTransactionCode(transaction.type);
+      const transactionId = transaction.id || await this.generateTransactionCode(transaction.type, branchId);
 
-      // Kiểm tra xem id đã tồn tại chưa
-      const existingTransaction = await getDocumentById(COLLECTIONS.TRANSACTIONS, transactionId);
+      // Kiểm tra xem id đã tồn tại chưa trong subcollection của chi nhánh
+      const existingTransaction = await getDocumentById(
+        `transactions/${branchId}/transactions`, // Thay đổi đường dẫn
+        transactionId
+      );
       if (existingTransaction) {
         return {
           success: false,
@@ -41,9 +45,15 @@ class TransactionService {
         createdAt: serverTimestamp(),
       };
 
-      await setDocument(COLLECTIONS.TRANSACTIONS, transactionId, dataWithDefaults);
+      await setDocument(
+        `transactions/${branchId}/transactions`, // Thay đổi đường dẫn
+        transactionId,
+        dataWithDefaults
+      );
       return { success: true, transactionId };
     } catch (error) {
+      console.log('error', error);
+      
       return {
         success: false,
         code: ErrorCode.UNKNOWN_ERROR,
@@ -53,22 +63,26 @@ class TransactionService {
 
   // Tính thu, chi, tồn khi có quỹ đầu kỳ
   async calculateFundSummaryFromFirestore(
+    branchId: string, // Thêm branchId vào tham số
     startDate: string,
     endDate: string,
     beginningFund: number
   ): Promise<FundSummary> {
-    const snapshot = await queryCollection<TransactionDTO>(COLLECTIONS.TRANSACTIONS, [
-      {
-        field: 'createdAt',
-        operator: '>=',
-        value: new Date(startDate),
-      },
-      {
-        field: 'createdAt',
-        operator: '<=',
-        value: new Date(endDate),
-      },
-    ]);
+    const snapshot = await queryCollection<TransactionDTO>(
+      `transactions/${branchId}/transactions`, // Thay đổi đường dẫn
+      [
+        {
+          field: 'createdAt',
+          operator: '>=',
+          value: new Date(startDate),
+        },
+        {
+          field: 'createdAt',
+          operator: '<=',
+          value: new Date(endDate),
+        },
+      ]
+    );
 
     const totalRevenue = snapshot
       .filter((tx) => tx.type === TransactionType.REVENUE)
@@ -89,14 +103,20 @@ class TransactionService {
   }
 
   // Tính quỹ đầu kỳ
-  async calculateBeginningFundFromFirestore(startDate: string): Promise<number> {
-    const snapshot = await queryCollection<TransactionDTO>(COLLECTIONS.TRANSACTIONS, [
-      {
-        field: 'createdAt',
-        operator: '<',
-        value: new Date(startDate),
-      },
-    ]);
+  async calculateBeginningFundFromFirestore(
+    branchId: string, // Thêm branchId vào tham số
+    startDate: string
+  ): Promise<number> {
+    const snapshot = await queryCollection<TransactionDTO>(
+      `transactions/${branchId}/transactions`, // Thay đổi đường dẫn
+      [
+        {
+          field: 'createdAt',
+          operator: '<',
+          value: new Date(startDate),
+        },
+      ]
+    );
 
     return snapshot.reduce((sum, tx) => {
       if (tx.type === TransactionType.REVENUE) return sum + tx.amount;
@@ -111,7 +131,6 @@ class TransactionService {
     filter: TransactionFilter
   ): TransactionDTO[] {
     return transactions.filter((tx) => {
-      if (filter.branchId && tx.branchId !== filter.branchId) return false;
       if (filter.type && tx.type !== filter.type) return false;
       if (filter.fundSource && tx.fundSource !== filter.fundSource) return false;
       if (filter.expenseType && tx.expenseType !== filter.expenseType) return false;
@@ -135,16 +154,13 @@ class TransactionService {
 
   // Lọc trực tiếp trên Firestore với phân trang
   async filterTransactionsFromFirestore(
+    branchId: string, // Thêm branchId vào tham số
     filter: TransactionFilter,
     page: number = 1,
     limitPerPage: number = 10,
     lastDoc?: any
   ): Promise<{ data: (TransactionDTO & { id: string })[]; lastDoc: any }> {
     const queryParams: { field: string; operator: any; value: any }[] = [];
-
-    if (filter.branchId) {
-      queryParams.push({ field: 'branchId', operator: '==', value: new Date(filter.branchId) });
-    }
 
     if (filter.type) {
       queryParams.push({ field: 'type', operator: '==', value: filter.type });
@@ -180,7 +196,7 @@ class TransactionService {
 
     try {
       const { data, lastDoc: newLastDoc } = await queryCollectionWithPagination<TransactionDTO>(
-        COLLECTIONS.TRANSACTIONS,
+        `transactions/${branchId}/transactions`, // Thay đổi đường dẫn
         queryParams,
         page,
         limitPerPage,
@@ -197,10 +213,14 @@ class TransactionService {
 
   // Search theo ID
   async searchTransactionById(
-    id: string
+    id: string,
+    branchId: string // Thêm branchId vào tham số
   ): Promise<(TransactionDTO & { id: string }) | null> {
     try {
-      const transaction = await getDocumentById<TransactionDTO>(COLLECTIONS.TRANSACTIONS, id);
+      const transaction = await getDocumentById<TransactionDTO>(
+        `transactions/${branchId}/transactions`, // Thay đổi đường dẫn
+        id
+      );
       return transaction ? { ...transaction, id } : null;
     } catch (error) {
       console.error('Error searching transaction by ID:', error);

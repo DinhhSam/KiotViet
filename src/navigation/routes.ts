@@ -13,7 +13,7 @@ const routes = {
   PRICE_SETTINGS_SCREEN: 'PriceSettingsScreen',
   ORDER: 'Order',
   RETURNGOODS: 'ReturnGoods',
-  SETTINGS: 'SettingsScreen', 
+  SETTINGS: 'SettingsScreen',
   NOTIFICATIONS: 'NotificationsScreen',
   EMPLOYEE_MANAGEMENT: 'EmployeeManagement',
   USER_SCREEN: 'UserScreen',
@@ -21,6 +21,7 @@ const routes = {
   SALES_ANALYTICS: 'SalesAnalytics',
   ORDER_ANALYSIS: 'OrderAnalysis',
   COMMODITY_ANALYSIS: 'CommodityAnalysis',
+  PAYMENT: 'Payment',
 };
 
 export default routes;
