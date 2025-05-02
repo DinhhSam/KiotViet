@@ -1,4 +1,5 @@
 import firestore from '@react-native-firebase/firestore';
+import { Product } from 'firebase/types';
 import { ChannelSales } from 'firebase/types/channelSales';
 import { Receipt } from 'firebase/types/receipt';
 
@@ -15,6 +16,41 @@ class ReceiptService {
         throw new Error('Chi nhánh hoá đơn không hợp lệ');
       }
 
+      if (!receipt.items || !Array.isArray(receipt.items) || receipt.items.length === 0) {
+        throw new Error('Danh sách sản phẩm không hợp lệ');
+      }
+
+      // Kiểm tra tồn kho cho tất cả sản phẩm trước khi tạo hoá đơn
+      const inventoryChecks = await Promise.all(
+        receipt.items.map(async (item) => {
+          const productRef = firestore()
+            .collection(COLLECTIONS.PRODUCTS)
+            .doc(receipt.branchId)
+            .collection(COLLECTIONS.PRODUCTS)
+            .doc(item.productId);
+
+          const productDoc = await productRef.get();
+          if (!productDoc.exists) {
+            throw new Error(`Không tìm thấy sản phẩm có ID: ${item.productId}`);
+          }
+
+          const productData = productDoc.data() as Product;
+          const currentInventory = productData?.inventory?.current || 0;
+
+          if (currentInventory < item.quantity) {
+            throw new Error(
+              `Sản phẩm ${productData.name} không đủ số lượng trong kho. Tồn kho: ${currentInventory}`
+            );
+          }
+
+          return {
+            ref: productRef,
+            quantity: item.quantity,
+          };
+        })
+      );
+
+      // Tạo ID cho hoá đơn mới
       const receiptId = firestore().collection(COLLECTIONS.RECEIPTS).doc().id;
 
       const mReceipt = {
@@ -24,42 +60,28 @@ class ReceiptService {
         updatedAt: firestore.FieldValue.serverTimestamp(),
       };
 
+      // Cập nhật số lượng tồn kho cho từng sản phẩm
+      await Promise.all(
+        inventoryChecks.map(async ({ ref, quantity }) => {
+          await ref.update({
+            'inventory.current': firestore.FieldValue.increment(-quantity),
+          });
+        })
+      );
+
+      // Tạo hoá đơn sau khi đã kiểm tra và cập nhật tồn kho thành công
       const receiptRef = firestore()
         .collection(COLLECTIONS.RECEIPTS)
         .doc(mReceipt.branchId)
         .collection(COLLECTIONS.RECEIPTS)
         .doc(receiptId);
 
-      // Cập nhật số lượng tồn kho cho từng sản phẩm
-      const productUpdates = receipt.items.map(async (product) => {
-        const productRef = firestore()
-          .collection(COLLECTIONS.PRODUCTS)
-          .doc(receipt.branchId)
-          .collection(COLLECTIONS.PRODUCTS)
-          .doc(product.productId);
-
-        // Lấy thông tin sản phẩm hiện tại
-        const productDoc = await productRef.get();
-        if (!productDoc.exists) {
-          throw new Error(`Không tìm thấy sản phẩm có ID: ${product.productId}`);
-        }
-
-        // Cập nhật số lượng tồn kho (trừ đi số lượng đã bán)
-        await productRef.update({
-          'inventory.current': firestore.FieldValue.increment(-product.quantity),
-        });
-      });
-
-      // Chờ tất cả các cập nhật sản phẩm hoàn tất
-      await Promise.all(productUpdates);
-
-      // Tạo hóa đơn sau khi đã cập nhật số lượng tồn kho thành công
       await receiptRef.set(mReceipt);
 
       return receiptId;
     } catch (error) {
-      console.log('>>> Receipt service 36: ', error);
-      throw new Error('Lỗi khi tạo hoá đơn: ', error as Error);
+      console.error('Receipt service - createReceipt: ', error);
+      throw new Error('Lỗi khi tạo hoá đơn: ' + (error as Error).message);
     }
   }
 
