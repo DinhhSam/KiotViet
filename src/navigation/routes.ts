@@ -20,6 +20,7 @@ const routes = {
   END_OF_DAY_REPORT: 'EndOfDayReportScreen',
   SALES_ANALYTICS: 'SalesAnalytics',
   ORDER_ANALYSIS: 'OrderAnalysis',
+  COMMODITY_ANALYSIS: 'CommodityAnalysis',
 };
 
 export default routes;

@@ -376,7 +376,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Hàng hóa',
-          onPress: () => console.log('BC Hàng hóa'),
+          onPress: () => navigateTo(routes.COMMODITY_ANALYSIS),
         },
         {
           key: 'item-baocao-khachhang',
