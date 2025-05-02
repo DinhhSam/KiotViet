@@ -44,7 +44,6 @@ export interface Product {
   }; // hoa hồng
 
   branchSpecific: string; // chi nhánh bán sản phẩm
-
   locate?: string; // vị trí sản phẩm
 
   createdAt: Timestamp | Date; // thời gian tạo sản phẩm

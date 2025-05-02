@@ -1,147 +1,259 @@
-import COLLECTIONS from 'firebase/collectionNames';
-import { Timestamp } from 'firebase/firestore';
-import { getDocumentById, queryCollectionWithPagination } from 'firebase/service/firestoreService';
-import { calculateDateRange } from 'firebase/utils/DateUtils';
-import { TimeFilter } from 'firebase/utils/FillterTimer';
-import { GoodsOrderReport, ReportFilters, TransactionOrderReport } from './type';
+import { collection, getDocs, query, Timestamp, where } from '@react-native-firebase/firestore';
+import { db } from 'firebase/config/firebase';
+import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import { DiscoundType, Receipt, ReceiptItem } from 'firebase/types/receipt';
+import { OrderByProductReport, OrderListReport, OrderReportConcern, ReportFilters } from './type';
 
-export class OrderPlacementReportService {
+class OrderReportService {
+  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | Date | string | undefined, docId: string): Date {
+    let createdAt: Date;
+    if (value instanceof Timestamp) {
+      createdAt = value.toDate();
+    } else if (value instanceof Date) {
+      createdAt = value;
+    } else if (typeof value === 'string') {
+      createdAt = new Date(value);
+    } else {
+      console.warn(`Invalid createdAt for document ${docId}: ${value}`);
+      createdAt = new Date();
+    }
+
+    if (isNaN(createdAt.getTime())) {
+      console.warn(`Invalid Date for document ${docId}, using current date as fallback`);
+      createdAt = new Date();
+    }
+
+    return createdAt;
+  }
+
+  private buildQuery(path: string, queryParams: { field: string; operator: any; value: any }[]) {
+    if (!path || !queryParams) {
+      throw new Error('Invalid query parameters');
+    }
+
+    const base = collection(db, path);
+    const constraints = queryParams.map(({ field, operator, value }) => {
+      return where(field, operator, value);
+    });
+
+    return query(base, ...constraints);
+  }
+
   private getQueryParams(filters: ReportFilters): {
     queryParams: { field: string; operator: string; value: any }[];
     startDate: Date;
     endDate: Date;
   } {
-    const {
-      timeFilter = TimeFilter.TODAY,
-      startDate: customStartDate,
-      endDate: customEndDate,
-      branchId,
-      status,
-      customerId,
-      staffId,
-    } = filters;
-
-    let startDate: Date;
-    let endDate: Date;
-
-    if (timeFilter === TimeFilter.CUSTOM && customStartDate && customEndDate) {
-      startDate = new Date(customStartDate);
-      endDate = new Date(customEndDate);
-      endDate.setHours(23, 59, 59, 999);
-    } else {
-      const dateRange = calculateDateRange(timeFilter);
-      startDate = dateRange.startDate;
-      endDate = dateRange.endDate;
+    if (!filters?.startDate || !filters?.endDate) {
+      throw new Error('Start date and end date are required');
     }
 
-    const queryParams: { field: string; operator: string; value: any }[] = [];
+    const { startDate, endDate } = filters;
 
-    queryParams.push({ field: 'createdAt', operator: '>=', value: Timestamp.fromDate(startDate) });
-    queryParams.push({ field: 'createdAt', operator: '<=', value: Timestamp.fromDate(endDate) });
+    const normalizedStartDate = new Date(startDate.toISOString());
+    const normalizedEndDate = new Date(endDate.toISOString());
+    normalizedEndDate.setUTCHours(23, 59, 59, 999);
 
-    if (branchId) {
-      queryParams.push({ field: 'storeId', operator: '==', value: branchId });
+    const queryParams: { field: string; operator: string; value: any }[] = [
+      { field: 'createdAt', operator: '>=', value: Timestamp.fromDate(normalizedStartDate) },
+      { field: 'createdAt', operator: '<=', value: Timestamp.fromDate(normalizedEndDate) },
+    ];
+
+    // Bộ lọc employee ánh xạ vào staffId
+    if (filters.employee) {
+      queryParams.push({ field: 'staffId', operator: '==', value: filters.employee });
     }
 
-    if (status) {
-      queryParams.push({ field: 'status', operator: '==', value: status });
+    // Bộ lọc customer ánh xạ vào customerId
+    if (filters.customer) {
+      queryParams.push({ field: 'customerId', operator: '==', value: filters.customer });
     }
 
-    if (customerId) {
-      queryParams.push({ field: 'customerId', operator: '==', value: customerId });
-    }
-
-    if (staffId) {
-      queryParams.push({ field: 'staffId', operator: '==', value: staffId });
-    }
-
-    return { queryParams, startDate, endDate };
+    return { queryParams, startDate: normalizedStartDate, endDate: normalizedEndDate };
   }
-  // Báo cáo đặt hàng theo giao dịch
-  async getOrderPlacementReport(filters: ReportFilters): Promise<TransactionOrderReport[]> {
-    const { page = 1, limit = 50, lastDoc } = filters;
+
+  async getOrderReport(filters: ReportFilters): Promise<OrderListReport[] | OrderByProductReport[]> {
+    if (!filters?.branchId || !filters?.concern) {
+      throw new Error('Branch ID and concern are required');
+    }
 
     const { queryParams } = this.getQueryParams(filters);
+    const { branchId, concern } = filters;
 
-    const { data: receipts, lastDoc: newLastDoc } = await queryCollectionWithPagination(
-      COLLECTIONS.RECEIPTS,
-      queryParams,
-      page,
-      limit,
-      lastDoc
-    );
+    try {
+      switch (concern) {
+        case OrderReportConcern.ORDER_LIST:
+          return await this.getOrderListReport(branchId, queryParams, filters);
+        case OrderReportConcern.ORDER_BY_PRODUCT:
+          return await this.getOrderByProductReport(branchId, queryParams, filters);
+        default:
+          throw new Error('Invalid report concern');
+      }
+    } catch (error) {
+      console.error(`Error fetching report for ${concern}:`, error);
+      throw new Error(`Failed to fetch report: ${error}`);
+    }
+  }
 
-    const orderReports: TransactionOrderReport[] = [];
+  private async getOrderListReport(
+    branchId: string,
+    queryParams: { field: string; operator: string; value: any }[],
+    filters: ReportFilters
+  ): Promise<OrderListReport[]> {
+    const receipts: Receipt[] = [];
 
-    for (const receipt of receipts) {
-      // Lấy tên khách hàng từ CUSTOMERS
-      let customerName = 'Khách lẻ'; // Mặc định nếu không có customerId
-      if (receipt.customerId) {
-        const customer = await getDocumentById(COLLECTIONS.CUSTOMERS, receipt.customerId);
-        customerName = customer?.fullName || 'Khách lẻ';
+    // Lấy dữ liệu từ collection receipts
+    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
+    for (const doc of receiptSnap.docs) {
+      const receipt = doc.data() as Receipt;
+      receipts.push({ ...receipt, id: doc.id });
+    }
+
+    const filteredReceipts = this.applyItemFilters(receipts, filters);
+
+    const orderReports: OrderListReport[] = filteredReceipts.map(receipt => {
+      const createdAt = this.getValidDate(receipt.createdAt, receipt.id);
+
+      // Tính tổng số lượng và tổng tiền trước giảm giá
+      let quantity = 0;
+      let totalPriceBeforeDiscount = 0;
+      for (const item of receipt.items || []) {
+        quantity += item.quantity || 0;
+
+        // Tính giá trước giảm giá của sản phẩm
+        let itemPriceBeforeDiscount = item.totalPrice;
+        if (item.discount) {
+          console.log('item.discount', item.discount);
+          
+          if (item.discount.type === DiscoundType.PERCENTANCE) {
+            itemPriceBeforeDiscount = item.totalPrice / (1 - item.discount.value / 100);
+          } else if (item.discount.type === DiscoundType.VND) {
+            itemPriceBeforeDiscount = item.totalPrice + item.discount.value;
+          }
+        }
+        totalPriceBeforeDiscount += itemPriceBeforeDiscount;
       }
 
-      // Tính tổng số lượng đặt
-      const totalQuantity = receipt.items.reduce((sum: number, item: { quantity: number }) => {
-        return sum + item.quantity;
-      }, 0);
+      // Tính giảm giá tổng
+      let totalDiscount = 0;
+      if (receipt.paymentInfo.discount) {
+        if (receipt.paymentInfo.discount.type === DiscoundType.PERCENTANCE) {
+          totalDiscount = (totalPriceBeforeDiscount * receipt.paymentInfo.discount.value) / 100;
+        } else if (receipt.paymentInfo.discount.type === DiscoundType.VND) {
+          totalDiscount = receipt.paymentInfo.discount.value;
+        }
+      }
+console.log('totalDiscount', totalDiscount);
+console.log('totalPriceBeforeDiscount', totalPriceBeforeDiscount);
 
-      orderReports.push({
-        receiptId: receipt.id,
-        createdAt: receipt.createdAt.toDate().toISOString().split('T')[0], // Định dạng YYYY-MM-DD
-        customerName,
-        totalQuantity,
-        totalAmount: receipt.paymentInfo.total,
-      });
-    }
+      const totalPrice = totalPriceBeforeDiscount - totalDiscount;
+      const vat = 0; // Không có dữ liệu VAT
+      const finalPrice = receipt.paymentInfo.total;
+      const paidAmount = receipt.paymentInfo.total; // Giả định đã thanh toán toàn bộ
+      const remainingAmount = finalPrice - paidAmount;
+
+      return {
+        orderId: receipt.id,
+        createdAt,
+        customerName: 'Khách lẻ', // Cần truy vấn thêm từ customerId nếu có
+        quantity,
+        totalPrice,
+        discount: totalDiscount,
+        vat,
+        finalPrice,
+        paidAmount,
+        remainingAmount,
+        status: 'Đã xác nhận', // Giả định vì không có trường status
+      };
+    });
+
+    // Không có salesChannelDetail trong dữ liệu, bỏ qua bộ lọc này
+    orderReports.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
     return orderReports;
   }
-  // Báo cáo đặt hàng theo hàng hóa
-  async getProductOrderReport(filters: ReportFilters): Promise<GoodsOrderReport[]> {
-    const { page = 1, limit = 50, lastDoc } = filters;
 
-    const { queryParams } = this.getQueryParams(filters);
+  private async getOrderByProductReport(
+    branchId: string,
+    queryParams: { field: string; operator: string; value: any }[],
+    filters: ReportFilters
+  ): Promise<OrderByProductReport[]> {
+    const receipts: Receipt[] = [];
 
-    const { data: receipts, lastDoc: newLastDoc } = await queryCollectionWithPagination(
-      COLLECTIONS.RECEIPTS,
-      queryParams,
-      page,
-      limit,
-      lastDoc
-    );
+    // Lấy dữ liệu từ collection receipts
+    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
+    for (const doc of receiptSnap.docs) {
+      const receipt = doc.data() as Receipt;
+      receipts.push({ ...receipt, id: doc.id });
+    }
 
-    // Gom nhóm theo sản phẩm
-    const productMap: { [productId: string]: { totalQuantity: number; totalAmount: number } } = {};
+    const filteredReceipts = this.applyItemFilters(receipts, filters);
 
-    for (const receipt of receipts) {
-      for (const item of receipt.items) {
-        const { productId, quantity, totalPrice } = item;
+    const productMap: { [key: string]: OrderByProductReport } = {};
+
+    for (const receipt of filteredReceipts) {
+      for (const item of receipt.items || []) {
+        const productId = item.productId;
+        if (!productId) continue;
 
         if (!productMap[productId]) {
           productMap[productId] = {
-            totalQuantity: 0,
-            totalAmount: 0,
+            productId,
+            productName: 'Unknown', // Cần truy vấn thêm từ productId nếu có
+            orderedQuantity: 0,
+            listedValue: 0,
+            orderedValue: 0,
+            discount: 0,
+            receivedQuantity: 0,
+            remainingQuantity: 0,
           };
         }
 
-        productMap[productId].totalQuantity += quantity;
-        productMap[productId].totalAmount += totalPrice;
+        const productReport = productMap[productId];
+        productReport.orderedQuantity += item.quantity || 0;
+        productReport.orderedValue += item.totalPrice || 0;
+
+        // Tính giá trị niêm yết (trước giảm giá)
+        let listedValue = item.totalPrice;
+        if (item.discount) {
+          if (item.discount.type === DiscoundType.PERCENTANCE) {
+            listedValue = item.totalPrice / (1 - item.discount.value / 100);
+          } else if (item.discount.type === DiscoundType.VND) {
+            listedValue = item.totalPrice + item.discount.value;
+          }
+        }
+        productReport.listedValue += listedValue;
+
+        productReport.receivedQuantity += 0; // Không có dữ liệu receivedQuantity
       }
     }
 
-    // Lấy tên sản phẩm và tạo báo cáo
-    const productReports: GoodsOrderReport[] = [];
-    for (const productId in productMap) {
-      const product = await getDocumentById(COLLECTIONS.PRODUCTS, productId);
-      productReports.push({
-        productId,
-        productName: product?.name || 'Unknown Product',
-        totalQuantity: productMap[productId].totalQuantity,
-        totalAmount: productMap[productId].totalAmount,
-      });
-    }
+    const productReports: OrderByProductReport[] = Object.values(productMap).map(report => {
+      report.discount = report.listedValue - report.orderedValue;
+      report.remainingQuantity = report.orderedQuantity - report.receivedQuantity;
+      return report;
+    });
+
+    productReports.sort((a, b) => a.productId.localeCompare(b.productId));
 
     return productReports;
   }
+
+  private applyItemFilters(receipts: Receipt[], filters: ReportFilters): Receipt[] {
+    let filteredReceipts = receipts;
+
+    if (filters.product) {
+      filteredReceipts = filteredReceipts.filter(receipt => {
+        const receiptItems = receipt.items || [];
+        return receiptItems.some((item: ReceiptItem) =>
+          item.productId?.toLowerCase().includes(filters.product!.toLowerCase())
+        );
+      });
+    }
+
+    // Không có productType, brand, productGroup trong dữ liệu, bỏ qua các bộ lọc này
+    return filteredReceipts;
+  }
 }
+
+export default new OrderReportService();
