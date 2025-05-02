@@ -384,7 +384,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             <MaterialCommunityIcons name="account-group" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Khách hàng',
-          onPress: () => console.log('BC Khách hàng'),
+          onPress: () => navigateTo(routes.CUSTOMER_ANALYSIS),
         },
         {
           key: 'item-baocao-nhacungcap',
