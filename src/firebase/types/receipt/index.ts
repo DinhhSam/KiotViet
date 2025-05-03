@@ -31,12 +31,10 @@ export interface ReceiptItem {
 }
 
 export interface Receipt {
+  storeId: string;
+  customerId?: string;
   id?: string; // auto generated
   branchId: string; // chi nhánh
-  staffId: string; // nhân viên tạo sản phẩm
-  chanelId: string; // kênh bán sản phẩm
-
-  customerId?: string; // khách hàng
 
   items: ReceiptItem[]; // danh sách sản phẩm
 
@@ -52,4 +50,8 @@ export interface Receipt {
   updatedAt: Date;
   staffId: string;
   chanelId: string;
+}
+
+export interface Return extends Receipt {
+  status: 'RETURNED';
 }

@@ -7,7 +7,7 @@ export interface User {
     email: string;
     username: string;
     address?: string;
-    password: string;
+    password?: string;
     area?: string;
     ward?: string;
     city?: string;
@@ -15,6 +15,7 @@ export interface User {
     role: UserRole;
     branch: string;
     note?: string;
+    dob?: Date;
     isFullSystem: boolean;
     phone: string;
     status?: UserStatus; 
