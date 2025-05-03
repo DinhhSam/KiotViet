@@ -21,6 +21,8 @@ const routes = {
   SALES_ANALYTICS: 'SalesAnalytics',
   ORDER_ANALYSIS: 'OrderAnalysis',
   COMMODITY_ANALYSIS: 'CommodityAnalysis',
+  CUSTOMER_ANALYSIS: 'CustomerAnalysis',
+  FINANCIAL_ANALYSIS: 'FinancialAnalysis',
   PAYMENT: 'Payment',
 };
 
