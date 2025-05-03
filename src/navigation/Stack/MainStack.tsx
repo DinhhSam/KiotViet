@@ -32,6 +32,9 @@ import OrderAnalysis from '@screens/main/OrderAnalysis';
 import CommodityAnalysis from '@screens/main/CommodityAnalysis';
 import CustomerAnalysis from '@screens/main/CustomerAnalysis';
 import FinancialAnalysis from '@screens/main/FinancialAnalysis';
+
+
+
 // Define types for drawer navigation
 export type DrawerParamList = {
   [routes.DASHBOARD]: undefined;
@@ -248,7 +251,6 @@ export const MainStack = () => {
           component={FinancialAnalysis}
         />
         />
-
         <Drawer.Screen name={routes.PAYMENT} component={Payment} />
         <Drawer.Screen name={routes.USER_SCREEN} component={UserScreen} />
       </Drawer.Navigator>
