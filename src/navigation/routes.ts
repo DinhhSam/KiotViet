@@ -24,6 +24,7 @@ const routes = {
   CUSTOMER_ANALYSIS: 'CustomerAnalysis',
   FINANCIAL_ANALYSIS: 'FinancialAnalysis',
   PAYMENT: 'Payment',
+  CASH_BOOK: 'CashBookScreen',
 };
 
 export default routes;

@@ -15,6 +15,7 @@ import {
   ReturnGoods,
   EmployeeManagementScreen,
   Payment,
+  CashBookScreen
 } from '@screens/main';
 import { PricebookScreen } from '@screens/main/PriceSettingsScreen';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
@@ -36,7 +37,9 @@ import FinancialAnalysis from '@screens/main/FinancialAnalysis';
 
 
 
-// Define types for drawer navigation
+
+
+
 export type DrawerParamList = {
   [routes.DASHBOARD]: undefined;
   [routes.LIST_OF_GOODS]: undefined;
@@ -60,6 +63,8 @@ export type DrawerParamList = {
   [routes.CUSTOMER_ANALYSIS]: undefined;
   [routes.FINANCIAL_ANALYSIS]: undefined;
   [routes.PAYMENT]: undefined;
+  [routes.CASH_BOOK]: undefined
+
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -219,10 +224,13 @@ export const MainStack = () => {
             ),
             headerTitle: '',
           })}
-
-          name={routes.EMPLOYEE_MANAGEMENT}
-          component={EmployeeManagementScreen} 
         />
+
+        <Drawer.Screen
+          name={routes.EMPLOYEE_MANAGEMENT}
+          component={EmployeeManagementScreen}
+        />
+
         <Drawer.Screen
             name={routes.USER_SCREEN}
             component={UserScreen}
@@ -251,10 +259,10 @@ export const MainStack = () => {
           name={routes.FINANCIAL_ANALYSIS}
           component={FinancialAnalysis}
         />
-
-        />
         <Drawer.Screen name={routes.PAYMENT} component={Payment} />
-        <Drawer.Screen name={routes.USER_SCREEN} component={UserScreen} />
+        {/* <Drawer.Screen name={routes.USER_SCREEN} component={UserScreen} /> */}
+
+        <Drawer.Screen name={routes.CASH_BOOK} component={CashBookScreen} />
       </Drawer.Navigator>
 
       <RightDrawerModal isVisible={isRightDrawerVisible} onClose={toggleRightDrawer} />
