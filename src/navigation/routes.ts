@@ -20,6 +20,7 @@ const routes = {
   END_OF_DAY_REPORT: 'EndOfDayReportScreen',
   SALES_ANALYTICS: 'SalesAnalytics',
   PAYMENT: 'Payment',
+  CASH_BOOK: 'CashBookScreen',
 };
 
 export default routes;

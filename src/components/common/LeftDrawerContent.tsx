@@ -315,7 +315,6 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
       ],
     },
     {
-      //  6: Sổ quỹ
       title: {
         key: 'section-soquy',
         icon: (
@@ -326,8 +325,22 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
           />
         ),
         title: 'Sổ quỹ',
-        onPress: () => console.log('Sổ quỹ'),
+        //onPress: () => navigateTo(routes.CASH_BOOK),
       },
+      items: [
+        {
+          key: 'item-soquy',
+          icon: (
+            <MaterialCommunityIcons
+              name="notebook-outline"
+              size={spacing.xvi}
+              color={colors.black}
+            />
+          ),
+          title: 'Quản lý sổ quỹ',
+          onPress: () => navigateTo(routes.CASH_BOOK),
+        },
+      ],
     },
     {
       //  7: Báo cáo
