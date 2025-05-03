@@ -29,6 +29,11 @@ import UserScreen from '@screens/main/User';
 import EndOfDayReportScreen from '@screens/main/EndOfDayReportScreen';
 import SalesAnalyticsScreen from '@screens/main/SalesAnalytics';
 import OrderAnalysis from '@screens/main/OrderAnalysis';
+import CommodityAnalysis from '@screens/main/CommodityAnalysis';
+import CustomerAnalysis from '@screens/main/CustomerAnalysis';
+import FinancialAnalysis from '@screens/main/FinancialAnalysis';
+
+
 
 // Define types for drawer navigation
 export type DrawerParamList = {
@@ -50,6 +55,9 @@ export type DrawerParamList = {
   [routes.END_OF_DAY_REPORT]: undefined;
   [routes.SALES_ANALYTICS]: undefined;
   [routes.ORDER_ANALYSIS]: undefined;
+  [routes.COMMODITY_ANALYSIS]: undefined;
+  [routes.CUSTOMER_ANALYSIS]: undefined;
+  [routes.FINANCIAL_ANALYSIS]: undefined;
   [routes.PAYMENT]: undefined;
 };
 
@@ -229,6 +237,18 @@ export const MainStack = () => {
          <Drawer.Screen
           name={routes.ORDER_ANALYSIS}
           component={OrderAnalysis}
+        />
+         <Drawer.Screen
+          name={routes.COMMODITY_ANALYSIS}
+          component={CommodityAnalysis}
+        />
+        <Drawer.Screen
+          name={routes.CUSTOMER_ANALYSIS}
+          component={CustomerAnalysis}
+        />
+        <Drawer.Screen
+          name={routes.FINANCIAL_ANALYSIS}
+          component={FinancialAnalysis}
         />
         />
         <Drawer.Screen name={routes.PAYMENT} component={Payment} />
