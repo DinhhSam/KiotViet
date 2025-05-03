@@ -420,7 +420,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
           key: 'item-baocao-taichinh',
           icon: <MaterialCommunityIcons name="finance" size={spacing.xvi} color={colors.black} />,
           title: 'Tài chính',
-          onPress: () => console.log('BC Tài chính'),
+          onPress: () =>navigateTo(routes.FINANCIAL_ANALYSIS),
         },
       ],
     },
