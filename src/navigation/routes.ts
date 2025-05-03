@@ -11,7 +11,13 @@ const routes = {
   RETURN_IMPORTED_GOODS: 'ReturnImportedGoods',
   IMPORT_FILE_RETURN_IMPORTED_GOODS: 'ImportFileReturnImportedGoods',
   PRICE_SETTINGS_SCREEN: 'PriceSettingsScreen',
+  ORDER: 'Order',
+  RETURNGOODS: 'ReturnGoods',
+  SETTINGS: 'SettingsScreen',
+  NOTIFICATIONS: 'NotificationsScreen',
+  EMPLOYEE_MANAGEMENT: 'EmployeeManagement',
   USER_SCREEN: 'UserScreen',
+  PAYMENT: 'Payment',
 };
 
 export default routes;

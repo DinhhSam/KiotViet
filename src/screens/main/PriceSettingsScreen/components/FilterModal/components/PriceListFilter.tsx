@@ -97,7 +97,6 @@ export const PriceListSelector = ({
                             </Text>
                             <Ionicons name="close-outline" size={50} color={colors.black + '80'} style={styles.removeIcon} />
                         </TouchableOpacity>
-                        {/* Border dưới Tag  */}
                         <Block style={styles.separator} />
                     </Block>
                 ) : (
