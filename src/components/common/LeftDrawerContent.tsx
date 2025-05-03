@@ -364,7 +364,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Đặt hàng',
-          onPress: () => console.log('BC Đặt hàng'),
+          onPress: () => navigateTo(routes.ORDER_ANALYSIS),
         },
         {
           key: 'item-baocao-hanghoa',
