@@ -377,7 +377,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Đặt hàng',
-          onPress: () => console.log('BC Đặt hàng'),
+          onPress: () => navigateTo(routes.ORDER_ANALYSIS),
         },
         {
           key: 'item-baocao-hanghoa',
@@ -389,7 +389,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             />
           ),
           title: 'Hàng hóa',
-          onPress: () => console.log('BC Hàng hóa'),
+          onPress: () => navigateTo(routes.COMMODITY_ANALYSIS),
         },
         {
           key: 'item-baocao-khachhang',
@@ -397,7 +397,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
             <MaterialCommunityIcons name="account-group" size={spacing.xvi} color={colors.black} />
           ),
           title: 'Khách hàng',
-          onPress: () => console.log('BC Khách hàng'),
+          onPress: () => navigateTo(routes.CUSTOMER_ANALYSIS),
         },
         {
           key: 'item-baocao-nhacungcap',
@@ -433,7 +433,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
           key: 'item-baocao-taichinh',
           icon: <MaterialCommunityIcons name="finance" size={spacing.xvi} color={colors.black} />,
           title: 'Tài chính',
-          onPress: () => console.log('BC Tài chính'),
+          onPress: () =>navigateTo(routes.FINANCIAL_ANALYSIS),
         },
       ],
     },
