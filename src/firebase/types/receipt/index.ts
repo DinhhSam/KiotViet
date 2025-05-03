@@ -36,7 +36,6 @@ export interface ReceiptItem {
 export interface Receipt {
   id: string;
   storeId: string;
-
   customerId?: string;
 
   items: ReceiptItem[];
@@ -53,4 +52,8 @@ export interface Receipt {
   updatedAt: Date;
   staffId: string;
   chanelId: string;
+}
+
+export interface Return extends Receipt {
+  status: 'RETURNED';
 }
