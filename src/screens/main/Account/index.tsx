@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ScrollView } from 'react-native';
+import { Alert, ScrollView } from 'react-native';
 import {
   Block,
   Text,
@@ -8,7 +8,8 @@ import {
   Container,
 } from '@components';
 import { AddressPicker } from '@components';
-import { getCurrentUser } from '../../../firebase/service/authService'; // Import hàm lấy thông tin người dùng
+import { getCurrentUser } from '../../../firebase/service/authService';
+import { updateUser } from '../../../firebase/service/userService';
 
 export const Account = () => {
   const [form, setForm] = useState({
@@ -21,18 +22,19 @@ export const Account = () => {
     email: '',
     address: '',
     ward: '',
-    city: '', // Thành phố (city)
-    district: '', // Quận (district)
-    role: '', // Vai trò (role)
-    branch: '', // Chi nhánh (branch)
+    city: '',
+    district: '',
+    role: '',
+    branch: '',
     note: '',
+    date: '',
   });
 
   const [openProvince, setOpenProvince] = useState(false);
   const [openDistrict, setOpenDistrict] = useState(false);
   const [openWard, setOpenWard] = useState(false);
+  const [originalForm, setOriginalForm] = useState<typeof form | null>(null);
 
-  // Lấy thông tin người dùng từ Firebase
   useEffect(() => {
     const fetchUserData = async () => {
       const user = await getCurrentUser();
@@ -44,32 +46,23 @@ export const Account = () => {
           email: user.email || '',
           address: user.address || '',
           ward: user.ward || '',
-          city: user.city || '', 
+          city: user.city || '',
           district: user.district || '',
-          role: user.role || '', 
-          branch: user.branch || '', 
+          role: user.role || '',
+          branch: user.branch || '',
           note: user.note || '',
-          currentPassword: '', 
+          date: user.date || '',
+          currentPassword: '',
           newPassword: '',
           confirmPassword: '',
         });
       }
     };
-  
     fetchUserData();
-  }, []); // Chạy một lần khi component được mount
-  
+  }, []);
+
   const handleChange = (field: string, value: string) => {
     setForm({ ...form, [field]: value });
-  };
-
-  const handleSave = () => {
-    if (form.newPassword !== form.confirmPassword) {
-      console.warn('Mật khẩu mới và nhập lại mật khẩu không khớp!');
-      return;
-    }
-    console.log('Form submitted:', form);
-    // TODO: Gọi API lưu thông tin
   };
 
   const handleAddressChange = (selected: {
@@ -81,9 +74,79 @@ export const Account = () => {
       ...form,
       address: `${selected.province} - ${selected.district}`,
       ward: selected.ward,
+      city: selected.province, // Thêm dòng này
+      district: selected.district, // Đảm bảo luôn có district
     });
   };
 
+  const handleSave = async () => {
+    const updatePayload: any = {
+      fullName: form.fullName,
+      phone: form.phone,
+      email: form.email,
+      address: form.address,
+      ward: form.ward,
+      city: form.city,
+      district: form.district,
+      note: form.note,
+      date: form.date,
+    };
+  
+    // Kiểm tra có bất kỳ trường mật khẩu nào được điền
+    const hasAnyPasswordField =
+      !!form.currentPassword || !!form.newPassword || !!form.confirmPassword;
+  
+    if (hasAnyPasswordField) {
+      // Kiểm tra điền đầy đủ ba trường mật khẩu
+      if (!form.currentPassword || !form.newPassword || !form.confirmPassword) {
+        Alert.alert('Lỗi', 'Vui lòng điền đầy đủ 3 trường mật khẩu!');
+        return;
+      }
+  
+      // Kiểm tra mật khẩu mới và xác nhận có khớp nhau không
+      if (form.newPassword !== form.confirmPassword) {
+        Alert.alert('Lỗi', 'Mật khẩu mới và xác nhận mật khẩu không khớp!');
+        return;
+      }
+  
+      // Thêm trường mật khẩu vào payload nếu hợp lệ
+      updatePayload.currentPassword = form.currentPassword;
+      updatePayload.newPassword = form.newPassword;
+    }
+  
+    try {
+      // Log ra để kiểm tra
+      console.log('========== DỮ LIỆU GỬI LÊN ==========');
+      console.log('Username:', form.username);
+      console.log('Payload:', JSON.stringify(updatePayload, null, 2));
+      console.log('currentPassword:', form.currentPassword);
+      console.log('newPassword:', form.newPassword);
+      console.log('confirmPassword:', form.confirmPassword);
+      console.log('======================================');
+  
+      // Gửi dữ liệu lên server
+      const response = await updateUser(form.username, updatePayload);
+  
+      // Kiểm tra kết quả trả về từ API
+      if ('success' in response && response.success) {
+        Alert.alert('Thành công', 'Cập nhật thông tin thành công!');
+      } else {
+        console.log('Lỗi cập nhật:', response);
+  
+        // Hiển thị thông báo lỗi nếu mật khẩu không đúng
+        if (response.code === 'INVALID_CURRENT_PASSWORD') {
+          Alert.alert('Lỗi', 'Mật khẩu hiện tại không đúng!');
+        } else {
+          Alert.alert('Lỗi', `Cập nhật thất bại: ${response.code || 'Không xác định'}`);
+        }
+      }
+    } catch (err) {
+      // Bắt lỗi khi có vấn đề xảy ra trong quá trình gọi API
+      console.error('Lỗi trong handleSave:', err);
+      Alert.alert('Lỗi', `Đã xảy ra lỗi khi cập nhật tài khoản: ${err.message || 'Không xác định'}`);
+    }
+  };
+  
   const isAnyDropdownOpen = openProvince || openDistrict || openWard;
 
   return (
@@ -93,7 +156,6 @@ export const Account = () => {
         keyboardShouldPersistTaps="handled"
         nestedScrollEnabled
         scrollEnabled={!isAnyDropdownOpen}
-        style={{ zIndex: 0 }}
         onScrollBeginDrag={() => {
           setOpenProvince(false);
           setOpenDistrict(false);
@@ -115,14 +177,14 @@ export const Account = () => {
             placeholder="Tên đăng nhập"
             value={form.username}
             onChangeText={(val) => handleChange('username', val)}
-            editable={false}  // Đảm bảo trường này không thể chỉnh sửa
+            editable={false}
           />
 
           <Text type="semiBold16" className="mt-4">
             Đổi mật khẩu
           </Text>
           <Text className="text-xs text-gray-500" type="regular12">
-            Nên sử dụng mật khẩu mạnh và thay đổi mỗi 6 tháng một lần
+            Bỏ trống nếu không muốn đổi mật khẩu
           </Text>
 
           <TextField
@@ -142,7 +204,7 @@ export const Account = () => {
           />
 
           <TextField
-            label="Nhập lại mật khẩu"
+            label="Xác nhận mật khẩu"
             placeholder="********"
             secureTextEntry
             value={form.confirmPassword}
@@ -182,7 +244,7 @@ export const Account = () => {
               }}
             />
           </Block>
-
+          
           <Block className="mt-3">
             <TextField
               label="Ngày sinh"
@@ -190,6 +252,17 @@ export const Account = () => {
               value={form.date}
               onChangeText={(val) => handleChange('date', val)}
             />
+            <TextField
+                label="Tỉnh / Thành phố"
+                value={form.city}
+                editable={false}
+              />
+            <TextField
+                label="Phường / Xã"
+                value={form.ward}
+                editable={false}
+            />
+
           </Block>
 
           <TextField
@@ -211,4 +284,3 @@ export const Account = () => {
 };
 
 export default Account;
-
