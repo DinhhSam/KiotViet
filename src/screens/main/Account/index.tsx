@@ -1,64 +1,64 @@
 import React, { useState, useEffect } from 'react';
 import { ScrollView } from 'react-native';
-import {
-  Block,
-  Text,
-  TextField,
-  Button as CustomButton,
-  Container,
-} from '@components';
+import { Block, Text, TextField, Button as CustomButton, Container } from '@components';
 import { AddressPicker } from '@components';
-import { getCurrentUser } from '../../../firebase/service/authService'; // Import hàm lấy thông tin người dùng
+import { getCurrentUser } from '../../../firebase/service/authService';
+import { useAppDispatch, useAppSelector } from '@hooks';
 
 export const Account = () => {
+  const dispatch = useAppDispatch();
+  const authState = useAppSelector((state) => state.root?.auth);
+  const { user } = authState || { user: null };
+
   const [form, setForm] = useState({
-    fullName: '',
-    username: '',
+    fullName: user?.fullName || '',
+    username: user?.username || '',
     currentPassword: '',
     newPassword: '',
     confirmPassword: '',
-    phone: '',
-    email: '',
-    address: '',
-    ward: '',
-    city: '', // Thành phố (city)
-    district: '', // Quận (district)
-    role: '', // Vai trò (role)
-    branch: '', // Chi nhánh (branch)
-    note: '',
+    phone: user?.phone || '',
+    email: user?.email || '',
+    address: user?.address || '',
+    ward: user?.ward || '',
+    city: user?.city || '',
+    district: user?.district || '',
+    role: user?.role || '',
+    branch: user?.branch || '',
+    note: user?.note || '',
   });
 
   const [openProvince, setOpenProvince] = useState(false);
   const [openDistrict, setOpenDistrict] = useState(false);
   const [openWard, setOpenWard] = useState(false);
 
-  // Lấy thông tin người dùng từ Firebase
   useEffect(() => {
     const fetchUserData = async () => {
-      const user = await getCurrentUser();
-      if (user) {
-        setForm({
-          fullName: user.fullName || '',
-          username: user.username || '',
-          phone: user.phone || '',
-          email: user.email || '',
-          address: user.address || '',
-          ward: user.ward || '',
-          city: user.city || '', 
-          district: user.district || '',
-          role: user.role || '', 
-          branch: user.branch || '', 
-          note: user.note || '',
-          currentPassword: '', 
-          newPassword: '',
-          confirmPassword: '',
-        });
+      if (!user) {
+        const userData = await getCurrentUser();
+        if (userData) {
+          setForm({
+            fullName: userData.fullName || '',
+            username: userData.username || '',
+            phone: userData.phone || '',
+            email: userData.email || '',
+            address: userData.address || '',
+            ward: userData.ward || '',
+            city: userData.city || '',
+            district: userData.district || '',
+            role: userData.role || '',
+            branch: userData.branch || '',
+            note: userData.note || '',
+            currentPassword: '',
+            newPassword: '',
+            confirmPassword: '',
+          });
+        }
       }
     };
-  
+
     fetchUserData();
-  }, []); // Chạy một lần khi component được mount
-  
+  }, [user]);
+
   const handleChange = (field: string, value: string) => {
     setForm({ ...form, [field]: value });
   };
@@ -69,14 +69,9 @@ export const Account = () => {
       return;
     }
     console.log('Form submitted:', form);
-    // TODO: Gọi API lưu thông tin
   };
 
-  const handleAddressChange = (selected: {
-    province: string;
-    district: string;
-    ward: string;
-  }) => {
+  const handleAddressChange = (selected: { province: string; district: string; ward: string }) => {
     setForm({
       ...form,
       address: `${selected.province} - ${selected.district}`,
@@ -98,8 +93,7 @@ export const Account = () => {
           setOpenProvince(false);
           setOpenDistrict(false);
           setOpenWard(false);
-        }}
-      >
+        }}>
         <Block className="flex-1">
           <Text type="semiBold16">Thông tin người dùng</Text>
 
@@ -115,7 +109,7 @@ export const Account = () => {
             placeholder="Tên đăng nhập"
             value={form.username}
             onChangeText={(val) => handleChange('username', val)}
-            editable={false}  // Đảm bảo trường này không thể chỉnh sửa
+            editable={false}
           />
 
           <Text type="semiBold16" className="mt-4">
@@ -165,7 +159,7 @@ export const Account = () => {
             onChangeText={(val) => handleChange('email', val)}
           />
 
-          <Text type="semiBold16" className="mt-4 mb-2">
+          <Text type="semiBold16" className="mb-2 mt-4">
             Địa chỉ
           </Text>
 
@@ -211,4 +205,3 @@ export const Account = () => {
 };
 
 export default Account;
-
