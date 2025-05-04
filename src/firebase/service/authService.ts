@@ -13,11 +13,13 @@ import COLLECTIONS from 'firebase/collectionNames';
 import { User } from 'firebase/types/user';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
 import { AppError } from 'firebase/exceptions/customException';
+import { verifyPassword } from 'firebase/utils/hashPassword ';
 
 const auth = getAuth();
 
 // Đăng nhập 
-export const signIn = async (username: string, password: string): Promise<string | AppError> => {  try {
+export const signIn = async (username: string, password: string): Promise<string | AppError> => {
+  try {
     // Tìm người dùng theo username trong Firestore
     const user = await getDocumentById<User>(COLLECTIONS.USERS, username);
     if (!user) {
@@ -26,23 +28,27 @@ export const signIn = async (username: string, password: string): Promise<string
         code: ErrorCode.USER_NOT_FOUND_BY_USERNAME,
       };
     }
-    console.log('Đăng nhập thành công');
-   
-    // Kiểm tra mật khẩu
-    if (user.password !== password) {
+
+    // Kiểm tra mật khẩu với giá trị đã lưu trong Firestore
+    const isValid = verifyPassword(password, user.password);
+    if (!isValid) {
       return {
         success: false,
         code: ErrorCode.PASSWORD_INVALID,
       };
     }
 
+    console.log('Đăng nhập thành công');
     // Lưu thông tin vào local storage
     saveUser(user);
 
     return username;
   } catch (error) {
     console.error('Error signing in:', error);
-    throw error;
+    return {
+      success: false,
+      code: ErrorCode.UNKNOWN_ERROR,
+    };
   }
 };
 
