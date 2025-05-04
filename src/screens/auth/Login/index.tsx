@@ -11,13 +11,16 @@ import {
 import { imgaquanly, imgbanhang, imgBackground, LOGO, vietNam } from '@config/images';
 import { Block, Text, TextField, Image, Container, CheckBox } from '@components';
 import { useAppDispatch } from '@hooks';
-import { setLoginStatus } from '@reduxs';
-import { signIn } from '../../../firebase/service/authService';
+import { setLoginStatus, setAuthData } from '@reduxs';
+import { signIn, getCurrentUser } from 'firebase/service/authService';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
 import React, { useState } from 'react';
+import { AuthToken } from 'firebase/types/authUser';
+import { useNavigation } from '@react-navigation/native';
 
 export const LoginScreen = () => {
   const dispatch = useAppDispatch();
+  const navigation = useNavigation();
   const [currentScreen, setCurrentScreen] = useState<'login' | 'forgot' | 'reset'>('login');
 
   const [username, setUsername] = useState('');
@@ -53,16 +56,44 @@ export const LoginScreen = () => {
         return;
       }
 
-      // 👇 Nếu đăng nhập thành công
-      dispatch(setLoginStatus(true));
-      console.log('Đăng nhập thành công:', result);
+      const currentUser = await getCurrentUser();
+      if (currentUser) {
+        const mockToken: AuthToken = { accessToken: `mock-token-${username}-${Date.now()}` };
+        dispatch(
+          setAuthData({
+            user: {
+              fullName: currentUser.fullName || '',
+              username: currentUser.username || '',
+              phone: currentUser.phone || '',
+              email: currentUser.email || '',
+              address: currentUser.address || '',
+              ward: currentUser.ward || '',
+              city: currentUser.city || '',
+              district: currentUser.district || '',
+              role: currentUser.role || '',
+              branch: currentUser.branch || '',
+              note: currentUser.note || '',
+            },
+            token: mockToken,
+          })
+        );
+        dispatch(setLoginStatus(true));
+        console.log('Đăng nhập thành công, dữ liệu user:', currentUser);
+
+        if (mode === 'manager') {
+          navigation.replace('ManagerDashboard');
+        } else {
+          navigation.replace('SellerDashboard');
+        }
+      } else {
+        setErrorMessage('Không thể lấy thông tin người dùng sau khi đăng nhập.');
+      }
     } catch (error) {
       console.error('Lỗi đăng nhập:', error);
       setErrorMessage('Đăng nhập thất bại, thử lại sau.');
     }
   };
 
-  // Quên mật khẩu
   const handleForgotPassword = () => {
     if (!username) {
       setErrorMessage('Vui lòng nhập tên tài khoản');
@@ -72,7 +103,6 @@ export const LoginScreen = () => {
     setCurrentScreen('reset');
   };
 
-  // Đặt lại mật khẩu
   const handleResetPassword = () => {
     if (!newPassword || !confirmPassword) {
       setErrorMessage('Vui lòng nhập đầy đủ mật khẩu');
@@ -267,7 +297,6 @@ export const LoginScreen = () => {
                 </Block>
               )}
 
-              {/* Footer */}
               <Block className="mt-6 items-center">
                 <Text type="regular14" className="text-white">
                   Hỗ trợ: 1900 6522
