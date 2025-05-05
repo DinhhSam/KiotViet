@@ -21,6 +21,12 @@ export interface Discount {
   value: number;
 }
 
+export enum ReceiptStatus { // trạng thái hoá đơn
+  PENDING = 'pending',
+  PAID = 'paid',
+  RETURNED = 'returned',
+}
+
 export interface ReceiptItem {
   // thông tin sản phẩm
   productId: string;
@@ -31,7 +37,6 @@ export interface ReceiptItem {
 }
 
 export interface Receipt {
-  storeId: string;
   customerId?: string;
   id?: string; // auto generated
   branchId: string; // chi nhánh
@@ -46,12 +51,10 @@ export interface Receipt {
   };
 
   noted?: string;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
+  returnedAt?: Date;
   staffId: string;
   chanelId: string;
-}
-
-export interface Return extends Receipt {
-  status: 'RETURNED';
+  status?: ReceiptStatus.PENDING;
 }

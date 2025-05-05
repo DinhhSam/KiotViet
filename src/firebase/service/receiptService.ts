@@ -1,7 +1,7 @@
 import firestore from '@react-native-firebase/firestore';
 import { Product } from 'firebase/types';
 import { ChannelSales } from 'firebase/types/channelSales';
-import { Receipt } from 'firebase/types/receipt';
+import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
 
 import COLLECTIONS from '../collectionNames';
 
@@ -56,6 +56,7 @@ class ReceiptService {
       const mReceipt = {
         id: receiptId,
         ...receipt,
+        status: ReceiptStatus.PENDING,
         createdAt: firestore.FieldValue.serverTimestamp(),
         updatedAt: firestore.FieldValue.serverTimestamp(),
       };
@@ -188,14 +189,14 @@ class ReceiptService {
       const returnRef = firestore()
         .collection(COLLECTIONS.RECEIPTS)
         .doc(receiptData.branchId)
-        .collection('return')
+        .collection(COLLECTIONS.RETURNS)
         .doc(receiptData.id);
 
       // Lưu thông tin hóa đơn gốc vào document return
       await returnRef.set({
         ...currentReceipt,
         returnedAt: firestore.FieldValue.serverTimestamp(),
-        status: 'RETURNED',
+        status: ReceiptStatus.RETURNED,
       });
 
       // Xóa hóa đơn gốc
