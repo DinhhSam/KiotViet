@@ -1,3 +1,6 @@
+import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import { FieldValue } from 'firebase/firestore';
+
 export enum PaymentMethod { // phương thức thanh toán
   CASH = 'cash',
   CARD = 'card',
@@ -51,10 +54,10 @@ export interface Receipt {
   };
 
   noted?: string;
-  createdAt?: Date;
-  updatedAt?: Date;
-  returnedAt?: Date;
+  createdAt?: Date | FirebaseFirestoreTypes.Timestamp | FieldValue;
+  updatedAt?: Date | FirebaseFirestoreTypes.Timestamp | FieldValue;
+  returnedAt?: Date | FirebaseFirestoreTypes.Timestamp | FieldValue;
   staffId: string;
   chanelId: string;
-  status?: ReceiptStatus.PENDING;
+  status?: ReceiptStatus;
 }
