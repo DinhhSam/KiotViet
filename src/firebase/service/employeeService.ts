@@ -1,5 +1,5 @@
 import COLLECTIONS from 'firebase/collectionNames';
-import { Employee, EmployeeFilter } from 'firebase/types/employee';
+import { Allowance, CommissionTable, Deduction, Department, Salary, WorkShift } from 'firebase/types/salary';
 import {
   getDocumentById,
   queryCollectionWithPagination,
@@ -8,11 +8,11 @@ import {
   deleteDocument,
   getCollection,
 } from 'firebase/service/firestoreService';
-import { Salary } from 'firebase/types/salary';
 import { serverTimestamp } from 'firebase/firestore';
 import { AppError } from 'firebase/exceptions/customException';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
 import { uploadFileToCloudinary } from './cloudinary/upload';
+import { Employee, EmployeeFilter } from 'firebase/types/employee';
 
 class EmployeeService {
   // Tạo mã nhân viên tự động
@@ -68,7 +68,7 @@ class EmployeeService {
         };
       }
 
-      const branchId = employee.workingBranches[0];
+      const branchId = employee.branchId || employee.workingBranches[0];
       if (!branchId) {
         return {
           success: false,
@@ -148,7 +148,10 @@ class EmployeeService {
   // Lấy lương nhân viên
   async getEmployeeSalary(employeeId: string, branchId: string): Promise<Salary | null> {
     try {
-      const employee = await getDocumentById<Employee>(`employees/${branchId}/employees`, employeeId);
+      const employee = await getDocumentById<Employee>(
+        `employees/${branchId}/employees`,
+        employeeId
+      );
       return employee?.salary || null;
     } catch (error) {
       console.error('Error getting employee salary:', error);
@@ -184,8 +187,7 @@ class EmployeeService {
     lastDoc?: any
   ): Promise<{ data: (Employee & { id: string })[]; lastDoc: any }> {
     const queryParams: { field: string; operator: any; value: any }[] = [];
-  
-    // Lọc theo chi nhánh làm việc trực tiếp từ Firestore
+
     if (filters.workingBranchId) {
       queryParams.push({
         field: 'workingBranches',
@@ -193,7 +195,7 @@ class EmployeeService {
         value: filters.workingBranchId,
       });
     }
-  
+
     try {
       const initialResult = await queryCollectionWithPagination<Employee>(
         `employees/${branchId}/employees`,
@@ -202,9 +204,9 @@ class EmployeeService {
         limitPerPage,
         lastDoc
       );
-  
+
       let filteredData = initialResult.data;
-  
+
       if (filters.status !== undefined) {
         filteredData = filteredData.filter((emp) => emp.status === filters.status);
       }
@@ -217,14 +219,13 @@ class EmployeeService {
       if (filters.position) {
         filteredData = filteredData.filter((emp) => emp.position === filters.position);
       }
-  
+
       return { data: filteredData, lastDoc: initialResult.lastDoc };
     } catch (error) {
       console.error('Error filtering employees:', error);
       throw error;
     }
   }
-  
 
   // Tìm kiếm nhân viên theo tên hoặc ID (có phân trang)
   async searchEmployeesByNameOrId(
@@ -259,12 +260,392 @@ class EmployeeService {
   }
 
   // Search theo ID
-  async searchEmployeeById(id: string, branchId: string): Promise<(Employee & { id: string }) | null> {
+  async searchEmployeeById(
+    id: string,
+    branchId: string
+  ): Promise<(Employee & { id: string }) | null> {
     try {
       const employee = await getDocumentById<Employee>(`employees/${branchId}/employees`, id);
       return employee ? { ...employee, id } : null;
     } catch (error) {
       console.error('Error searching employee by ID:', error);
+      throw error;
+    }
+  }
+
+  // Thêm điều kiện khấu trừ
+  async addDeduction(
+    branchId: string,
+    employeeId: string,
+    deduction: Deduction
+  ): Promise<{ success: true; deductionId: string } | AppError> {
+    try {
+      const deductionId = deduction.id || `${employeeId}_ded_${Date.now()}`;
+      const newDeduction: Deduction = {
+        ...deduction,
+        id: deductionId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDocument(`employees/${branchId}/employees/${employeeId}/deductions`, deductionId, newDeduction);
+      return { success: true, deductionId };
+    } catch (error) {
+      console.error('Error adding deduction:', error);
+      return {
+        success: false,
+        code: ErrorCode.UNKNOWN_ERROR,
+      };
+    }
+  }
+
+  // Cập nhật điều kiện khấu trừ
+  async updateDeduction(
+    branchId: string,
+    employeeId: string,
+    deductionId: string,
+    updatedDeduction: Partial<Deduction>,
+    updatedBy: string
+  ): Promise<void> {
+    try {
+      await updateDocument(`employees/${branchId}/employees/${employeeId}/deductions`, deductionId, {
+        ...updatedDeduction,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      console.error('Error updating deduction:', error);
+      throw error;
+    }
+  }
+
+  // Lấy điều kiện khấu trừ
+  async getDeduction(
+    branchId: string,
+    employeeId: string,
+    deductionId: string
+  ): Promise<Deduction | null> {
+    try {
+      const deduction = await getDocumentById<Deduction>(
+        `employees/${branchId}/employees/${employeeId}/deductions`,
+        deductionId
+      );
+      return deduction || null;
+    } catch (error) {
+      console.error('Error getting deduction:', error);
+      throw error;
+    }
+  }
+
+  // Lấy tất cả điều kiện khấu trừ của một nhân viên
+  async getAllDeductions(
+    branchId: string,
+    employeeId: string
+  ): Promise<Deduction[]> {
+    try {
+      const deductions = await getCollection<Deduction>(
+        `employees/${branchId}/employees/${employeeId}/deductions`
+      );
+      return deductions;
+    } catch (error) {
+      console.error('Error getting all deductions:', error);
+      throw error;
+    }
+  }
+
+  // Thêm ca làm việc
+  async addWorkShift(
+    branchId: string,
+    workShift: WorkShift
+  ): Promise<{ success: true; shiftId: string } | AppError> {
+    try {
+      const shiftId = workShift.id || `shift_${Date.now()}`;
+      const currentTime = new Date().toISOString();
+      const newWorkShift: WorkShift = {
+        ...workShift,
+        id: shiftId,
+        createdAt: currentTime,
+        updatedAt: currentTime,
+      };
+      await setDocument(`employees/${branchId}/workShifts`, shiftId, newWorkShift);
+      return { success: true, shiftId };
+    } catch (error) {
+      console.error('Error adding work shift:', error);
+      return {
+        success: false,
+        code: ErrorCode.UNKNOWN_ERROR,
+      };
+    }
+  }
+
+  // Cập nhật ca làm việc
+  async updateWorkShift(
+    branchId: string,
+    shiftId: string,
+    updatedWorkShift: Partial<WorkShift>,
+    updatedBy: string
+  ): Promise<void> {
+    try {
+      await updateDocument(`employees/${branchId}/workShifts`, shiftId, {
+        ...updatedWorkShift,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      console.error('Error updating work shift:', error);
+      throw error;
+    }
+  }
+
+  // Lấy ca làm việc
+  async getWorkShift(
+    branchId: string,
+    shiftId: string
+  ): Promise<WorkShift | null> {
+    try {
+      const workShift = await getDocumentById<WorkShift>(
+        `employees/${branchId}/workShifts`,
+        shiftId
+      );
+      return workShift || null;
+    } catch (error) {
+      console.error('Error getting work shift:', error);
+      throw error;
+    }
+  }
+
+  // Lấy tất cả ca làm việc
+  async getAllWorkShifts(
+    branchId: string
+  ): Promise<WorkShift[]> {
+    try {
+      const workShifts = await getCollection<WorkShift>(
+        `employees/${branchId}/workShifts`
+      );
+      return workShifts;
+    } catch (error) {
+      console.error('Error getting all work shifts:', error);
+      throw error;
+    }
+  }
+
+  // Thêm loại phụ cấp
+   // Thêm loại phụ cấp
+   async addAllowance(
+    branchId: string,
+    allowance: Allowance
+  ): Promise<{ success: true; allowanceId: string } | AppError> {
+    try {
+      const allowanceId = allowance.id || `allow_${Date.now()}`;
+      const newAllowance: Allowance = {
+        ...allowance,
+        id: allowanceId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDocument(`employees/${branchId}/allowances`, allowanceId, newAllowance);
+      return { success: true, allowanceId };
+    } catch (error) {
+      console.error('Error adding allowance:', error);
+      return {
+        success: false,
+        code: ErrorCode.UNKNOWN_ERROR,
+      };
+    }
+  }
+
+  // Cập nhật loại phụ cấp
+  async updateAllowance(
+    branchId: string,
+    allowanceId: string,
+    updatedAllowance: Partial<Allowance>,
+    updatedBy: string
+  ): Promise<void> {
+    try {
+      await updateDocument(`employees/${branchId}/allowances`, allowanceId, {
+        ...updatedAllowance,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      console.error('Error updating allowance:', error);
+      throw error;
+    }
+  }
+
+  // Lấy loại phụ cấp
+  async getAllowance(
+    branchId: string,
+    allowanceId: string
+  ): Promise<Allowance | null> {
+    try {
+      const allowance = await getDocumentById<Allowance>(
+        `employees/${branchId}/allowances`,
+        allowanceId
+      );
+      return allowance || null;
+    } catch (error) {
+      console.error('Error getting allowance:', error);
+      throw error;
+    }
+  }
+
+  // Lấy tất cả loại phụ cấp
+  async getAllAllowances(
+    branchId: string
+  ): Promise<Allowance[]> {
+    try {
+      const allowances = await getCollection<Allowance>(
+        `employees/${branchId}/allowances`
+      );
+      return allowances;
+    } catch (error) {
+      console.error('Error getting all allowances:', error);
+      throw error;
+    }
+  }
+
+  // Thêm phòng ban
+  async addDepartment(
+    branchId: string,
+    department: Department
+  ): Promise<{ success: true; departmentId: string } | AppError> {
+    try {
+      const departmentId = department.id || `dept_${Date.now()}`;
+      const newDepartment: Department = {
+        ...department,
+        id: departmentId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        status: department.status ?? 'active',
+      };
+      await setDocument(`employees/${branchId}/departments`, departmentId, newDepartment);
+      return { success: true, departmentId };
+    } catch (error) {
+      console.error('Error adding department:', error);
+      return {
+        success: false,
+        code: ErrorCode.UNKNOWN_ERROR,
+      };
+    }
+  }
+
+  // Cập nhật phòng ban
+  async updateDepartment(
+    branchId: string,
+    departmentId: string,
+    updatedDepartment: Partial<Department>,
+    updatedBy: string
+  ): Promise<void> {
+    try {
+      await updateDocument(`employees/${branchId}/departments`, departmentId, {
+        ...updatedDepartment,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      console.error('Error updating department:', error);
+      throw error;
+    }
+  }
+
+  // Lấy phòng ban
+  async getDepartment(
+    branchId: string,
+    departmentId: string
+  ): Promise<Department | null> {
+    try {
+      const department = await getDocumentById<Department>(
+        `employees/${branchId}/departments`,
+        departmentId
+      );
+      return department || null;
+    } catch (error) {
+      console.error('Error getting department:', error);
+      throw error;
+    }
+  }
+
+  // Lấy tất cả phòng ban
+  async getAllDepartments(
+    branchId: string
+  ): Promise<Department[]> {
+    try {
+      const departments = await getCollection<Department>(
+        `employees/${branchId}/departments`
+      );
+      return departments;
+    } catch (error) {
+      console.error('Error getting all departments:', error);
+      throw error;
+    }
+  }
+
+  // Thêm bảng hoa hồng
+  async addCommissionTable(
+    branchId: string,
+    commissionTable: CommissionTable
+  ): Promise<{ success: true; commissionId: string } | AppError> {
+    try {
+      const commissionId = commissionTable.id || `comm_${Date.now()}`;
+      const newCommissionTable: CommissionTable = {
+        ...commissionTable,
+        id: commissionId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDocument(`employees/${branchId}/commissionTables`, commissionId, newCommissionTable);
+      return { success: true, commissionId };
+    } catch (error) {
+      console.error('Error adding commission table:', error);
+      return {
+        success: false,
+        code: ErrorCode.UNKNOWN_ERROR,
+      };
+    }
+  }
+
+  // Cập nhật bảng hoa hồng
+  async updateCommissionTable(
+    branchId: string,
+    commissionId: string,
+    updatedCommission: Partial<CommissionTable>,
+    updatedBy: string
+  ): Promise<void> {
+    try {
+      await updateDocument(`employees/${branchId}/commissionTables`, commissionId, {
+        ...updatedCommission,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      console.error('Error updating commission table:', error);
+      throw error;
+    }
+  }
+
+  // Lấy bảng hoa hồng
+  async getCommissionTable(
+    branchId: string,
+    commissionId: string
+  ): Promise<CommissionTable | null> {
+    try {
+      const commissionTable = await getDocumentById<CommissionTable>(
+        `employees/${branchId}/commissionTables`,
+        commissionId
+      );
+      return commissionTable || null;
+    } catch (error) {
+      console.error('Error getting commission table:', error);
+      throw error;
+    }
+  }
+
+  // Lấy tất cả bảng hoa hồng
+  async getAllCommissionTables(
+    branchId: string
+  ): Promise<CommissionTable[]> {
+    try {
+      const commissionTables = await getCollection<CommissionTable>(
+        `employees/${branchId}/commissionTables`
+      );
+      return commissionTables;
+    } catch (error) {
+      console.error('Error getting all commission tables:', error);
       throw error;
     }
   }
