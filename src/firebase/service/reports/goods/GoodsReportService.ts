@@ -1,10 +1,11 @@
 import { queryCollection } from 'firebase/service/firestoreService';
 import { ConcernType, InventoryFilter, ProductAnalysisFilters, ProductAnalysisReport, TransactionType } from './type';
 import { Product } from 'firebase/types';
-import { InventoryTransaction, InventoryTransactionStatus, InventoryTransactionType } from 'firebase/types/inventory-transactions.ts';
-import { collection, getDocs, query, Timestamp, where } from '@react-native-firebase/firestore';
+import { InventoryTransaction, InventoryTransactionStatus, InventoryTransactionType } from 'firebase/types/inventory-transactions.ts/index';
+import { collection, getDocs, query, where, FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import { FieldValue } from 'firebase/firestore';
 import { db } from 'firebase/config/firebase';
-import { Receipt } from 'firebase/types/receipt';
+import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
 
 interface Transaction {
   id: string;
@@ -32,6 +33,30 @@ class ProductAnalysisService {
     }
   }
 
+  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | Date | string | FieldValue | undefined, docId: string): Date {
+    let createdAt: Date;
+    if (value instanceof FirebaseFirestoreTypes.Timestamp) {
+      createdAt = value.toDate();
+    } else if (value instanceof Date) {
+      createdAt = value;
+    } else if (typeof value === 'string') {
+      createdAt = new Date(value);
+    } else if (value instanceof FieldValue) {
+      console.warn(`FieldValue encountered for document ${docId}, using current date as fallback`);
+      createdAt = new Date();
+    } else {
+      console.warn(`Invalid createdAt for document ${docId}: ${value}`);
+      createdAt = new Date();
+    }
+
+    if (isNaN(createdAt.getTime())) {
+      console.warn(`Invalid Date for document ${docId}, using current date as fallback`);
+      createdAt = new Date();
+    }
+
+    return createdAt;
+  }
+
   private getQueryParams(filters: ProductAnalysisFilters): {
     queryParams: { field: string; operator: string; value: any }[];
     startDate: Date;
@@ -40,8 +65,8 @@ class ProductAnalysisService {
     const { startDate, endDate, channel } = filters;
 
     const queryParams: { field: string; operator: string; value: any }[] = [
-      { field: 'createdAt', operator: '>=', value: Timestamp.fromDate(startDate) },
-      { field: 'createdAt', operator: '<=', value: Timestamp.fromDate(endDate) },
+      { field: 'createdAt', operator: '>=', value: startDate },
+      { field: 'createdAt', operator: '<=', value: endDate },
     ];
 
     if (channel) {
@@ -122,8 +147,8 @@ class ProductAnalysisService {
       // 📌 1. Get Receipts
       const receiptSnap = await getDocs(buildQuery(`receipts/${branchId}/receipts`, queryParams));
       for (const doc of receiptSnap.docs) {
-        
         const receipt = doc.data() as Receipt;
+        if (receipt.status !== ReceiptStatus.PAID) continue; // Chỉ lấy receipts có status là PAID
         const customerSet = new Set<string>();
         for (const item of receipt.items) {
           if (!productIds.includes(item.productId)) continue;
@@ -133,7 +158,7 @@ class ProductAnalysisService {
             productId: item.productId,
             quantity: item.quantity,
             totalPrice: item.totalPrice || 0,
-            createdAt: receipt.createdAt,
+            createdAt: this.getValidDate(receipt.createdAt, doc.id),
             staffId: receipt.staffId,
             customerId: receipt.customerId,
           });
@@ -148,10 +173,9 @@ class ProductAnalysisService {
   
       // 📌 2. Get Returns
       const returnSnap = await getDocs(buildQuery(`receipts/${branchId}/return`, queryParams));
-
       for (const doc of returnSnap.docs) {
         const returnDoc = doc.data() as Receipt;
-        
+        if (returnDoc.status !== ReceiptStatus.RETURNED) continue; // Chỉ lấy returns có status là RETURNED
         for (const item of returnDoc.items) {
           if (!productIds.includes(item.productId)) continue;
           transactions.push({
@@ -160,21 +184,17 @@ class ProductAnalysisService {
             productId: item.productId,
             quantity: item.quantity,
             totalPrice: item.totalPrice || 0,
-            createdAt: returnDoc.createdAt,
+            createdAt: this.getValidDate(returnDoc.createdAt, doc.id),
             customerId: returnDoc.customerId,
           });
         }
       }
   
       // 📌 3. Get Inventory Transactions
-      const inventoryQueryParams = [...queryParams, {
-        field: 'status',
-        operator: '==',
-        value: InventoryTransactionStatus.COMPLETED
-      }];
-      const inventorySnap = await getDocs(buildQuery(`inventoryTransactions/${branchId}/inventoryTransactions`, inventoryQueryParams));
+      const inventorySnap = await getDocs(buildQuery(`inventoryTransactions/${branchId}/inventoryTransactions`, queryParams));
       for (const doc of inventorySnap.docs) {
         const inv = doc.data() as InventoryTransaction;
+        if (inv.status !== InventoryTransactionStatus.COMPLETED) continue; // Chỉ lấy transactions có status là COMPLETED
         if (!productIds.includes(inv.productId)) continue;
   
         let transactionType: TransactionType;
@@ -198,7 +218,7 @@ class ProductAnalysisService {
           productId: inv.productId,
           quantity: inv.quantity,
           totalPrice: inv.quantity * inv.unitCost,
-          createdAt: inv.createdAt,
+          createdAt: this.getValidDate(inv.createdAt, doc.id),
           staffId: inv.staffId,
           supplierId: inv.type === InventoryTransactionType.IMPORT ? inv.sourceBranchId : undefined,
         });
@@ -507,7 +527,6 @@ class ProductAnalysisService {
 
     return { data: paginatedData, lastDoc: newLastDoc };
   }
-  
 }
 
 export default new ProductAnalysisService();

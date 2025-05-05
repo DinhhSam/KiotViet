@@ -5,7 +5,7 @@ import { calculateDateRange } from '../utils/DateUtils';
 import { uploadFileToCloudinary } from './cloudinary/upload';
 import { AppError } from 'firebase/exceptions/customException';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
-import { Receipt } from 'firebase/types/receipt';
+import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
 
 class CustomerService {
   private async generateCustomerCode(branchId: string): Promise<string> {
@@ -13,7 +13,20 @@ class CustomerService {
     const count = customers.length + 1;
     return `KH${count.toString().padStart(6, '0')}`;
   }
-
+  private getValidDate(value: any): Date {
+    if (value instanceof Date) {
+      return value;
+    } else if (value?.toDate) {
+      // Firestore Timestamp hoặc FieldValue có thể có toDate()
+      return value.toDate();
+    } else if (typeof value === 'string' || typeof value === 'number') {
+      return new Date(value);
+    } else {
+      // fallback nếu undefined hoặc sai định dạng
+      return new Date();
+    }
+  }
+  
   // Thêm khách hàng mới
   async createCustomer(
     customerData: Customer,
@@ -95,20 +108,23 @@ class CustomerService {
       limitPerPage,
       lastDoc
     );
-  
-    // Lấy tất cả receipts và returns trong khoảng thời gian
-    const receipts = await queryCollection(`receipts/${branchId}/receipts`, [
+
+    // Lấy tất cả receipts (sales) trong khoảng thời gian với status == 'paid'
+    const salesQueryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
-    ]) as Receipt[];
-    const returns = await queryCollection(`receipts/${branchId}/return`, [
+      { field: 'status', operator: '==', value: ReceiptStatus.PAID },
+    ];
+    const receipts = await queryCollection(`receipts/${branchId}/receipts`, salesQueryParams) as Receipt[];
+
+    // Lấy tất cả receipts (returns) trong khoảng thời gian với status == 'returned'
+    const returnsQueryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
-    ]);
-  
-    // Lọc returns có status là 'RETURNED'
-    const filteredReturns = returns.filter((r) => r.status === 'RETURNED');
-  
+      { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
+    ];
+    const returns = await queryCollection(`receipts/${branchId}/receipts`, returnsQueryParams) as Receipt[];
+
     // Tính toán các trường thống kê cho từng khách hàng
     const enhancedData = result.data.map((customer) => {   
       // Tính tổng bán cho khách hàng này
@@ -118,17 +134,17 @@ class CustomerService {
       }, 0);
 
       // Tính tổng trả hàng cho khách hàng này
-      const customerReturns = filteredReturns.filter((returnItem) => returnItem.customerId === customer.id);      
+      const customerReturns = returns.filter((returnItem) => returnItem.customerId === customer.id);      
       const totalReturns = customerReturns.reduce((sum, returnItem) => {
         return sum + (returnItem.paymentInfo?.total || 0);
       }, 0);
       
       // Tính tổng bán trừ trả hàng
       const totalSalesExcludingReturns = totalSales - totalReturns;
-  
+
       // Nợ hiện tại lấy từ trường debt
       const currentDebt = customer.debt || 0;
-  
+
       return {
         ...customer,
         totalSales,
@@ -136,7 +152,7 @@ class CustomerService {
         currentDebt,
       };
     });
-  
+
     return { data: enhancedData, lastDoc: result.lastDoc };
   }
 
@@ -149,12 +165,12 @@ class CustomerService {
     lastDoc?: any
   ): Promise<{ data: Customer[]; lastDoc: any }> {
     const queryParams: { field: string; operator: any; value: any }[] = [];
-  
+
     let createdDateRange: { startDate: Date; endDate: Date } | undefined;
     let dobDateRange: { startDate: Date; endDate: Date } | undefined;
     let lastTransactionDateRange: { startDate: Date; endDate: Date } | undefined;
     let transactionDateRange: { startDate: Date; endDate: Date } | undefined;
-  
+
     // Validate and apply timeFilter for date-related fields
     if (filters.timeFilter) {
       try {
@@ -169,7 +185,7 @@ class CustomerService {
         console.error(`Invalid timeFilter: ${filters.timeFilter}`, error);
       }
     }
-  
+
     // Helper function to validate and parse dates (only for date fields)
     const parseDate = (dateStr?: string): Date | undefined => {
       if (!dateStr) return undefined;
@@ -180,85 +196,84 @@ class CustomerService {
       }
       return date;
     };
-  
+
     // Apply filters
     if (filters.customerGroup) {
       queryParams.push({ field: 'customerGroup', operator: '==', value: filters.customerGroup.trim() });
     }
-  
+
     const createdFrom = parseDate(filters.createdFromDate);
     if (createdFrom) {
       queryParams.push({ field: 'createdAt', operator: '>=', value: createdFrom });
     } else if (createdDateRange) {
       queryParams.push({ field: 'createdAt', operator: '>=', value: createdDateRange.startDate });
     }
-  
+
     const createdTo = parseDate(filters.createdToDate);
     if (createdTo) {
       queryParams.push({ field: 'createdAt', operator: '<=', value: createdTo });
     } else if (createdDateRange) {
       queryParams.push({ field: 'createdAt', operator: '<=', value: createdDateRange.endDate });
     }
-  
+
     if (filters.createdBy) {
       queryParams.push({ field: 'createdBy', operator: '==', value: filters.createdBy.trim() });
     }
-  
+
     if (filters.customerType) {
       queryParams.push({ field: 'customerSegment.type', operator: '==', value: filters.customerType });
     }
-  
+
     if (filters.gender) {
       queryParams.push({ field: 'gender', operator: '==', value: filters.gender });
     }
-  
+
     const dobFrom = parseDate(filters.dobFromDate);
     if (dobFrom) {
       queryParams.push({ field: 'dob', operator: '>=', value: dobFrom });
     } else if (dobDateRange) {
       queryParams.push({ field: 'dob', operator: '>=', value: dobDateRange.startDate });
     }
-  
+
     const dobTo = parseDate(filters.dobToDate);
     if (dobTo) {
       queryParams.push({ field: 'dob', operator: '<=', value: dobTo });
     } else if (dobDateRange) {
       queryParams.push({ field: 'dob', operator: '<=', value: dobDateRange.endDate });
     }
-  
+
     const lastTransactionFrom = parseDate(filters.lastTransactionFromDate);
     if (lastTransactionFrom) {
       queryParams.push({ field: 'lastTransactionDate', operator: '>=', value: lastTransactionFrom });
     } else if (lastTransactionDateRange) {
       queryParams.push({ field: 'lastTransactionDate', operator: '>=', value: lastTransactionDateRange.startDate });
     }
-  
+
     const lastTransactionTo = parseDate(filters.lastTransactionToDate);
     if (lastTransactionTo) {
       queryParams.push({ field: 'lastTransactionDate', operator: '<=', value: lastTransactionTo });
     } else if (lastTransactionDateRange) {
       queryParams.push({ field: 'lastTransactionDate', operator: '<=', value: lastTransactionDateRange.endDate });
     }
-  
+
     const transactionFrom = parseDate(filters.transactionFromDate);
     if (transactionFrom) {
       queryParams.push({ field: 'transactionDate', operator: '>=', value: transactionFrom });
     } else if (transactionDateRange) {
       queryParams.push({ field: 'transactionDate', operator: '>=', value: transactionDateRange.startDate });
     }
-  
+
     const transactionTo = parseDate(filters.transactionToDate);
     if (transactionTo) {
       queryParams.push({ field: 'transactionDate', operator: '<=', value: transactionTo });
     } else if (transactionDateRange) {
       queryParams.push({ field: 'transactionDate', operator: '<=', value: transactionDateRange.endDate });
     }
-  
+
     if (filters.status !== undefined) {
       queryParams.push({ field: 'status', operator: '==', value: filters.status });
     }
-  
-    console.log('Query params:', queryParams);
+
     const result = await queryCollectionWithPagination<Customer>(
       `customers/${branchId}/customers`,
       queryParams,
@@ -266,7 +281,7 @@ class CustomerService {
       limitPerPage,
       lastDoc
     );
-  
+
     let filteredData = result.data;  
     // Numeric range filters for totalPurchases and currentDebt
     if (filters.totalPurchasesFrom !== undefined) {
@@ -287,7 +302,7 @@ class CustomerService {
     if (filters.district) {
       filteredData = filteredData.filter((customer) => customer.address?.district === filters.district);
     }
-  
+
     console.log('Filtered data count:', filteredData.length);
     return { data: filteredData, lastDoc: result.lastDoc };
   }
@@ -308,27 +323,29 @@ class CustomerService {
   })[]; lastDoc: any }> {
     // Gọi filterCustomers để lấy danh sách khách hàng đã lọc
     const filterResult = await this.filterCustomers(branchId, filters, page, limitPerPage, lastDoc);
-console.log('f', filterResult.data);
 
-    // Lấy tất cả receipts và returns trong khoảng thời gian
-    const receipts = await queryCollection(`receipts/${branchId}/receipts`, [
+    // Lấy tất cả receipts (sales) trong khoảng thời gian với status == 'paid'
+    const salesQueryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
-    ]) as Receipt[];
-    const returns = await queryCollection(`receipts/${branchId}/return`, [
+      { field: 'status', operator: '==', value: ReceiptStatus.PAID },
+    ];
+    const receipts = await queryCollection(`receipts/${branchId}/receipts`, salesQueryParams) as Receipt[];
+
+    // Lấy tất cả receipts (returns) trong khoảng thời gian với status == 'returned'
+    const returnsQueryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
-    ]);
-
-    // Lọc returns có status là 'RETURNED'
-    const filteredReturns = returns.filter((r) => r.status === 'RETURNED');
+      { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
+    ];
+    const returns = await queryCollection(`receipts/${branchId}/receipts`, returnsQueryParams) as Receipt[];
 
     // Tính toán các trường thống kê cho từng khách hàng
     const enhancedData = filterResult.data.map((customer) => {
       const customerReceipts = receipts.filter((receipt) => receipt.customerId === customer.id);
       const totalSales = customerReceipts.reduce((sum, receipt) => sum + (receipt.paymentInfo?.total || 0), 0);
 
-      const customerReturns = filteredReturns.filter((returnItem) => returnItem.customerId === customer.id);
+      const customerReturns = returns.filter((returnItem) => returnItem.customerId === customer.id);
       const totalReturns = customerReturns.reduce((sum, returnItem) => sum + (returnItem.paymentInfo?.total || 0), 0);
 
       const totalSalesExcludingReturns = totalSales - totalReturns;
@@ -341,6 +358,7 @@ console.log('f', filterResult.data);
         currentDebt,
       };
     });
+console.log(enhancedData.length);
 
     return { data: enhancedData, lastDoc: filterResult.lastDoc };
   }
@@ -371,6 +389,73 @@ console.log('f', filterResult.data);
         updatedBy,
       }
     );
+  }
+
+  // Hàm mới: Lấy lịch sử bán và trả hàng của khách hàng
+  async getCustomerTransactionHistory(
+    branchId: string,
+    customerId: string,
+    startDate?: Date,
+    endDate?: Date
+  ): Promise<(Receipt | any)[]> {
+    // Fetch all receipts within the date range (if provided), without customerId or status filters
+    const queryParams: any[] = [];
+    if (startDate) queryParams.push({ field: 'createdAt', operator: '>=', value: startDate });
+    if (endDate) queryParams.push({ field: 'createdAt', operator: '<=', value: endDate });
+
+    const allReceipts = await queryCollection(`receipts/${branchId}/receipts`, queryParams) as Receipt[];
+
+    // Filter locally for the specific customer and status (PAID or RETURNED)
+    const sales = allReceipts.filter(
+      receipt => receipt.customerId === customerId && receipt.status === ReceiptStatus.PAID
+    );
+    
+    const returns = allReceipts.filter(
+      receipt => receipt.customerId === customerId && receipt.status === ReceiptStatus.RETURNED
+    );
+
+    // Combine and sort transactions by createdAt
+    const transactions = [...sales, ...returns].sort((a, b) => {
+      const dateA = this.getValidDate(a.createdAt);
+      const dateB = this.getValidDate(b.createdAt);
+      return dateA.getTime() - dateB.getTime();
+    });
+    
+
+    return transactions;
+  }
+
+  // Hàm mới: Lấy nợ cần thu từ khách hàng (số dư nợ hiện tại)
+  async getCustomerDebtDetails(branchId: string, customerId: string): Promise<{ totalDebt: number; transactions: Receipt[] } | AppError> {
+    const customer = await getDocumentById<Customer>(`customers/${branchId}/customers`, customerId);
+    if (!customer) {
+      return {
+        success: false,
+        code: ErrorCode.CUSTOMER_NOT_FOUND,
+      };
+    }
+
+    // Fetch all receipts for the branch without filters
+    const allReceipts = await queryCollection(`receipts/${branchId}/receipts`, []) as Receipt[];
+
+    // Filter locally for the specific customer and status (PAID or RETURNED)
+    const sales = allReceipts.filter(
+      receipt => receipt.customerId === customerId && receipt.status === ReceiptStatus.PAID
+    );
+    const returns = allReceipts.filter(
+      receipt => receipt.customerId === customerId && receipt.status === ReceiptStatus.RETURNED
+    );
+
+    const transactions = [...sales, ...returns].sort((a, b) => {
+      const dateA = this.getValidDate(a.createdAt);
+      const dateB = this.getValidDate(b.createdAt);
+      return dateA.getTime() - dateB.getTime();
+    });
+    
+    return {
+      totalDebt: customer.debt || 0,
+      transactions,
+    };
   }
 }
 

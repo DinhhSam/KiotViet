@@ -1,7 +1,6 @@
 import { collection, getDocs, query, Timestamp, where } from '@react-native-firebase/firestore';
 import { db } from 'firebase/config/firebase';
-import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
-import { DiscoundType, Receipt } from 'firebase/types/receipt';
+import { DiscountType, Receipt, ReceiptStatus } from 'firebase/types/receipt';
 import { SalesChannel, SalesChannelReportConcern, ChannelReportFilters, SalesByChannelReport, ProfitByChannelReport } from './type';
 
 class ChannelReportService {
@@ -100,8 +99,13 @@ class ChannelReportService {
     // Lấy danh sách kênh bán hàng hợp lệ
     const validChannels = await this.getValidChannels(branchId);
 
+    // Lấy dữ liệu bán hàng (status == 'paid')
+    const saleQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: ReceiptStatus.PAID },
+    ];
     const receipts: Receipt[] = [];
-    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
+    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, saleQueryParams));
     
     for (const doc of receiptSnap.docs) {
       const receipt = doc.data() as Receipt;
@@ -127,13 +131,11 @@ class ChannelReportService {
     }
 
     const channelMap: { [key in SalesChannel]?: SalesByChannelReport } = {};
-    const receiptIds: string[] = [];
 
+    // Xử lý doanh thu từ bán hàng
     for (const receipt of receipts) {
-      receiptIds.push(receipt.id);
-      // Ánh xạ chanelId thành giá trị của SalesChannel
-      const channel = validChannels.includes(receipt.chanelId)
-        ? (receipt.chanelId as SalesChannel)
+      const channel = validChannels.map(channel => channel._id).includes(receipt.chanelId)
+        ? (validChannels.find(channel => channel._id === receipt.chanelId)?.name as SalesChannel)
         : SalesChannel.UNKNOWN;
 
       if (!channelMap[channel]) {
@@ -147,33 +149,48 @@ class ChannelReportService {
       channelMap[channel]!.revenue += Math.max(0, receipt.paymentInfo.total || 0);
     }
 
-    // Chia nhỏ receiptIds thành các nhóm tối đa 10 phần tử
-    const receiptIdChunks = this.chunkArray(receiptIds.filter(id => id), 10);
-
-    for (const chunk of receiptIdChunks) {
-      if (chunk.length === 0) continue;
-
-      const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/return`, [
-        { field: 'id', operator: 'in', value: chunk },
-      ]));
-
-      const returns: Receipt[] = [];
-      for (const doc of returnsSnap.docs) {
-        const returnData = doc.data() as Receipt;
-        returns.push({ ...returnData, id: doc.id });
-      }
-
-      for (const returnData of returns) {
-        const channel = validChannels.includes(returnData.chanelId)
-          ? (returnData.chanelId as SalesChannel)
-          : SalesChannel.UNKNOWN;
-
-        if (channelMap[channel]) {
-          channelMap[channel]!.returnAmount += Math.max(0, returnData.paymentInfo.total || 0);
+    // Lấy dữ liệu trả hàng (status == 'returned')
+    const returnQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
+    ];
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+    const returns: Receipt[] = [];
+    for (const doc of returnsSnap.docs) {
+      const returnData = doc.data() as Receipt;
+      // Áp dụng bộ lọc bổ sung cho trả hàng
+      if (filters.productId && !returnData.items?.some(item => item.productId === filters.productId)) continue;
+      if (filters.categoryId || filters.brandId || filters.groupId || filters.sourceId) {
+        let match = true;
+        for (const item of returnData.items || []) {
+          const productSnap = await getDocs(this.buildQuery(`products/${branchId}/products`, [
+            { field: 'id', operator: '==', value: item.productId },
+          ]));
+          const product = productSnap.docs[0]?.data();
+          if (!product) continue;
+          if (filters.categoryId && product.categoryId !== filters.categoryId) match = false;
+          if (filters.brandId && product.brandId !== filters.brandId) match = false;
+          if (filters.groupId && product.groupId !== filters.groupId) match = false;
+          if (filters.sourceId && product.sourceId !== filters.sourceId) match = false;
+          if (!match) break;
         }
+        if (!match) continue;
+      }
+      returns.push({ ...returnData, id: doc.id });
+    }
+
+    // Xử lý số tiền trả hàng
+    for (const returnData of returns) {
+      const channel = validChannels.map(channel => channel._id).includes(returnData.chanelId)
+        ? (validChannels.find(channel => channel._id === returnData.chanelId)?.name as SalesChannel)
+        : SalesChannel.UNKNOWN;
+
+      if (channelMap[channel]) {
+        channelMap[channel]!.returnAmount += Math.max(0, returnData.paymentInfo.total || 0);
       }
     }
 
+    // Tính doanh thu thuần
     Object.values(channelMap).forEach(channelEntry => {
       if (channelEntry) {
         channelEntry.netRevenue = channelEntry.revenue - channelEntry.returnAmount;
@@ -188,15 +205,19 @@ class ChannelReportService {
     // Lấy danh sách kênh bán hàng hợp lệ
     const validChannels = await this.getValidChannels(branchId);
 
+    // Lấy dữ liệu bán hàng (status == 'paid')
+    const saleQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: ReceiptStatus.PAID },
+    ];
     const receipts: Receipt[] = [];
-    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
+    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, saleQueryParams));
     console.log('receiptSnap.docs', receiptSnap.docs.length);
     
     for (const doc of receiptSnap.docs) {
       const receipt = doc.data() as Receipt;
       // Áp dụng bộ lọc bổ sung (Hàng hóa, Loại hàng, Thương hiệu, Nhóm hàng, Nguồn bán)
       if (filters.productId && !receipt.items?.some(item => item.productId === filters.productId)) continue;
-            
       if (filters.categoryId || filters.brandId || filters.groupId || filters.sourceId) {
         let match = true;
         for (const item of receipt.items || []) {
@@ -218,13 +239,14 @@ class ChannelReportService {
 
     const channelMap: { [key in SalesChannel]?: ProfitByChannelReport } = {};
 
+    // Xử lý dữ liệu bán hàng
     for (const receipt of receipts) {
-        const channelMapName = validChannels.reduce((map, channel) => {
-            map[channel._id] = channel.name;
-            return map;
-          }, {} as Record<string, string>);    
+      const channelMapName = validChannels.reduce((map, channel) => {
+        map[channel._id] = channel.name;
+        return map;
+      }, {} as Record<string, string>);    
 
-        const channel = validChannels.map(channel => channel._id).includes(receipt.chanelId)      
+      const channel = validChannels.map(channel => channel._id).includes(receipt.chanelId)      
         ? (channelMapName[receipt.chanelId] as SalesChannel)
         : SalesChannel.UNKNOWN;
 
@@ -245,12 +267,12 @@ class ChannelReportService {
         let itemPriceBeforeDiscount = item.totalPrice;
         if (item.discount) {
           const discountValue = Math.max(0, item.discount.value || 0);
-          if (item.discount.type === DiscoundType.PERCENTANCE) {
+          if (item.discount.type === DiscountType.PERCENTANCE) {
             const discountPercentage = Math.min(Math.max(discountValue, 0), 100);
             if (discountPercentage < 100) {
               itemPriceBeforeDiscount = item.totalPrice / (1 - discountPercentage / 100);
             }
-          } else if (item.discount.type === DiscoundType.VND) {
+          } else if (item.discount.type === DiscountType.VND) {
             itemPriceBeforeDiscount = item.totalPrice + discountValue;
           }
         }
@@ -260,10 +282,10 @@ class ChannelReportService {
       let totalDiscount = 0;
       if (receipt.paymentInfo.discount) {
         const discountValue = Math.max(0, receipt.paymentInfo.discount.value || 0);
-        if (receipt.paymentInfo.discount.type === DiscoundType.PERCENTANCE) {
+        if (receipt.paymentInfo.discount.type === DiscountType.PERCENTANCE) {
           const discountPercentage = Math.min(Math.max(discountValue, 0), 100);
           totalDiscount = (totalAmount * discountPercentage) / 100;
-        } else if (receipt.paymentInfo.discount.type === DiscoundType.VND) {
+        } else if (receipt.paymentInfo.discount.type === DiscountType.VND) {
           totalDiscount = discountValue;
         }
       }
@@ -283,7 +305,54 @@ class ChannelReportService {
       }
 
       channelMap[channel]!.grossProfit = channelMap[channel]!.totalRevenue - channelMap[channel]!.totalCOGS;
-      channelMap[channel]!.returnFee += (receipt as any).returnFee || 0; // Cần xác nhận cách tính phí trả DTGH
+    }
+
+    // Lấy dữ liệu trả hàng (status == 'returned')
+    const returnQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
+    ];
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+    const returns: Receipt[] = [];
+    for (const doc of returnsSnap.docs) {
+      const returnData = doc.data() as Receipt;
+      // Áp dụng bộ lọc bổ sung cho trả hàng
+      if (filters.productId && !returnData.items?.some(item => item.productId === filters.productId)) continue;
+      if (filters.categoryId || filters.brandId || filters.groupId || filters.sourceId) {
+        let match = true;
+        for (const item of returnData.items || []) {
+          const productSnap = await getDocs(this.buildQuery(`products/${branchId}/products`, [
+            { field: 'id', operator: '==', value: item.productId },
+          ]));
+          const product = productSnap.docs[0]?.data();
+          if (!product) continue;
+          if (filters.categoryId && product.categoryId !== filters.categoryId) match = false;
+          if (filters.brandId && product.brandId !== filters.brandId) match = false;
+          if (filters.groupId && product.groupId !== filters.groupId) match = false;
+          if (filters.sourceId && product.sourceId !== filters.sourceId) match = false;
+          if (!match) break;
+        }
+        if (!match) continue;
+      }
+      returns.push({ ...returnData, id: doc.id });
+    }
+
+    // Xử lý phí trả hàng
+    for (const returnData of returns) {
+      const channel = validChannels.map(channel => channel._id).includes(returnData.chanelId)
+        ? (validChannels.find(channel => channel._id === returnData.chanelId)?.name as SalesChannel)
+        : SalesChannel.UNKNOWN;
+
+      if (channelMap[channel]) {
+        // Tính tổng giá trị trả hàng để làm phí trả hàng
+        let totalReturnAmount = 0;
+        for (const item of returnData.items || []) {
+          totalReturnAmount += item.totalPrice || 0;
+        }
+        channelMap[channel]!.returnFee += totalReturnAmount;
+        // Điều chỉnh grossProfit
+        channelMap[channel]!.grossProfit -= totalReturnAmount;
+      }
     }
 
     return Object.values(channelMap).filter((entry): entry is ProfitByChannelReport => entry !== undefined);
