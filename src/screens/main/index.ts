@@ -6,6 +6,7 @@ export * from './ListOfGoods';
 export * from './CheckInventory';
 export * from './EmployeeManagement';
 export * from './CashBookScreen';
+export * from './BranchManagement';
 
 export * from './Dashboard/components/RevenueBarChart';
 export * from './Dashboard/components/RevenuePieChart';
