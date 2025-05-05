@@ -1,7 +1,7 @@
 import firestore from '@react-native-firebase/firestore';
 import { Product } from 'firebase/types';
 import { ChannelSales } from 'firebase/types/channelSales';
-import { Receipt } from 'firebase/types/receipt';
+import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
 
 import COLLECTIONS from '../collectionNames';
 
@@ -56,6 +56,7 @@ class ReceiptService {
       const mReceipt = {
         id: receiptId,
         ...receipt,
+        status: ReceiptStatus.PENDING,
         createdAt: firestore.FieldValue.serverTimestamp(),
         updatedAt: firestore.FieldValue.serverTimestamp(),
       };
@@ -184,27 +185,12 @@ class ReceiptService {
       // Chờ tất cả các cập nhật sản phẩm hoàn tất
       await Promise.all(productUpdates);
 
-      // Tạo document mới trong subcollection 'return'
-      const returnRef = firestore()
-        .collection(COLLECTIONS.RECEIPTS)
-        .doc(receiptData.branchId)
-        .collection('return')
-        .doc(receiptData.id);
-
-      // Lưu thông tin hóa đơn gốc vào document return
-      await returnRef.set({
-        ...currentReceipt,
+      await this.updateReceipt({
+        id: receiptData.id,
+        branchId: receiptData.branchId,
+        status: ReceiptStatus.RETURNED,
         returnedAt: firestore.FieldValue.serverTimestamp(),
-        status: 'RETURNED',
       });
-
-      // Xóa hóa đơn gốc
-      await firestore()
-        .collection(COLLECTIONS.RECEIPTS)
-        .doc(receiptData.branchId)
-        .collection(COLLECTIONS.RECEIPTS)
-        .doc(receiptData.id)
-        .delete();
 
       return 'Trả đơn hàng thành công';
     } catch (error) {

@@ -1,7 +1,7 @@
 import { collection, getDocs, query, Timestamp, where } from '@react-native-firebase/firestore';
 import { db } from 'firebase/config/firebase';
 import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
-import { DiscoundType, Receipt } from 'firebase/types/receipt';
+import { DiscountType, Receipt } from 'firebase/types/receipt';
 import { FinancialReportConcern, FinancialReportFilters, FinancialSummaryReport } from './type';
 import { TransactionType } from 'firebase/enums/transaction';
 import { TransactionDTO, ExpenseType } from 'firebase/types/transaction';
@@ -189,33 +189,24 @@ console.log('otherExpenseTypes', otherExpenseTypes);
         // Tính chiết khấu thương mại
         if (receipt.paymentInfo.discount) {
           const discountValue = Math.max(0, receipt.paymentInfo.discount.value || 0);
-          if (receipt.paymentInfo.discount.type === DiscoundType.PERCENTANCE) {
+          if (receipt.paymentInfo.discount.type === DiscountType.PERCENTANCE) {
             const discountPercentage = Math.min(Math.max(discountValue, 0), 100);
             commercialDiscount += (salesRevenue * discountPercentage) / 100;
-          } else if (receipt.paymentInfo.discount.type === DiscoundType.VND) {
+          } else if (receipt.paymentInfo.discount.type === DiscountType.VND) {
             commercialDiscount += discountValue;
           }
         }
       }
 
-      // Lấy dữ liệu returns
-      const receiptIdChunks = this.chunkArray(receiptIds.filter(id => id), 10);
-      for (const chunk of receiptIdChunks) {
-        if (chunk.length === 0) continue;
-
-        const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/return`, [
-          { field: 'id', operator: 'in', value: chunk },
-        ]));
-
-        const returns: Receipt[] = [];
-        for (const doc of returnsSnap.docs) {
-          const returnData = doc.data() as Receipt;
-          returns.push({ ...returnData, id: doc.id });
-        }
-
-        for (const returnData of returns) {
-          salesReturns += Math.max(0, returnData.paymentInfo.total || 0);
-        }
+       // Lấy dữ liệu trả hàng (RETURNED) từ receipts
+       const returnQueryParams = [
+        ...periodQueryParams,
+        { field: 'status', operator: '==', value: 'returned' },
+      ];
+      const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+      for (const doc of returnsSnap.docs) {
+        const returnData = doc.data() as Receipt;
+        salesReturns += Math.max(0, returnData.paymentInfo.total || 0);
       }
 
       const salesDeductions = commercialDiscount + salesReturns;

@@ -1,14 +1,15 @@
-import { collection, getDocs, query, Timestamp, where } from '@react-native-firebase/firestore';
+import { collection, getDocs, query, Timestamp, where, FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
 import { db } from 'firebase/config/firebase';
 import { InventoryReport, ProductReport, ReceiptPaymentReport, ReportConcern, ReportFilters, SaleReport, SummaryReport } from './type';
 import { FundSource, TransactionType } from 'firebase/enums/transaction';
 import { TransactionDTO } from 'firebase/types/transaction';
-import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import { ReceiptStatus } from 'firebase/types/receipt';
 
 // Định nghĩa các type cụ thể cho dữ liệu từ Firestore
 interface ReceiptDTO {
   id?: string;
   createdAt: FirebaseFirestoreTypes.Timestamp | Date | string;
+  status?: string; // Thêm status để phân biệt sale và return
   items: Array<{
     productId: string;
     productName?: string;
@@ -146,7 +147,11 @@ class EndOfDayReportService {
     const transactions: SaleReport[] = [];
 
     // Lấy dữ liệu bán hàng (SALE)
-    const saleSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
+    const saleQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: ReceiptStatus.PAID },
+    ];
+    const saleSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, saleQueryParams));
     for (const doc of saleSnap.docs) {
       const receipt = doc.data() as ReceiptDTO;
       const createdAt = this.getValidDate(receipt.createdAt, doc.id);
@@ -171,19 +176,26 @@ class EndOfDayReportService {
     }
 
     // Lấy dữ liệu trả hàng (RETURN)
-    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/return`, queryParams));
+    const returnQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
+    ];
+    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
     for (const doc of returnSnap.docs) {
       const returnDoc = doc.data() as ReceiptDTO;
       const createdAt = this.getValidDate(returnDoc.createdAt, doc.id);
+      const dateStr = createdAt.toISOString().split('T')[0];
 
       let totalReturnAmount = 0;
       for (const item of returnDoc.items || []) {
         totalReturnAmount += item.totalPrice || 0;
       }
 
+      // Cập nhật transaction dựa trên ngày thay vì transactionId
       transactions.forEach(t => {
-        if (t.transactionId === doc.id) {
-          t.returnAmount = totalReturnAmount;
+        const transactionDateStr = t.createdAt.toISOString().split('T')[0];
+        if (transactionDateStr === dateStr) {
+          t.returnAmount += totalReturnAmount; // Cộng dồn returnAmount cho cùng ngày
           t.netRevenue -= totalReturnAmount;
         }
       });
@@ -248,7 +260,11 @@ class EndOfDayReportService {
     const productMap: { [key: string]: ProductReport } = {};
 
     // Lấy dữ liệu bán hàng (SALE)
-    const saleSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
+    const saleQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: ReceiptStatus.PAID },
+    ];
+    const saleSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, saleQueryParams));
     for (const doc of saleSnap.docs) {
       const receipt = doc.data() as ReceiptDTO;
       for (const item of receipt.items || []) {
@@ -273,7 +289,11 @@ class EndOfDayReportService {
     }
 
     // Lấy dữ liệu trả hàng (RETURN)
-    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/return`, queryParams));
+    const returnQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
+    ];
+    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
     for (const doc of returnSnap.docs) {
       const returnDoc = doc.data() as ReceiptDTO;
       for (const item of returnDoc.items || []) {
@@ -300,96 +320,99 @@ class EndOfDayReportService {
     return Object.values(productMap);
   }
 
- // Báo cáo tổng hợp
-private async getSummaryReport(branchId: string, queryParams: { field: string; operator: string; value: any }[]): Promise<SummaryReport> {
-  const report: SummaryReport = {
-    receiptPayment: { type: TransactionType.REVENUE, cash: 0, transfer: 0, card: 0, wallet: 0, points: 0, voucher: 0, total: 0 },
-    sales: { cash: 0, transfer: 0, card: 0, wallet: 0, points: 0, voucher: 0, total: 0 },
-    transactionCount: { cash: 0, transfer: 0, card: 0, wallet: 0, points: 0, voucher: 0 },
-    productSummary: [], // Thêm mới
-  };
+  // Báo cáo tổng hợp
+  private async getSummaryReport(branchId: string, queryParams: { field: string; operator: string; value: any }[]): Promise<SummaryReport> {
+    const report: SummaryReport = {
+      receiptPayment: { type: TransactionType.REVENUE, cash: 0, transfer: 0, card: 0, wallet: 0, points: 0, voucher: 0, total: 0 },
+      sales: { cash: 0, transfer: 0, card: 0, wallet: 0, points: 0, voucher: 0, total: 0 },
+      transactionCount: { cash: 0, transfer: 0, card: 0, wallet: 0, points: 0, voucher: 0 },
+      productSummary: [], // Thêm mới
+    };
 
-  // Tổng kết thu (REVENUE)
-  const revenueQueryParams = [
-    ...queryParams,
-    { field: 'type', operator: '==', value: TransactionType.REVENUE },
-  ];
-  const receiptSnap = await getDocs(this.buildQuery(`transactions/${branchId}/transactions`, revenueQueryParams));
-  for (const doc of receiptSnap.docs) {
-    const transaction = doc.data() as TransactionDTO;
-    const amount = transaction.amount || 0;
-    const method = transaction.fundSource || FundSource.CASH;
+    // Tổng kết thu (REVENUE)
+    const revenueQueryParams = [
+      ...queryParams,
+      { field: 'type', operator: '==', value: TransactionType.REVENUE },
+    ];
+    const receiptSnap = await getDocs(this.buildQuery(`transactions/${branchId}/transactions`, revenueQueryParams));
+    for (const doc of receiptSnap.docs) {
+      const transaction = doc.data() as TransactionDTO;
+      const amount = transaction.amount || 0;
+      const method = transaction.fundSource || FundSource.CASH;
 
-    report.receiptPayment.type = TransactionType.REVENUE;
-    report.receiptPayment.total += amount;
+      report.receiptPayment.type = TransactionType.REVENUE;
+      report.receiptPayment.total += amount;
 
-    if (method === FundSource.CASH) {
-      report.receiptPayment.cash += amount;
-      report.transactionCount.cash += 1;
-    } else if (method === FundSource.BANK) {
-      report.receiptPayment.transfer += amount;
-      report.transactionCount.transfer += 1;
-    } else if (method === FundSource.E_WALLET) {
-      report.receiptPayment.wallet += amount;
-      report.transactionCount.wallet += 1;
-    }
-  }
-
-  // Tổng kết chi (EXPENSE)
-  const expenseQueryParams = [
-    ...queryParams,
-    { field: 'type', operator: '==', value: TransactionType.EXPENSE },
-  ];
-  const paymentSnap = await getDocs(this.buildQuery(`transactions/${branchId}/transactions`, expenseQueryParams));
-  for (const doc of paymentSnap.docs) {
-    const transaction = doc.data() as TransactionDTO;
-    const amount = transaction.amount || 0;
-    const method = transaction.fundSource || FundSource.CASH;
-
-    report.receiptPayment.type = TransactionType.EXPENSE;
-    report.receiptPayment.total -= amount;
-
-    if (method === FundSource.CASH) {
-      report.receiptPayment.cash -= amount;
-    } else if (method === FundSource.BANK) {
-      report.receiptPayment.transfer -= amount;
-    } else if (method === FundSource.E_WALLET) {
-      report.receiptPayment.wallet -= amount;
-    }
-  }
-
-  // Tổng kết bán hàng & Hàng hóa
-  const saleSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
-  for (const doc of saleSnap.docs) {
-    const receipt = doc.data() as ReceiptDTO;
-    const amount = receipt.paymentInfo?.total || 0;
-    const method = receipt.paymentInfo?.paymentMethod || 'cash';
-
-    // Tổng kết doanh số
-    report.sales.total += amount;
-    if (method === 'cash') {
-      report.sales.cash += amount;
-    } else if (method === 'transfer') {
-      report.sales.transfer += amount;
-    } else if (method === 'wallet') {
-      report.sales.wallet += amount;
+      if (method === FundSource.CASH) {
+        report.receiptPayment.cash += amount;
+        report.transactionCount.cash += 1;
+      } else if (method === FundSource.BANK) {
+        report.receiptPayment.transfer += amount;
+        report.transactionCount.transfer += 1;
+      } else if (method === FundSource.E_WALLET) {
+        report.receiptPayment.wallet += amount;
+        report.transactionCount.wallet += 1;
+      }
     }
 
-    // Tổng kết Hàng hóa
-    const items = receipt.items || [];
-    const itemCount = items.length;
-    const quantity = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
+    // Tổng kết chi (EXPENSE)
+    const expenseQueryParams = [
+      ...queryParams,
+      { field: 'type', operator: '==', value: TransactionType.EXPENSE },
+    ];
+    const paymentSnap = await getDocs(this.buildQuery(`transactions/${branchId}/transactions`, expenseQueryParams));
+    for (const doc of paymentSnap.docs) {
+      const transaction = doc.data() as TransactionDTO;
+      const amount = transaction.amount || 0;
+      const method = transaction.fundSource || FundSource.CASH;
 
-    report.productSummary?.push({
-      transactionId: receipt.id || doc.id,
-      itemCount,
-      quantity,
-    });
+      report.receiptPayment.type = TransactionType.EXPENSE;
+      report.receiptPayment.total -= amount;
+
+      if (method === FundSource.CASH) {
+        report.receiptPayment.cash -= amount;
+      } else if (method === FundSource.BANK) {
+        report.receiptPayment.transfer -= amount;
+      } else if (method === FundSource.E_WALLET) {
+        report.receiptPayment.wallet -= amount;
+      }
+    }
+
+    // Tổng kết bán hàng & Hàng hóa
+    const saleQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: ReceiptStatus.PAID },
+    ];
+    const saleSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, saleQueryParams));
+    for (const doc of saleSnap.docs) {
+      const receipt = doc.data() as ReceiptDTO;
+      const amount = receipt.paymentInfo?.total || 0;
+      const method = receipt.paymentInfo?.paymentMethod || 'cash';
+
+      // Tổng kết doanh số
+      report.sales.total += amount;
+      if (method === 'cash') {
+        report.sales.cash += amount;
+      } else if (method === 'transfer') {
+        report.sales.transfer += amount;
+      } else if (method === 'wallet') {
+        report.sales.wallet += amount;
+      }
+
+      // Tổng kết Hàng hóa
+      const items = receipt.items || [];
+      const itemCount = items.length;
+      const quantity = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
+
+      report.productSummary?.push({
+        transactionId: receipt.id || doc.id,
+        itemCount,
+        quantity,
+      });
+    }
+
+    return report;
   }
-
-  return report;
-}
-
 
   // Báo cáo tồn kho
   private async getInventoryReport(branchId: string, queryParams: { field: string; operator: string; value: any }[]): Promise<InventoryReport[]> {

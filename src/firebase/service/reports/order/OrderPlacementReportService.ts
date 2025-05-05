@@ -1,7 +1,7 @@
 import { collection, getDocs, query, Timestamp, where } from '@react-native-firebase/firestore';
 import { db } from 'firebase/config/firebase';
 import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
-import { DiscoundType, Receipt, ReceiptItem } from 'firebase/types/receipt';
+import { DiscountType, Receipt, ReceiptItem } from 'firebase/types/receipt';
 import { OrderByProductReport, OrderListReport, OrderReportConcern, ReportFilters } from './type';
 
 class OrderReportService {
@@ -14,12 +14,10 @@ class OrderReportService {
     } else if (typeof value === 'string') {
       createdAt = new Date(value);
     } else {
-      console.warn(`Invalid createdAt for document ${docId}: ${value}`);
       createdAt = new Date();
     }
 
     if (isNaN(createdAt.getTime())) {
-      console.warn(`Invalid Date for document ${docId}, using current date as fallback`);
       createdAt = new Date();
     }
 
@@ -112,7 +110,7 @@ class OrderReportService {
     const filteredReceipts = this.applyItemFilters(receipts, filters);
 
     const orderReports: OrderListReport[] = filteredReceipts.map(receipt => {
-      const createdAt = this.getValidDate(receipt.createdAt, receipt.id);
+      const createdAt = this.getValidDate(receipt.createdAt?.toString(), receipt.id);
 
       // Tính tổng số lượng và tổng tiền trước giảm giá
       let quantity = 0;
@@ -123,11 +121,10 @@ class OrderReportService {
         // Tính giá trước giảm giá của sản phẩm
         let itemPriceBeforeDiscount = item.totalPrice;
         if (item.discount) {
-          console.log('item.discount', item.discount);
           
-          if (item.discount.type === DiscoundType.PERCENTANCE) {
+          if (item.discount.type === DiscountType.PERCENTANCE) {
             itemPriceBeforeDiscount = item.totalPrice / (1 - item.discount.value / 100);
-          } else if (item.discount.type === DiscoundType.VND) {
+          } else if (item.discount.type === DiscountType.VND) {
             itemPriceBeforeDiscount = item.totalPrice + item.discount.value;
           }
         }
@@ -137,14 +134,12 @@ class OrderReportService {
       // Tính giảm giá tổng
       let totalDiscount = 0;
       if (receipt.paymentInfo.discount) {
-        if (receipt.paymentInfo.discount.type === DiscoundType.PERCENTANCE) {
+        if (receipt.paymentInfo.discount.type === DiscountType.PERCENTANCE) {
           totalDiscount = (totalPriceBeforeDiscount * receipt.paymentInfo.discount.value) / 100;
-        } else if (receipt.paymentInfo.discount.type === DiscoundType.VND) {
+        } else if (receipt.paymentInfo.discount.type === DiscountType.VND) {
           totalDiscount = receipt.paymentInfo.discount.value;
         }
       }
-console.log('totalDiscount', totalDiscount);
-console.log('totalPriceBeforeDiscount', totalPriceBeforeDiscount);
 
       const totalPrice = totalPriceBeforeDiscount - totalDiscount;
       const vat = 0; // Không có dữ liệu VAT
@@ -216,9 +211,9 @@ console.log('totalPriceBeforeDiscount', totalPriceBeforeDiscount);
         // Tính giá trị niêm yết (trước giảm giá)
         let listedValue = item.totalPrice;
         if (item.discount) {
-          if (item.discount.type === DiscoundType.PERCENTANCE) {
+          if (item.discount.type === DiscountType.PERCENTANCE) {
             listedValue = item.totalPrice / (1 - item.discount.value / 100);
-          } else if (item.discount.type === DiscoundType.VND) {
+          } else if (item.discount.type === DiscountType.VND) {
             listedValue = item.totalPrice + item.discount.value;
           }
         }
@@ -226,7 +221,7 @@ console.log('totalPriceBeforeDiscount', totalPriceBeforeDiscount);
 
         productReport.receivedQuantity += 0; // Không có dữ liệu receivedQuantity
       }
-    }
+    }    
 
     const productReports: OrderByProductReport[] = Object.values(productMap).map(report => {
       report.discount = report.listedValue - report.orderedValue;
