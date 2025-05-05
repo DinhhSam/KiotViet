@@ -2,10 +2,8 @@ import * as XLSX from 'xlsx';
 import { setDocument, queryCollection, updateDocument, addDocument } from './firestoreService';
 import { Product } from 'firebase/types';
 import { InventoryTransaction, InventoryTransactionDraft, InventoryTransactionStatus, InventoryTransactionType } from 'firebase/types/inventory-transactions.ts';
-import COLLECTIONS from 'firebase/collectionNames';
 
 class InventoryService {
-  // Tạo mã phiếu tự động
   private async generateTransactionCode(type: InventoryTransactionType, itemIndex: number, branchId: string): Promise<string> {
     const prefix = type === InventoryTransactionType.TRANSFER
       ? 'CH'
@@ -17,11 +15,10 @@ class InventoryService {
       [{ field: 'type', operator: '==', value: type }]
     );
     const count = transactions.length + 1;
-    const baseCode = `${prefix}${count.toString().padStart(6, '0')}`; // e.g., CH000001
-    return `${baseCode}-${itemIndex}`; // e.g., CH000001-1, CH000001-2
+    const baseCode = `${prefix}${count.toString().padStart(6, '0')}`;
+    return `${baseCode}-${itemIndex}`;
   }
 
-  // Lấy thông tin sản phẩm
   private async getProduct(productId: string, branchId: string): Promise<Product> {
     const products = await queryCollection<Product>(
       `products/${branchId}/products`,
@@ -36,7 +33,6 @@ class InventoryService {
     return products[0];
   }
 
-  // Kiểm tra và cập nhật BranchInventories
   private async updateBranchInventory(
     branchId: string,
     productId: string,
@@ -84,7 +80,6 @@ class InventoryService {
     }
   }
 
-  // Tạo phiếu chuyển hàng (Lưu tạm hoặc Hoàn thành)
   async createTransfer(
     sourceBranchId: string,
     destinationBranchId: string,
@@ -93,15 +88,14 @@ class InventoryService {
     status: InventoryTransactionStatus
   ): Promise<string> {
     const createdAt = new Date();
-    const baseCode = await this.generateTransactionCode(InventoryTransactionType.TRANSFER, 0, sourceBranchId); // Lấy baseCode: "CH001-0"
-    const codePrefix = baseCode.split('-')[0]; // "CH001"
+    const baseCode = await this.generateTransactionCode(InventoryTransactionType.TRANSFER, 0, sourceBranchId);
+    const codePrefix = baseCode.split('-')[0];
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const product = await this.getProduct(item.productId, sourceBranchId);
 
-      // Tạo id với hậu tố
-      const docId = await this.generateTransactionCode(InventoryTransactionType.TRANSFER, i + 1, sourceBranchId); // e.g., CH001-1, CH001-2
+      const docId = await this.generateTransactionCode(InventoryTransactionType.TRANSFER, i + 1, sourceBranchId);
 
       const transaction = {
         id: docId,
@@ -116,10 +110,10 @@ class InventoryService {
         branchId: sourceBranchId,
         staffId,
         relatedBranchIds: [sourceBranchId, destinationBranchId],
-        status,
+        status: status === InventoryTransactionStatus.COMPLETED ? InventoryTransactionStatus.TRANSFERING : status,
+        isMismatched: false, // Mặc định không không khớp
       };
 
-      // Dùng setDocument để đặt id
       await setDocument(
         `inventoryTransactions/${sourceBranchId}/inventoryTransactions`,
         docId,
@@ -129,23 +123,26 @@ class InventoryService {
       if (status === InventoryTransactionStatus.COMPLETED) {
         await this.updateBranchInventory(sourceBranchId, item.productId, item.quantity, false);
         await this.updateBranchInventory(destinationBranchId, item.productId, item.quantity, true);
+        await updateDocument(
+          `inventoryTransactions/${sourceBranchId}/inventoryTransactions`,
+          docId,
+          { status: InventoryTransactionStatus.RECEIVED, updatedAt: new Date() }
+        );
       }
     }
 
-    return codePrefix; // Trả về "CH001" để hiển thị trên giao diện
+    return codePrefix;
   }
 
-  // Tạo phiếu kiểm kho (Lưu tạm hoặc Hoàn thành)
   async createStockCheck(
     branchId: string,
     staffId: string,
     items: InventoryTransactionDraft[],
     status: InventoryTransactionStatus
   ): Promise<string> {
-    
     const createdAt = new Date();
     const baseCode = await this.generateTransactionCode(InventoryTransactionType.CHECK, 0, branchId);
-    const codePrefix = baseCode.split('-')[0]; // "KK001"
+    const codePrefix = baseCode.split('-')[0];
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
@@ -212,17 +209,15 @@ class InventoryService {
     return codePrefix;
   }
 
-  // Tạo phiếu xuất hủy (Lưu tạm hoặc Hoàn thành)
   async createDestroy(
     branchId: string,
     staffId: string,
     items: InventoryTransactionDraft[],
     status: InventoryTransactionStatus
   ): Promise<string> {
-    
     const createdAt = new Date();
     const baseCode = await this.generateTransactionCode(InventoryTransactionType.DESTROY, 0, branchId);
-    const codePrefix = baseCode.split('-')[0]; // "XH001"
+    const codePrefix = baseCode.split('-')[0];
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
@@ -240,6 +235,7 @@ class InventoryService {
         type: InventoryTransactionType.DESTROY,
         branchId,
         staffId,
+        destroyerId: staffId, // Giả định người tạo cũng là người xuất hủy
         relatedBranchIds: [branchId],
         status,
         reason: item.reason,
@@ -259,23 +255,24 @@ class InventoryService {
     return codePrefix;
   }
 
-  // Hoàn thành phiếu (từ DRAFT thành COMPLETED)
   async completeTransaction(codePrefix: string, branchId: string): Promise<void> {
-    // Truy vấn các document có id bắt đầu bằng codePrefix (e.g., CH001-1, CH001-2)
     const transactions = await queryCollection<InventoryTransaction>(
       `inventoryTransactions/${branchId}/inventoryTransactions`,
       [
         { field: 'id', operator: '>=', value: `${codePrefix}-` },
         { field: 'id', operator: '<=', value: `${codePrefix}-\uf8ff` },
-        { field: 'status', operator: '==', value: InventoryTransactionStatus.DRAFT },
       ]
     );
 
-    if (!transactions.length) {
+    const draftTransactions = transactions.filter(
+      (transaction) => transaction.status === InventoryTransactionStatus.DRAFT
+    );
+
+    if (!draftTransactions.length) {
       throw new Error(`No draft transactions found for code ${codePrefix}`);
     }
 
-    for (const transaction of transactions) {
+    for (const transaction of draftTransactions) {
       if (transaction.type === InventoryTransactionType.TRANSFER) {
         await this.updateBranchInventory(
           transaction.sourceBranchId!,
@@ -288,6 +285,14 @@ class InventoryService {
           transaction.productId,
           transaction.quantity,
           true
+        );
+        await updateDocument(
+          `inventoryTransactions/${branchId}/inventoryTransactions`,
+          transaction.id,
+          {
+            status: InventoryTransactionStatus.RECEIVED,
+            updatedAt: new Date(),
+          }
         );
       } else if (transaction.type === InventoryTransactionType.CHECK) {
         const inventories = await queryCollection<BranchInventory>(
@@ -318,6 +323,14 @@ class InventoryService {
             }
           );
         }
+        await updateDocument(
+          `inventoryTransactions/${branchId}/inventoryTransactions`,
+          transaction.id,
+          {
+            status: InventoryTransactionStatus.COMPLETED,
+            updatedAt: new Date(),
+          }
+        );
       } else if (transaction.type === InventoryTransactionType.DESTROY) {
         await this.updateBranchInventory(
           transaction.branchId!,
@@ -325,20 +338,18 @@ class InventoryService {
           transaction.quantity,
           false
         );
+        await updateDocument(
+          `inventoryTransactions/${branchId}/inventoryTransactions`,
+          transaction.id,
+          {
+            status: InventoryTransactionStatus.COMPLETED,
+            updatedAt: new Date(),
+          }
+        );
       }
-
-      await updateDocument(
-        `inventoryTransactions/${branchId}/inventoryTransactions`,
-        transaction.id,
-        {
-          status: InventoryTransactionStatus.COMPLETED,
-          updatedAt: new Date(),
-        }
-      );
     }
   }
 
-  // Thêm sản phẩm từ file Excel
   async parseExcelFile(file: File, type: InventoryTransactionType, branchId: string): Promise<InventoryTransactionDraft[]> {
     const arrayBuffer = await file.arrayBuffer();
     const workbook = XLSX.read(arrayBuffer, { type: 'array' });
@@ -356,7 +367,7 @@ class InventoryService {
       const reason = row['Lý do'] || row['LyDo'] || undefined;
 
       if (!productId || quantity <= 0) {
-        continue; // Bỏ qua dòng không hợp lệ
+        continue;
       }
 
       const product = await this.getProduct(productId, branchId);
@@ -373,6 +384,144 @@ class InventoryService {
     }
 
     return items;
+  }
+
+  async getTransferTransactions(branchId: string): Promise<{ data: { id: string; createdAt: Date; updatedAt: Date; transferDate: Date; receiveDate?: Date; transferValue: number; receiveValue?: number; sourceBranchId: string; destinationBranchId: string; branchId: string; unitCost: number; status: InventoryTransactionStatus }[]; lastDoc: any }> {
+    const transactions = await queryCollection<InventoryTransaction>(
+      `inventoryTransactions/${branchId}/inventoryTransactions`,
+      [{ field: 'type', operator: '==', value: InventoryTransactionType.TRANSFER }]
+    );
+  
+    const transferData = transactions.map((transaction) => {
+      const transferValue = transaction.quantity * transaction.unitCost;
+      const receiveValue = transaction.status === InventoryTransactionStatus.RECEIVED ? transferValue : undefined;
+      const transferDate = transaction.createdAt;
+      const receiveDate = transaction.status === InventoryTransactionStatus.RECEIVED ? transaction.updatedAt : undefined;
+  
+      return {
+        id: transaction.id,
+        createdAt: transaction.createdAt,
+        updatedAt: transaction.updatedAt,
+        transferDate: transferDate,
+        receiveDate: receiveDate,
+        transferValue: transferValue,
+        branchId: transaction.branchId,
+        sourceBranchId: transaction.sourceBranchId!,
+        destinationBranchId: transaction.destinationBranchId!,
+        receiveValue: receiveValue,
+        unitCost: transaction.unitCost,
+        status: transaction.status,
+      };
+    });
+  
+    return { data: transferData, lastDoc: null };
+  }
+
+  async getStockCheckTransactions(branchId: string): Promise<{ data: { id: string; createdAt: Date; updatedAt: Date; stockBefore: number; stockAfter: number; discrepancy: number; reason: string; totalActual: number; branchId: string; increaseDiscrepancy: number; decreaseDiscrepancy: number }[]; lastDoc: any }> {
+    const transactions = await queryCollection<InventoryTransaction>(
+      `inventoryTransactions/${branchId}/inventoryTransactions`,
+      [{ field: 'type', operator: '==', value: InventoryTransactionType.CHECK }]
+    );
+
+    const stockCheckData = transactions.map((transaction) => {
+      const totalActual = (transaction.stockAfter || 0) * transaction.unitCost;
+      const increaseDiscrepancy = (transaction.discrepancy || 0) > 0 ? (transaction.discrepancy || 0) : 0;
+      const decreaseDiscrepancy = (transaction.discrepancy || 0) < 0 ? Math.abs((transaction.discrepancy || 0)) : 0;
+
+      return {
+        id: transaction.id,
+        createdAt: transaction.createdAt,
+        updatedAt: transaction.updatedAt,
+        stockBefore: transaction.stockBefore || 0,
+        stockAfter: transaction.stockAfter || 0,
+        discrepancy: transaction.discrepancy || 0,
+        reason: transaction.reason || '',
+        branchId: transaction.branchId,
+        totalActual: totalActual,
+        increaseDiscrepancy: increaseDiscrepancy,
+        decreaseDiscrepancy: decreaseDiscrepancy,
+      };
+    });
+
+    return { data: stockCheckData, lastDoc: null };
+  }
+
+  async getDestroyTransactions(branchId: string): Promise<{ data: { id: string; createdAt: Date; updatedAt: Date; totalValue: number; staffId: string; destroyerId: string; reason: string; branchId: string; status: InventoryTransactionStatus }[]; lastDoc: any }> {
+    const transactions = await queryCollection<InventoryTransaction>(
+      `inventoryTransactions/${branchId}/inventoryTransactions`,
+      [{ field: 'type', operator: '==', value: InventoryTransactionType.DESTROY }]
+    );
+
+    const destroyData = transactions.map((transaction) => ({
+      id: transaction.id,
+      createdAt: transaction.createdAt,
+      updatedAt: transaction.updatedAt,
+      totalValue: transaction.quantity * transaction.unitCost,
+      staffId: transaction.staffId || '',
+      destroyerId: transaction.destroyerId || '',
+      reason: transaction.reason || '',
+      branchId: transaction.branchId,
+      status: transaction.status,
+    }));
+
+    return { data: destroyData, lastDoc: null };
+  }
+
+  async filterTransactions(
+    branchId: string,
+    type: InventoryTransactionType,
+    filters: {
+      sourceBranchId?: string;
+      destinationBranchId?: string;
+      status?: InventoryTransactionStatus;
+      startDate?: Date;
+      endDate?: Date;
+      staffId?: string;
+      destroyerId?: string;
+      matchStatus?: 'ALL' | 'MISMATCH';
+    }
+  ): Promise<{ data: InventoryTransaction[]; lastDoc: any }> {
+    
+    const transactions = await queryCollection<InventoryTransaction>(
+      `inventoryTransactions/${branchId}/inventoryTransactions`,
+      [{ field: 'type', operator: '==', value: type }]
+    );
+
+    let filteredData = transactions;
+
+    if (filters.startDate || filters.endDate) {
+      const start = filters.startDate || new Date(0);
+      const end = filters.endDate || new Date();
+      filteredData = filteredData.filter((transaction) => {
+        const transactionDate = transaction.createdAt || transaction.updatedAt || new Date();
+        return transactionDate >= start && transactionDate <= end;
+      });
+    }
+
+    if (filters.status) {      
+      filteredData = filteredData.filter((transaction) => transaction.status === filters.status);
+    }
+
+    if (filters.staffId) {
+      filteredData = filteredData.filter((transaction) => transaction.staffId === filters.staffId);
+    }
+
+    if (filters.destroyerId) {
+      filteredData = filteredData.filter((transaction) => transaction.destroyerId === filters.destroyerId);
+    }
+
+    if (type === InventoryTransactionType.TRANSFER) {
+      if (filters.sourceBranchId) {
+        filteredData = filteredData.filter((transaction) => transaction.sourceBranchId === filters.sourceBranchId);
+      }
+      if (filters.destinationBranchId) {
+        filteredData = filteredData.filter((transaction) => transaction.destinationBranchId === filters.destinationBranchId);
+      }
+      if (filters.matchStatus === 'MISMATCH') {
+        filteredData = filteredData.filter((transaction) => transaction.isMismatched === true);
+      }
+    }    
+    return { data: filteredData, lastDoc: null };
   }
 }
 
