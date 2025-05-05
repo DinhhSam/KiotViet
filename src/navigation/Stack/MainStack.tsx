@@ -33,6 +33,7 @@ import OrderAnalysis from '@screens/main/OrderAnalysis';
 import CommodityAnalysis from '@screens/main/CommodityAnalysis';
 import CustomerAnalysis from '@screens/main/CustomerAnalysis';
 import FinancialAnalysis from '@screens/main/FinancialAnalysis';
+import { BranchManagementScreen } from '@screens/main/BranchManagement';
 
 
 
@@ -64,7 +65,7 @@ export type DrawerParamList = {
   [routes.FINANCIAL_ANALYSIS]: undefined;
   [routes.PAYMENT]: undefined;
   [routes.CASH_BOOK]: undefined
-
+  [routes.BRANCH_MANAGEMENT]: undefined;
 };
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -263,6 +264,10 @@ export const MainStack = () => {
         {/* <Drawer.Screen name={routes.USER_SCREEN} component={UserScreen} /> */}
 
         <Drawer.Screen name={routes.CASH_BOOK} component={CashBookScreen} />
+        <Drawer.Screen
+           name={routes.BRANCH_MANAGEMENT}
+           component={BranchManagementScreen}
+        />
       </Drawer.Navigator>
 
       <RightDrawerModal isVisible={isRightDrawerVisible} onClose={toggleRightDrawer} />

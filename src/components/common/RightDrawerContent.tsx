@@ -74,7 +74,7 @@ export const RightDrawerContent = ({
         break;
       case RightDrawerPressTypes.NAVIGATE_BRANCH_MANAGEMENT:
         console.log('Navigate to Branch Management (implementation needed)');
-        // navigation.navigate('BranchManagement'); // Thay thế khi có màn hình
+        navigation.navigate(routes.BRANCH_MANAGEMENT);
         break;
       case RightDrawerPressTypes.NAVIGATE_ACTION_HISTORY:
         console.log('Navigate to Action History (implementation needed)');
