@@ -46,6 +46,7 @@ export interface Customer {
   updatedBy?: string;
 
   totalPurchases?: number;
+  debt?: number;
 }
 
 export interface CustomerFilter {
@@ -67,4 +68,6 @@ export interface CustomerFilter {
   province?: string;
   district?: string;
   status?: boolean;
+  currentDebtFrom?: number;
+  currentDebtTo?: number;
 }

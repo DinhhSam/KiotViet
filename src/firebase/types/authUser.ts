@@ -1,3 +1,5 @@
+import { User } from './user';
+
 export interface AuthUser {
   id: string;
   name: string | null;
@@ -8,4 +10,9 @@ export interface AuthUser {
 
 export interface AuthToken {
   accessToken: string;
+}
+
+export interface UpdateUserData extends Partial<User> {
+  currentPassword?: string;
+  newPassword?: string;
 }

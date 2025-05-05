@@ -1,5 +1,3 @@
-// src/screens/main/ListOfGoods/components/renderRowDetail.tsx
-
 import React from 'react';
 import { TouchableOpacity, ScrollView } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
@@ -15,12 +13,31 @@ interface InfoRowProps {
   value: any;
 }
 
-const InfoRow = ({ label, value }: InfoRowProps) => (
-  <Block className="flex-row justify-between mb-2">
-    <Text type="regular14" className="text-gray-600">{label}</Text>
-    <Text type="regular14" className="text-gray-800">{value ?? '--'}</Text>
-  </Block>
-);
+const InfoRow = ({ label, value }: InfoRowProps) => {
+  // Chuyển đổi object thành string nếu cần
+  const formatValue = (val: any) => {
+    if (val === null || val === undefined) return '--';
+    if (typeof val === 'object') {
+      if ('name' in val) return val.name || '--';
+      if ('current' in val || 'minStock' in val || 'maxStock' in val) {
+        return JSON.stringify(val); // Hoặc format cụ thể hơn nếu cần
+      }
+      return JSON.stringify(val); // Fallback để tránh crash
+    }
+    return val.toString();
+  };
+
+  return (
+    <Block className="mb-2 flex-row justify-between">
+      <Text type="regular14" className="text-gray-600">
+        {label}
+      </Text>
+      <Text type="regular14" className="text-gray-800">
+        {formatValue(value)}
+      </Text>
+    </Block>
+  );
+};
 
 const formatDate = (date?: Timestamp | Date) => {
   if (!date) return '--';
@@ -37,21 +54,24 @@ const ProductDetail = ({ row }: { row: Product }) => {
   const handleCopy = () => Alert.alert('Sao chép', `Sao chép sản phẩm ${row.id}`);
   const handleCancel = () => Alert.alert('Hủy bỏ', `Hủy bỏ sản phẩm ${row.id}`);
 
+  // Log dữ liệu row để kiểm tra
+  console.log('Dữ liệu sản phẩm row:', row);
+
   return (
     <ScrollView className="bg-white">
       <Block className="p-4">
-        <Text type="bold16" className="mb-4">Chi tiết sản phẩm</Text>
+        <Text type="bold16" className="mb-4">
+          Chi tiết sản phẩm
+        </Text>
 
         <InfoRow label="Mã sản phẩm" value={row.id} />
         <InfoRow label="Tên sản phẩm" value={row.name} />
         <InfoRow label="Loại sản phẩm" value={row.type} />
-        <InfoRow label="Nhóm hàng" value={row.group?.name} />       
-        <InfoRow label="Thương hiệu" value={row.brand?.name} />       
-
-        <InfoRow label="Vị trí" value={row.location?.name} />         
+        <InfoRow label="Nhóm hàng" value={row.group?.name} />
+        <InfoRow label="Thương hiệu" value={row.brand?.name} />
+        <InfoRow label="Vị trí" value={row.location?.name} />
         <InfoRow label="Giá vốn" value={row.costPrice?.toLocaleString()} />
         <InfoRow label="Giá bán" value={row.sellingPrice?.toLocaleString()} />
-
         <InfoRow
           label="Hoa hồng"
           value={
@@ -73,11 +93,17 @@ const ProductDetail = ({ row }: { row: Product }) => {
         {/* Nếu là combo, show thêm danh sách itemDetails */}
         {row.itemDetails?.length > 0 && (
           <>
-            <Text type="bold16" className="mt-4 mb-2">Danh sách sản phẩm con</Text>
+            <Text type="bold16" className="mb-2 mt-4">
+              Danh sách sản phẩm con
+            </Text>
             {row.itemDetails.map((it, idx) => (
-              <Block key={idx} className="flex-row justify-between mb-1">
-                <Text type="regular14" className="text-gray-800">{it.id}</Text>
-                <Text type="regular14" className="text-gray-800">{it.quantity}</Text>
+              <Block key={idx} className="mb-1 flex-row justify-between">
+                <Text type="regular14" className="text-gray-800">
+                  {it.id}
+                </Text>
+                <Text type="regular14" className="text-gray-800">
+                  {it.quantity}
+                </Text>
               </Block>
             ))}
           </>
@@ -86,29 +112,53 @@ const ProductDetail = ({ row }: { row: Product }) => {
 
       {/* Các nút hành động */}
       <Block className="px-4 pb-4">
-        <TouchableOpacity onPress={handleUpdate} className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2">
+        <TouchableOpacity
+          onPress={handleUpdate}
+          className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2">
           <AntDesign name="edit" size={16} color="#fff" />
-          <Text className="ml-2 text-white" type="bold14">Cập nhật</Text>
+          <Text className="ml-2 text-white" type="bold14">
+            Cập nhật
+          </Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleSave} className="mb-2 flex-row items-center justify-center rounded bg-blue-500 py-2">
+        <TouchableOpacity
+          onPress={handleSave}
+          className="mb-2 flex-row items-center justify-center rounded bg-blue-500 py-2">
           <AntDesign name="save" size={16} color="#fff" />
-          <Text className="ml-2 text-white" type="bold14">Lưu</Text>
+          <Text className="ml-2 text-white" type="bold14">
+            Lưu
+          </Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleReturn} className="mb-2 flex-row items-center justify-center rounded bg-orange-500 py-2">
+        <TouchableOpacity
+          onPress={handleReturn}
+          className="mb-2 flex-row items-center justify-center rounded bg-orange-500 py-2">
           <AntDesign name="retweet" size={16} color="#fff" />
-          <Text className="ml-2 text-white" type="bold14">Trả hàng</Text>
+          <Text className="ml-2 text-white" type="bold14">
+            Trả hàng
+          </Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handlePrint} className="mb-2 flex-row items-center justify-center rounded bg-gray-700 py-2">
+        <TouchableOpacity
+          onPress={handlePrint}
+          className="mb-2 flex-row items-center justify-center rounded bg-gray-700 py-2">
           <MaterialCommunityIcons name="printer" size={16} color="#fff" />
-          <Text className="ml-2 text-white" type="bold14">In</Text>
+          <Text className="ml-2 text-white" type="bold14">
+            In
+          </Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleCopy} className="mb-2 flex-row items-center justify-center rounded bg-purple-500 py-2">
+        <TouchableOpacity
+          onPress={handleCopy}
+          className="mb-2 flex-row items-center justify-center rounded bg-purple-500 py-2">
           <FontAwesome6 name="copy" size={16} color="#fff" />
-          <Text className="ml-2 text-white" type="bold14">Sao chép</Text>
+          <Text className="ml-2 text-white" type="bold14">
+            Sao chép
+          </Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleCancel} className="flex-row items-center justify-center rounded bg-red-500 py-2">
+        <TouchableOpacity
+          onPress={handleCancel}
+          className="flex-row items-center justify-center rounded bg-red-500 py-2">
           <AntDesign name="close" size={16} color="#fff" />
-          <Text className="ml-2 text-white" type="bold14">Hủy bỏ</Text>
+          <Text className="ml-2 text-white" type="bold14">
+            Hủy bỏ
+          </Text>
         </TouchableOpacity>
       </Block>
     </ScrollView>

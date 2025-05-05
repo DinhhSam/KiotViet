@@ -4,12 +4,12 @@ import ProductHeader from './components/ProductHeader';
 import ProductDetail from './components/renderRowDetail';
 import { Product } from 'firebase/types';
 import { useState, useEffect, useMemo } from 'react';
-import productService from 'firebase/service/productService'; // Không dùng useSelector nữa
+import productService from 'firebase/service/productService';
+import { useAppSelector } from '@hooks';
 
 export const ListOfGoods = () => {
-
-  const branchId = 'branch10'; // ✅ Hardcode branchId
-
+  const authState = useAppSelector((state) => state.root?.auth);
+  const branchId = authState?.user?.branch; // Lấy branchId từ auth reducer
 
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -31,10 +31,23 @@ export const ListOfGoods = () => {
 
   useEffect(() => {
     const fetchProducts = async () => {
+      if (!branchId) {
+        setError('Không tìm thấy branchId trong thông tin người dùng');
+        return;
+      }
+
+      console.log('Giá trị branchId từ auth reducer:', branchId); // Log giá trị branchId
+
       setLoading(true);
       try {
         const fetchedProducts = await productService.getAllProducts(branchId);
         console.log('Danh sách sản phẩm:', fetchedProducts);
+
+        if (fetchedProducts.length === 0) {
+          setError(`Không tìm thấy sản phẩm cho chi nhánh: ${branchId}`);
+          setProducts([]);
+          return;
+        }
 
         const validProducts = fetchedProducts.map((product) => ({
           ...product,
@@ -52,7 +65,7 @@ export const ListOfGoods = () => {
     };
 
     fetchProducts();
-  }, []);
+  }, [branchId]);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
@@ -78,9 +91,9 @@ export const ListOfGoods = () => {
     let updatedProducts = [...products];
 
     if (sortState.star === 'asc') {
-      updatedProducts.sort((a, b) => a.id.localeCompare(b.id));
+      updatedProducts.sort((a, b) => (a.star || 0) - (b.star || 0));
     } else if (sortState.star === 'desc') {
-      updatedProducts.sort((a, b) => b.id.localeCompare(a.id));
+      updatedProducts.sort((a, b) => (b.star || 0) - (a.star || 0));
     } else if (sortState.star === 'favoritesFirst') {
       updatedProducts.sort((a, b) => {
         const aIsFavorite = favorites.includes(a.id) ? -1 : 1;
@@ -124,6 +137,16 @@ export const ListOfGoods = () => {
     console.log('Chi tiết sản phẩm:', row.id);
     return <ProductDetail row={row} />;
   };
+
+  if (!branchId) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14" className="text-red-500">
+          Không tìm thấy branchId trong thông tin người dùng
+        </Text>
+      </Block>
+    );
+  }
 
   if (loading) {
     return (

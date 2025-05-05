@@ -4,7 +4,8 @@ import { getCollection, getDocumentById, setDocument, updateDocument, deleteDocu
 import { AppError } from '../exceptions/customException';
 import { ErrorCode } from '../exceptions/errorCode';
 import { serverTimestamp } from '@react-native-firebase/firestore';
-import { hashPassword } from 'firebase/utils/hashPassword ';
+import { hashPassword, verifyPassword } from 'firebase/utils/hashPassword ';
+import { UpdateUserData } from 'firebase/types/authUser';
 
 // Tạo người dùng mới
 export const createUser = async (user: User): Promise<{ success: true } | AppError> => {
@@ -30,7 +31,7 @@ export const createUser = async (user: User): Promise<{ success: true } | AppErr
     // Hash mật khẩu trước khi lưu
     let hashedPassword = '';
     if (user.password) {
-      hashedPassword = hashPassword(user.password);
+      hashedPassword = hashPassword(user.password); 
     }
 
     // Thêm thông tin thời gian tạo và mật khẩu đã mã hóa
@@ -55,10 +56,11 @@ export const createUser = async (user: User): Promise<{ success: true } | AppErr
 
 // Cập nhật thông tin người dùng (bao gồm mật khẩu nếu có)
 export const updateUser = async (
-  username: string,
-  updatedData: Partial<User> & { currentPassword?: string; newPassword?: string }
+  username : string,
+  updatedData: UpdateUserData
 ): Promise<{ success: true } | AppError> => {
   try {
+    console.log('dataToUpdate', updatedData);
 
     const existingUser = await getDocumentById<User>(COLLECTIONS.USERS, username);
     if (!existingUser) {
@@ -67,16 +69,17 @@ export const updateUser = async (
         code: ErrorCode.USER_NOT_FOUND,
       };
     }
+    const { currentPassword, newPassword, ...rest } = updatedData;
+    let dataToUpdate = { ...rest };
 
     // Nếu có yêu cầu đổi mật khẩu
     if (updatedData.currentPassword && updatedData.newPassword) {
       console.log('currentPassword:', updatedData.currentPassword);
       console.log('newPassword:', updatedData.newPassword);
-      
-      const currentHashed = hashPassword(updatedData.currentPassword);
 
-      // So sánh mật khẩu cũ (đã mã hóa)
-      if (currentHashed !== existingUser.password) {
+      // So sánh mật khẩu cũ
+      const isValid = verifyPassword(updatedData.currentPassword, existingUser.password ?? '');
+      if (!isValid) {
         return {
           success: false,
           code: ErrorCode.INVALID_CURRENT_PASSWORD,
@@ -84,12 +87,13 @@ export const updateUser = async (
       }
 
       // Gán mật khẩu mới (sau khi hash)
-      updatedData.password = hashPassword(updatedData.newPassword);
+      dataToUpdate = {
+        ...dataToUpdate,
+        password: hashPassword(updatedData.newPassword),
+      };
     }
 
     // Xóa các trường không cần lưu
-    const { currentPassword, newPassword, ...dataToUpdate } = updatedData;
-
     const updatedDataWithTimestamp = {
       ...dataToUpdate,
       updatedAt: serverTimestamp(),
@@ -106,7 +110,6 @@ export const updateUser = async (
     };
   }
 };
-
 // Xóa người dùng
 export const deleteUser = async (username: string): Promise<void | AppError> => {
     try {
