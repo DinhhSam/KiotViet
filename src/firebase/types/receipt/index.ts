@@ -1,4 +1,4 @@
-import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import { FirebaseFirestoreTypes, Timestamp } from '@react-native-firebase/firestore';
 import { FieldValue } from 'firebase/firestore';
 
 export enum PaymentMethod { // phương thức thanh toán
@@ -14,7 +14,7 @@ export enum SaleType { // loại hoá đơn
 }
 
 export enum DiscountType { // loại giảm giá
-  PERCENT = 'percent',
+  PERCENTANCE = 'percent',
   VND = 'VND',
 }
 
@@ -33,6 +33,7 @@ export enum ReceiptStatus { // trạng thái hoá đơn
 export interface ReceiptItem {
   // thông tin sản phẩm
   productId: string;
+  productName: string;
   quantity: number;
   totalPrice: number;
   notes?: string;
@@ -41,7 +42,7 @@ export interface ReceiptItem {
 
 export interface Receipt {
   customerId?: string;
-  id?: string; // auto generated
+  id: string; // auto generated
   branchId: string; // chi nhánh
 
   items: ReceiptItem[]; // danh sách sản phẩm
@@ -54,9 +55,11 @@ export interface Receipt {
   };
 
   noted?: string;
-  createdAt?: Date | FirebaseFirestoreTypes.Timestamp | FieldValue;
-  updatedAt?: Date | FirebaseFirestoreTypes.Timestamp | FieldValue;
-  returnedAt?: Date | FirebaseFirestoreTypes.Timestamp | FieldValue;
+  createdAt?: Date | Timestamp | FieldValue;
+  updatedAt?: Date | Timestamp | FieldValue;
+  createdBy?: string;
+  updatedBy?: string;
+  returnedAt?: Date | Timestamp | FieldValue;
   staffId: string;
   chanelId: string;
   status?: ReceiptStatus;

@@ -1,12 +1,11 @@
-import { collection, getDocs, query, Timestamp, where } from '@react-native-firebase/firestore';
+import { collection, FirebaseFirestoreTypes, getDocs, query, Timestamp, where } from '@react-native-firebase/firestore';
 import { db } from 'firebase/config/firebase';
-import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
-import { DiscoundType, Receipt } from 'firebase/types/receipt';
+import { DiscountType, Receipt } from 'firebase/types/receipt';
 import { SalesReportConcern, ReportFilters, TimeSalesReport, InvoiceProfitReport, DiscountReport, InvoiceReturnReport, EmployeeSalesReport, BranchSalesReport } from './type';
 
 class SalesReportService {
   // Chuyển đổi và chuẩn hóa ngày tháng
-  private getValidDate(value: Timestamp | Date | string | undefined, docId: string): Date {
+  private getValidDate(value:  FirebaseFirestoreTypes.Timestamp | Timestamp | Date | string | undefined, docId: string): Date {
     let createdAt: Date;
     if (value instanceof Timestamp) {
       createdAt = value.toDate();
@@ -15,12 +14,10 @@ class SalesReportService {
     } else if (typeof value === 'string') {
       createdAt = new Date(value);
     } else {
-      console.warn(`Invalid createdAt for document ${docId}: ${value}`);
       createdAt = new Date();
     }
 
     if (isNaN(createdAt.getTime())) {
-      console.warn(`Invalid Date for document ${docId}, using current date as fallback`);
       createdAt = new Date();
     }
 
@@ -73,7 +70,6 @@ class SalesReportService {
 
     const { queryParams } = this.getQueryParams(filters);
     const { branchId, concern } = filters;
-console.log('concern', concern);
 
     try {
       switch (concern) {
@@ -101,10 +97,15 @@ console.log('concern', concern);
   // Báo cáo bán hàng theo thời gian
   private async getTimeSalesReport(branchId: string, queryParams: { field: string; operator: string; value: any }[]): Promise<TimeSalesReport[]> {
     const receipts: Receipt[] = [];
-    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
+    // Lấy các hóa đơn PAID
+    const receiptQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: 'paid' },
+    ];
+    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, receiptQueryParams));
     for (const doc of receiptSnap.docs) {
       const receipt = doc.data() as Receipt;
-      receipts.push({ ...receipt, id: doc.id });
+      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id) });
     }
 
     const timeMap: { [key: string]: TimeSalesReport } = {};
@@ -112,7 +113,7 @@ console.log('concern', concern);
 
     for (const receipt of receipts) {
       receiptIds.push(receipt.id);
-      const date = this.getValidDate(receipt.createdAt, receipt.id).toISOString().split('T')[0];
+      const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
       if (!timeMap[date]) {
         timeMap[date] = {
           time: date,
@@ -124,22 +125,22 @@ console.log('concern', concern);
       timeMap[date].revenue += Math.max(0, receipt.paymentInfo.total || 0);
     }
 
-    if (receiptIds.length) {
-      const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/return`, [
-        { field: 'id', operator: 'in', value: receiptIds },
-      ]));
+    // Lấy các hóa đơn RETURNED
+    const returnQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: 'returned' },
+    ];
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+    const returns: Receipt[] = [];
+    for (const doc of returnsSnap.docs) {
+      const returnData = doc.data() as Receipt;
+      returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt?.toString(), doc.id) });
+    }
 
-      const returns: Receipt[] = [];
-      for (const doc of returnsSnap.docs) {
-        const returnData = doc.data() as Receipt;
-        returns.push({ ...returnData, id: doc.id });
-      }
-
-      for (const returnData of returns) {
-        const date = this.getValidDate(returnData.createdAt, returnData.id).toISOString().split('T')[0];
-        if (timeMap[date]) {
-          timeMap[date].returnAmount += Math.max(0, returnData.paymentInfo.total || 0);
-        }
+    for (const returnData of returns) {
+      const date = this.getValidDate(returnData.createdAt?.toString(), returnData.id).toISOString().split('T')[0];
+      if (timeMap[date]) {
+        timeMap[date].returnAmount += Math.max(0, returnData.paymentInfo.total || 0);
       }
     }
 
@@ -153,16 +154,21 @@ console.log('concern', concern);
   // Báo cáo lợi nhuận theo hóa đơn
   private async getInvoiceProfitReport(branchId: string, queryParams: { field: string; operator: string; value: any }[]): Promise<InvoiceProfitReport[]> {
     const receipts: Receipt[] = [];
-    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
+    // Lấy các hóa đơn PAID
+    const receiptQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: 'paid' },
+    ];
+    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, receiptQueryParams));
     for (const doc of receiptSnap.docs) {
       const receipt = doc.data() as Receipt;
-      receipts.push({ ...receipt, id: doc.id });
+      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id) });
     }
 
     const profitMap: { [key: string]: InvoiceProfitReport } = {};
 
     for (const receipt of receipts) {
-      const date = this.getValidDate(receipt.createdAt, receipt.id).toISOString().split('T')[0];
+      const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
 
       if (!profitMap[date]) {
         profitMap[date] = {
@@ -177,15 +183,15 @@ console.log('concern', concern);
 
       let totalAmount = 0;
       for (const item of receipt.items || []) {
-        let itemPriceBeforeDiscount = item.totalPrice;
+        let itemPriceBeforeDiscount = item.totalPrice || 0;
         if (item.discount) {
           const discountValue = Math.max(0, item.discount.value || 0);
-          if (item.discount.type === DiscoundType.PERCENTANCE) {
+          if (item.discount.type === DiscountType.PERCENTANCE) {
             const discountPercentage = Math.min(Math.max(discountValue, 0), 100);
             if (discountPercentage < 100) {
               itemPriceBeforeDiscount = item.totalPrice / (1 - discountPercentage / 100);
             }
-          } else if (item.discount.type === DiscoundType.VND) {
+          } else if (item.discount.type === DiscountType.VND) {
             itemPriceBeforeDiscount = item.totalPrice + discountValue;
           }
         }
@@ -195,10 +201,10 @@ console.log('concern', concern);
       let totalDiscount = 0;
       if (receipt.paymentInfo.discount) {
         const discountValue = Math.max(0, receipt.paymentInfo.discount.value || 0);
-        if (receipt.paymentInfo.discount.type === DiscoundType.PERCENTANCE) {
+        if (receipt.paymentInfo.discount.type === DiscountType.PERCENTANCE) {
           const discountPercentage = Math.min(Math.max(discountValue, 0), 100);
           totalDiscount = (totalAmount * discountPercentage) / 100;
-        } else if (receipt.paymentInfo.discount.type === DiscoundType.VND) {
+        } else if (receipt.paymentInfo.discount.type === DiscountType.VND) {
           totalDiscount = discountValue;
         }
       }
@@ -226,16 +232,21 @@ console.log('concern', concern);
   // Báo cáo tổng hợp giảm giá hóa đơn
   private async getDiscountReport(branchId: string, queryParams: { field: string; operator: string; value: any }[]): Promise<DiscountReport[]> {
     const receipts: Receipt[] = [];
-    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
+    // Lấy các hóa đơn PAID
+    const receiptQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: 'paid' },
+    ];
+    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, receiptQueryParams));
     for (const doc of receiptSnap.docs) {
       const receipt = doc.data() as Receipt;
-      receipts.push({ ...receipt, id: doc.id });
+      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id) });
     }
 
     const discountMap: { [key: string]: DiscountReport } = {};
 
     for (const receipt of receipts) {
-      const date = this.getValidDate(receipt.createdAt, receipt.id).toISOString().split('T')[0];
+      const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
 
       if (!discountMap[date]) {
         discountMap[date] = {
@@ -257,17 +268,21 @@ console.log('concern', concern);
   // Báo cáo trả hàng theo hóa đơn
   private async getInvoiceReturnReport(branchId: string, queryParams: { field: string; operator: string; value: any }[]): Promise<InvoiceReturnReport[]> {
     const returns: Receipt[] = [];
-    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/return`, queryParams));
+    // Lấy các hóa đơn RETURNED
+    const returnQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: 'returned' },
+    ];
+    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
     for (const doc of returnSnap.docs) {
       const returnData = doc.data() as Receipt;
-      returns.push({ ...returnData, id: doc.id });
+      returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt?.toString(), doc.id) });
     }
 
     const returnMap: { [key: string]: InvoiceReturnReport } = {};
 
     for (const returnData of returns) {
-      const date = this.getValidDate(returnData.createdAt, returnData.id).toISOString().split('T')[0];
-
+      const date = this.getValidDate(returnData.createdAt?.toString(), returnData.id).toISOString().split('T')[0];
       if (!returnMap[date]) {
         returnMap[date] = {
           date,
@@ -286,11 +301,16 @@ console.log('concern', concern);
   // Báo cáo bán hàng theo nhân viên
   private async getEmployeeSalesReport(branchId: string, queryParams: { field: string; operator: string; value: any }[]): Promise<EmployeeSalesReport[]> {
     const receipts: Receipt[] = [];
-    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
+    // Lấy các hóa đơn PAID
+    const receiptQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: 'paid' },
+    ];
+    const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, receiptQueryParams));
     
     for (const doc of receiptSnap.docs) {
       const receipt = doc.data() as Receipt;
-      receipts.push({ ...receipt, id: doc.id });
+      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id) });
     }
 
     const employeeMap: { [key: string]: EmployeeSalesReport } = {};
@@ -313,27 +333,26 @@ console.log('concern', concern);
           netRevenue: 0,
         };
       }
-      console.log('11111');
 
       employeeMap[employeeId].revenue += Math.max(0, receipt.paymentInfo.total || 0);
     }
 
-    if (receiptIds.length) {
-      const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/return`, [
-        { field: 'id', operator: 'in', value: receiptIds },
-      ]));
+    // Lấy các hóa đơn RETURNED
+    const returnQueryParams = [
+      ...queryParams,
+      { field: 'status', operator: '==', value: 'returned' },
+    ];
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+    const returns: Receipt[] = [];
+    for (const doc of returnsSnap.docs) {
+      const returnData = doc.data() as Receipt;
+      returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt?.toString(), doc.id) });
+    }
 
-      const returns: Receipt[] = [];
-      for (const doc of returnsSnap.docs) {
-        const returnData = doc.data() as Receipt;
-        returns.push({ ...returnData, id: doc.id });
-      }
-
-      for (const returnData of returns) {
-        const employeeId = returnData.staffId;
-        if (employeeMap[employeeId]) {
-          employeeMap[employeeId].returnAmount += Math.max(0, returnData.paymentInfo.total || 0);
-        }
+    for (const returnData of returns) {
+      const employeeId = returnData.staffId || '';
+      if (employeeMap[employeeId]) {
+        employeeMap[employeeId].returnAmount += Math.max(0, returnData.paymentInfo.total || 0);
       }
     }
 
@@ -357,10 +376,15 @@ console.log('concern', concern);
 
     for (const branch of branches) {
       const receipts: Receipt[] = [];
-      const receiptSnap = await getDocs(this.buildQuery(`receipts/${branch.id}/receipts`, queryParams));
+      // Lấy các hóa đơn PAID
+      const receiptQueryParams = [
+        ...queryParams,
+        { field: 'status', operator: '==', value: 'paid' },
+      ];
+      const receiptSnap = await getDocs(this.buildQuery(`receipts/${branch.id}/receipts`, receiptQueryParams));
       for (const doc of receiptSnap.docs) {
         const receipt = doc.data() as Receipt;
-        receipts.push({ ...receipt, id: doc.id });
+        receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id) });
       }
 
       let revenue = 0;
@@ -372,20 +396,20 @@ console.log('concern', concern);
       }
 
       let returnAmount = 0;
-      if (receiptIds.length) {
-        const returnsSnap = await getDocs(this.buildQuery(`receipts/${branch.id}/return`, [
-          { field: 'id', operator: 'in', value: receiptIds },
-        ]));
+      // Lấy các hóa đơn RETURNED
+      const returnQueryParams = [
+        ...queryParams,
+        { field: 'status', operator: '==', value: 'returned' },
+      ];
+      const returnsSnap = await getDocs(this.buildQuery(`receipts/${branch.id}/receipts`, returnQueryParams));
+      const returns: Receipt[] = [];
+      for (const doc of returnsSnap.docs) {
+        const returnData = doc.data() as Receipt;
+        returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt?.toString(), doc.id) });
+      }
 
-        const returns: Receipt[] = [];
-        for (const doc of returnsSnap.docs) {
-          const returnData = doc.data() as Receipt;
-          returns.push({ ...returnData, id: doc.id });
-        }
-
-        for (const returnData of returns) {
-          returnAmount += Math.max(0, returnData.paymentInfo.total || 0);
-        }
+      for (const returnData of returns) {
+        returnAmount += Math.max(0, returnData.paymentInfo.total || 0);
       }
 
       const netRevenue = revenue - returnAmount;
