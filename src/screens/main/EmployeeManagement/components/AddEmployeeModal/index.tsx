@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Modal, Block, Text, Button } from '@components';
 import { colors } from '@themes';
 import { EmployeeFormData } from '../../types/EmployeeTypes';
-import { EmployeeInfoTab } from './EmployeeInfoTab';
+import { EmployeeInfoTab } from './EmployeeinfoTab';
 import { EmployeeSalaryTab } from './EmployeeSalaryTab';
 
 interface AddEmployeeModalProps {
@@ -21,18 +21,25 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'info' | 'salary'>('info');
   const [formData, setFormData] = useState<EmployeeFormData>({
+    employeeCode: '', // Thêm nếu chưa có
     phoneNumber: '',
     fullName: '',
-    payingBranch: 'THANH TRUNG',
-    workingBranches: ['Tất cả chi nhánh', 'THANH TRUNG'],
+    payingBranch: 'THANH TRUNG', // Hoặc '' nếu muốn trống ban đầu
     startDate: '',
-    department: null,
-    position: null,
-    loginAccount: null,
+    department: '', // Dùng chuỗi rỗng thay vì null cho TextField
+    position: '',   // Dùng chuỗi rỗng thay vì null cho TextField
+    loginAccount: '', // Dùng chuỗi rỗng thay vì null cho TextField
     note: '',
     idCard: '',
     birthday: '',
-    gender: null,
+    gender: null, // Giữ null hoặc dùng giá trị mặc định như 'Nam', 'Nữ'
+    address: '', // Thêm nếu chưa có (dựa trên TextField trong code UI)
+    email: '', // Thêm nếu chưa có (dựa trên TextField trong code UI)
+    facebook: '', // Thêm nếu chưa có (dựa trên TextField trong code UI)
+
+    // --- Bổ sung các trường còn thiếu ---
+    area: '',      // Thêm trường Khu vực
+    ward: '',      // Thêm trường Phường xã
   });
   const [showMoreInfo, setShowMoreInfo] = useState(false);
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
@@ -188,7 +195,6 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
             <EmployeeInfoTab
               formData={formData}
               handleInputChange={handleInputChange}
-              handleRemoveWorkingBranch={handleRemoveWorkingBranch}
               avatarUri={avatarUri}
               handleChoosePhoto={handleChoosePhoto}
             />
