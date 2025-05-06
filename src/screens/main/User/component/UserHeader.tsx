@@ -10,6 +10,8 @@ import ExportExcel from './ExportExcelButton';
 import ImportExcel from './ImportExcel';
 import FilterModal from './FilterModal';
 import AddUserModal from './AddUserModal';
+import CustomerService from '../../../../firebase/service/customerService';
+import { useAppSelector } from '@hooks';
 
 interface Customer {
   id: string;
@@ -44,93 +46,76 @@ interface UserHeaderProps {
 }
 
 const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [originalProducts, setOriginalProducts] = useState<Customer[]>(products);
   const [showMenu, setShowMenu] = useState(false);
   const [showFile, setShowFile] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showAddUserModal, setShowAddUserModal] = useState(false);
-  const [searchKeyword, setSearchKeyword] = useState('');
-  const [originalProducts, setOriginalProducts] = useState<Customer[]>(products);
+  const [buttonLayouts, setButtonLayouts] = useState<{ [key: string]: any }>({});
 
-  const [addButtonLayout, setAddButtonLayout] = useState({ x: 0, y: 0, width: 0, height: 0 });
-  const [fileButtonLayout, setFileButtonLayout] = useState({ x: 0, y: 0, width: 0, height: 0 });
+  const user = useAppSelector((state) => state.root.auth.user);
+  const branchId = user?.branch;
+  const userId = user?.username;
 
-  // ✅ Chỉ cập nhật originalProducts khi không đang search
   useEffect(() => {
-    if (!searchKeyword.trim()) {
-      setOriginalProducts(products);
-    }
-  }, [products, searchKeyword]);
+    console.log('👤 User từ Redux:', user);
+  }, [user]);
 
   useEffect(() => {
     if (!searchKeyword.trim()) {
       setProducts(originalProducts);
     } else {
       const keyword = searchKeyword.toLowerCase();
-      const filtered = originalProducts
-        .map((item) => {
-          let score = 0;
-          if (item.name.toLowerCase().includes(keyword)) score += 10;
-          if (item.phone.includes(keyword)) score += 8;
-          if (item.id.toLowerCase().includes(keyword)) score += 6;
-          return { ...item, score };
-        })
-        .filter(item => item.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map(({ score, ...rest }) => rest);
-
+      const filtered = originalProducts.filter(item =>
+        item.name.toLowerCase().includes(keyword) ||
+        item.phone.includes(keyword) ||
+        item.id.toLowerCase().includes(keyword)
+      );
       setProducts(filtered);
     }
-  }, [searchKeyword]);
+  }, [searchKeyword, originalProducts]);
 
-  const handleApplyFilter = (filters: any) => {
-    const scoredProducts = originalProducts.map(product => {
-      let score = 0;
-      if (filters.name && product.name?.toLowerCase().includes(filters.name.toLowerCase())) score += 10;
-      if (filters.phone && product.phone?.includes(filters.phone)) score += 8;
-      if (filters.address && product.address?.toLowerCase().includes(filters.address.toLowerCase())) score += 7;
-      if (filters.group && product.group === filters.group) score += 5;
-      if (filters.gender && product.gender === filters.gender) score += 5;
-      if (filters.area && product.area?.toLowerCase().includes(filters.area.toLowerCase())) score += 5;
-      if (filters.userCreator && product.createdBy?.toLowerCase().includes(filters.userCreator.toLowerCase())) score += 4;
-      if (filters.totalSales && Number(product.totalSales) >= Number(filters.totalSales)) score += 3;
-      if (filters.currentDebt && Number(product.debt) >= Number(filters.currentDebt)) score += 3;
+  const handleApplyFilter = async (filters: any) => {
+    if (!branchId || !userId) {
+      console.warn('❗ Thiếu thông tin branchId hoặc userId');
+      return;
+    }
 
-      const createdAt = new Date(product.createdAt);
-      const dob = new Date(product.dob);
-      const lastTrans = new Date(product.lastTransaction);
+    const fullFilters = {
+      ...filters,
+      createdBy: userId,
+    };
 
-      if (filters.createdStartDate && createdAt >= new Date(filters.createdStartDate)) score += 2;
-      if (filters.createdEndDate && createdAt <= new Date(filters.createdEndDate)) score += 2;
+    try {
+      console.log('📤 Filters gửi đi:', fullFilters);
+      const result = await CustomerService.filterCustomers(branchId, fullFilters, 1, 100);
+      console.log('✅ Kết quả trả về từ filterCustomers:', result.data);
 
-      if (filters.birthStartDate && dob >= new Date(filters.birthStartDate)) score += 2;
-      if (filters.birthEndDate && dob <= new Date(filters.birthEndDate)) score += 2;
-
-      if (filters.transStartDate && lastTrans >= new Date(filters.transStartDate)) score += 2;
-      if (filters.transEndDate && lastTrans <= new Date(filters.transEndDate)) score += 2;
-
-      return { ...product, score };
-    });
-
-    const sorted = scoredProducts
-      .sort((a, b) => b.score - a.score)
-      .map(({ score, ...rest }) => rest);
-
-    setProducts(sorted);
+      setProducts(result.data);
+      setOriginalProducts(result.data);
+    } catch (error) {
+      console.error('❌ Lỗi khi lọc dữ liệu:', error);
+    }
   };
 
-  const onAddButtonLayout = useCallback((event: any) => {
+  const onButtonLayout = useCallback((key: string) => (event: any) => {
     const { x, y, width, height } = event.nativeEvent.layout;
-    setAddButtonLayout({ x, y, width, height });
-  }, []);
-
-  const onFileButtonLayout = useCallback((event: any) => {
-    const { x, y, width, height } = event.nativeEvent.layout;
-    setFileButtonLayout({ x, y, width, height });
+    setButtonLayouts(prev => ({ ...prev, [key]: { x, y, width, height } }));
   }, []);
 
   return (
     <Block className="relative z-50 flex-row items-center bg-gray-100 px-4 py-3 shadow-md rounded-lg">
-      <TouchableOpacity className="mr-3" onPress={() => setShowFilterModal(true)}>
+      <TouchableOpacity
+        className="mr-3"
+        onPress={() => {
+          if (!user || !user.branch) {
+            console.warn('⛔ Không thể mở FilterModal vì thiếu user hoặc branch');
+            return;
+          }
+          setShowFilterModal(true);
+        }}
+      >
         <Image source={filter} className="h-5 w-5" />
       </TouchableOpacity>
 
@@ -152,7 +137,7 @@ const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
           setShowFile(false);
           setShowAddUserModal(true);
         }}
-        onLayout={onAddButtonLayout}
+        onLayout={onButtonLayout('add')}
       >
         <AntDesign name="plus" size={20} color="#fff" />
       </TouchableOpacity>
@@ -163,7 +148,7 @@ const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
           setShowFile(!showFile);
           setShowMenu(false);
         }}
-        onLayout={onFileButtonLayout}
+        onLayout={onButtonLayout('file')}
       >
         <FontAwesome name="file" size={20} color="#fff" />
       </TouchableOpacity>
@@ -172,19 +157,30 @@ const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
         <Block
           className="absolute top-12 w-[150px] rounded-lg bg-white shadow-lg"
           style={{
-            left: addButtonLayout.x,
-            top: fileButtonLayout.y + fileButtonLayout.height + 4,
+            left: buttonLayouts.file?.x ?? 0,
+            top: (buttonLayouts.file?.y ?? 0) + (buttonLayouts.file?.height ?? 0) + 4,
           }}
         >
-          <ImportExcel onImport={() => console.log('Đã import thành công')} setCustomers={(data: Customer[]) => {
-                setProducts(data);
-                setOriginalProducts(data);
-              }} />
-          <ExportExcel products={products} onExport={() => console.log('Đã export thành công')} />
+          <ImportExcel
+            onImport={() => console.log('📥 Đã import thành công')}
+            setCustomers={(data: Customer[]) => {
+              console.log('📋 Dữ liệu sau khi import:', data);
+              setProducts(data);
+              setOriginalProducts(data);
+            }}
+          />
+          <ExportExcel
+            products={products}
+            onExport={() => console.log('📤 Đã export thành công')}
+          />
         </Block>
       )}
 
-      <FilterModal visible={showFilterModal} onClose={() => setShowFilterModal(false)} onApply={handleApplyFilter} />
+      <FilterModal
+        visible={showFilterModal}
+        onClose={() => setShowFilterModal(false)}
+        onApply={handleApplyFilter}
+      />
 
       <TouchableOpacity className="rounded bg-green-500 px-3 py-2">
         <Image source={list} className="h-5 w-5" />
@@ -194,11 +190,9 @@ const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
         visible={showAddUserModal}
         onClose={() => setShowAddUserModal(false)}
         onAddUser={(newUser) => {
-          setProducts((prev) => {
-            const updated = [...prev, newUser];
-            setOriginalProducts(updated); // cập nhật bản gốc luôn
-            return updated;
-          });
+          console.log('👤 Người dùng mới được thêm:', newUser);
+          setProducts(prev => [...prev, newUser]);
+          setOriginalProducts(prev => [...prev, newUser]);
         }}
       />
     </Block>

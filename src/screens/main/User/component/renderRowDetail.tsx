@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Block } from '@components';
 import CustomerInfoTab from './detail-tabs/CustomerInfoTab';
-import SaleHistoryTab from './detail-tabs/SaleHistoryTab';
+import SaleHistoryTab from './detail-tabs/SaleHistoryTab';  // Import đúng file
 import DebtTab from './detail-tabs/DebtTab';
 import DetailTab from './detail-tabs/DetailTab';
+
 export const CustomerDetail = ({ row }: { row: any }) => {
   const [tab, setTab] = useState<'info' | 'history' | 'debt' | 'detail'>('info');
 
@@ -34,7 +35,7 @@ export const CustomerDetail = ({ row }: { row: any }) => {
 
       {/* Nội dung theo từng tab */}
       {tab === 'info' && <CustomerInfoTab customer={row} />}
-      {tab === 'history' && <SaleHistoryTab customer={row} />}
+      {tab === 'history' && <SaleHistoryTab customerId={row.id} />}  
       {tab === 'debt' && <DebtTab customer={row} />}
       {tab === 'detail' && <DetailTab customer={row} />}
     </Block>

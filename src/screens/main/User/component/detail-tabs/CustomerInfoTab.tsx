@@ -1,15 +1,48 @@
 import React from 'react';
 import { Image, TouchableOpacity } from 'react-native';
-import { Block, Text } from '@components'; 
+import { Block, Text } from '@components';
 
+// Hàm định dạng giá trị, kiểm tra nếu là Timestamp hoặc đối tượng
+const formatValue = (value?: any) => {
+  if (!value) return '---';  // Nếu giá trị là null, undefined hoặc falsy thì trả về '---'
+
+  // Trường hợp Firebase Timestamp
+  if (value.toDate) {
+    return value.toDate().toLocaleDateString();  // Chuyển đổi Timestamp thành chuỗi ngày tháng
+  }
+
+  // Kiểm tra nếu giá trị là mảng và lấy phần tử đầu tiên nếu có
+  if (Array.isArray(value)) {
+    return value.length > 0 ? value[0] : '--';  // Trả về phần tử đầu tiên nếu mảng có phần tử, nếu không trả về '--'
+  }
+
+  // Trường hợp đối tượng (ví dụ: địa chỉ)
+  if (typeof value === 'object') {
+    // Nếu là địa chỉ (hoặc các trường có thể là object)
+    if (value.street || value.city || value.district || value.country || value.ward) {
+      // Trả về chuỗi kết hợp các phần của địa chỉ
+      return `${value.ward || ''}, ${value.street || ''}, ${value.district || ''}, ${value.city || ''}, ${value.country || ''}`.trim();
+    }
+    // Nếu không phải địa chỉ, trả về đối tượng dưới dạng chuỗi (có thể debug)
+    return JSON.stringify(value);
+  }
+
+  // Nếu không phải Timestamp hay đối tượng, trả về giá trị ban đầu
+  return value;
+};
+
+// Component Row để hiển thị một cặp label và giá trị
 const Row = ({ label, value }: { label: string; value?: any }) => (
   <Block className="mb-2">
     <Text className="text-gray-500 text-[13px]" type={'regular16'}>{label}</Text>
-    <Text className="text-gray-900 text-[14px] font-medium" type={'regular16'}>{value || '---'}</Text>
+    <Text className="text-gray-900 text-[14px] font-medium" type={'regular16'}>
+      {formatValue(value)}  {/* Đảm bảo giá trị được định dạng đúng */}
+    </Text>
   </Block>
 );
 
-const CustomerInfoTab = ({ customer }: { customer: any }) => {
+// Component CustomerInfoTab để hiển thị thông tin chi tiết khách hàng
+const CustomerInfoTab = ({ customer, onViewHistory }: { customer: any, onViewHistory: (customerId: string) => void }) => {
   return (
     <Block className="gap-4">
       {/* Ảnh đại diện */}
@@ -55,6 +88,7 @@ const CustomerInfoTab = ({ customer }: { customer: any }) => {
           <Text className="text-white font-semibold" type={'regular12'}>Xoá</Text>
         </TouchableOpacity>
       </Block>
+      
     </Block>
   );
 };
