@@ -199,6 +199,37 @@ class ReceiptService {
     }
   }
 
+  async getAllReturnReceipt(branchId: string): Promise<Receipt[]> {
+    try {
+      if (!branchId) {
+        throw new Error('branchId không được để trống');
+      }
+
+      const receiptRef = firestore().collection(COLLECTIONS.RECEIPTS).doc(branchId);
+
+      // Lấy tất cả hoá đơn đã trả
+      const returnedReceipts: Receipt[] = [];
+
+      // Lấy danh sách hoá đơn và lọc theo trạng thái RETURNED
+      const snapshot = await receiptRef
+        .collection(COLLECTIONS.RECEIPTS)
+        .where('status', '==', ReceiptStatus.RETURNED)
+        .get();
+
+      // Duyệt qua từng document trong collection
+      snapshot.forEach((doc) => {
+        if (doc.exists) {
+          returnedReceipts.push(doc.data() as Receipt);
+        }
+      });
+
+      return returnedReceipts;
+    } catch (error) {
+      console.log('Receipt service - getAllReturnReceipt:', error);
+      throw new Error('Lỗi khi lấy danh sách hoá đơn đã trả: ' + (error as Error).message);
+    }
+  }
+
   async createChannelSales(channelSales: ChannelSales): Promise<string> {
     try {
       const docRef = firestore()

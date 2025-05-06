@@ -42,7 +42,7 @@ export interface ReceiptItem {
 
 export interface Receipt {
   customerId?: string;
-  id: string; // auto generated
+  id?: string; // auto generated
   branchId: string; // chi nhánh
 
   items: ReceiptItem[]; // danh sách sản phẩm
