@@ -503,7 +503,19 @@ class CustomerService {
       };
     }
   }
-
+  
+  async getAllCustomerGroups(branchId: string): Promise<CustomerGroup[] | AppError> {
+    try {
+      const groups = await getCollection<CustomerGroup>(`customers/${branchId}/customerGroups`);
+      return groups;
+    } catch (error) {
+      console.error('Error getting all customer groups:', error);
+      return {
+        success: false,
+        code: ErrorCode.UNKNOWN_ERROR,
+      };
+    }
+  }
   // Update customer group
   async updateCustomerGroup(
     branchId: string,
