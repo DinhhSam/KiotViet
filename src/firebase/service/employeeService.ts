@@ -226,7 +226,6 @@ class EmployeeService {
       throw error;
     }
   }
-
   // Tìm kiếm nhân viên theo tên hoặc ID (có phân trang)
   async searchEmployeesByNameOrId(
     keyword: string,
@@ -276,18 +275,17 @@ class EmployeeService {
   // Thêm điều kiện khấu trừ
   async addDeduction(
     branchId: string,
-    employeeId: string,
     deduction: Deduction
   ): Promise<{ success: true; deductionId: string } | AppError> {
     try {
-      const deductionId = deduction.id || `${employeeId}_ded_${Date.now()}`;
+      const deductionId = deduction.id || `ded_${Date.now()}`;
       const newDeduction: Deduction = {
         ...deduction,
         id: deductionId,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
-      await setDocument(`employees/${branchId}/employees/${employeeId}/deductions`, deductionId, newDeduction);
+      await setDocument(`employees/${branchId}/deductions`, deductionId, newDeduction);
       return { success: true, deductionId };
     } catch (error) {
       console.error('Error adding deduction:', error);
@@ -301,13 +299,12 @@ class EmployeeService {
   // Cập nhật điều kiện khấu trừ
   async updateDeduction(
     branchId: string,
-    employeeId: string,
     deductionId: string,
     updatedDeduction: Partial<Deduction>,
     updatedBy: string
   ): Promise<void> {
     try {
-      await updateDocument(`employees/${branchId}/employees/${employeeId}/deductions`, deductionId, {
+      await updateDocument(`employees/${branchId}/deductions`, deductionId, {
         ...updatedDeduction,
         updatedAt: serverTimestamp(),
       });
@@ -320,12 +317,11 @@ class EmployeeService {
   // Lấy điều kiện khấu trừ
   async getDeduction(
     branchId: string,
-    employeeId: string,
     deductionId: string
   ): Promise<Deduction | null> {
     try {
       const deduction = await getDocumentById<Deduction>(
-        `employees/${branchId}/employees/${employeeId}/deductions`,
+        `employees/${branchId}/deductions`,
         deductionId
       );
       return deduction || null;
@@ -338,11 +334,10 @@ class EmployeeService {
   // Lấy tất cả điều kiện khấu trừ của một nhân viên
   async getAllDeductions(
     branchId: string,
-    employeeId: string
   ): Promise<Deduction[]> {
     try {
       const deductions = await getCollection<Deduction>(
-        `employees/${branchId}/employees/${employeeId}/deductions`
+        `employees/${branchId}/deductions`
       );
       return deductions;
     } catch (error) {
