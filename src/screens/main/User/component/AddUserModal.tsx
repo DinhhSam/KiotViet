@@ -15,6 +15,7 @@ import AddressPicker from '@components/common/AddressPicker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import CustomerService from '../../../../firebase/service/customerService';
 import { useAppSelector } from '@hooks';
+import { CustomerType } from '../../../../firebase/types/customer';
 
 interface AddUserModalProps {
   visible: boolean;
@@ -22,21 +23,23 @@ interface AddUserModalProps {
   onAddUser: (newUser: any) => void;
 }
 
-
 const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser }) => {
-
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
 
   const initialState = {
     id: '',
-    customerType: 'Cá nhân',
-    branch: '',
+    customerType: 'Cá nhân', // display string for UI only
     name: '',
     phone: '',
-    address: '',
+    address: {
+      city: '',
+      district: '',
+      ward: '',
+      street: '',
+      country: 'Vietnam',
+    },
     area: '',
-    ward: '',
     company: '',
     taxCode: '',
     identity: '',
@@ -49,6 +52,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser
     createdBy: '',
     status: '',
     image: '',
+    branchId: '',
   };
 
   const [newUser, setNewUser] = useState(initialState);
@@ -58,13 +62,11 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser
     if (visible && user?.branch) {
       setNewUser({
         ...initialState,
-        branch: user.branch, // Gán tự động
-        createdBy: user.name || '', // Có thể thêm cả người tạo
+        branchId: user.branch,
+        createdBy: user.username || '',
       });
     }
   }, [visible, user]);
-  
-  
 
   const pickImage = async () => {
     const result = await launchImageLibrary({ mediaType: 'photo' });
@@ -75,21 +77,56 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser
   };
 
   const handleAddUser = async () => {
-    console.log('📦 Dữ liệu tạo khách hàng:', { ...newUser, fullName: newUser.name, branchId: newUser.branch });
     try {
-      if (!newUser.name || !newUser.branch) {
+      if (!newUser.name || !newUser.branchId) {
         Alert.alert('Lỗi', 'Vui lòng nhập tên và chi nhánh.');
         return;
       }
-
-      const customerData = {
-        ...newUser,
+  
+      const now = new Date();
+      const customerData: Customer = {
         fullName: newUser.name,
-        branchId: newUser.branch,
+        branchId: newUser.branchId,
+        cardId: newUser.identity || undefined,
+        taxCode: newUser.taxCode || undefined,
+        avatar: newUser.image || undefined,
+        customerSegment: {
+          type:
+            newUser.customerType === 'Cá nhân'
+              ? CustomerType.PERSONAL
+              : CustomerType.CORPORATE,
+          companyName: newUser.company || undefined,
+        },
+        phone: newUser.phone ? [newUser.phone] : undefined,
+        email: newUser.email || undefined,
+        facebook: newUser.facebook || undefined,
+        address: {
+          street: newUser.address?.street || '',
+          ward: newUser.address?.ward || '',
+          district: newUser.address?.district || '',
+          city: newUser.address?.city || '',
+          country: newUser.address?.country || 'Vietnam',
+        },
+        noted: newUser.note || undefined,
+        dob: newUser.dob ? new Date(newUser.dob) : undefined,
+        customerGroup: newUser.group
+          ? {
+              id: newUser.group,
+              name: newUser.group,
+            }
+          : undefined,
+        gender: newUser.gender === 'Nam' ? 'MALE' : 'FEMALE',
+        createdAt: now,
+        updatedAt: now,
+        createdBy: newUser.createdBy || user?.username || '',
+        updatedBy: newUser.createdBy || user?.username || '',
+        status: (newUser.status || 'ACTIVE') as any,
+        totalPurchases: 0,
+        debt: 0,
       };
-
+  
       const result = await CustomerService.createCustomer(customerData, newUser.image);
-
+  
       if (result.success) {
         onAddUser(customerData);
         onClose();
@@ -101,6 +138,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser
       Alert.alert('Lỗi', 'Đã có lỗi xảy ra.');
     }
   };
+  
 
   const handleDateChange = (_event: any, selectedDate?: Date) => {
     setShowDatePicker(false);
@@ -136,11 +174,14 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser
                   key={val}
                   onPress={() => setNewUser({ ...newUser, gender: val })}
                   className={`w-full mb-2 py-3 rounded-xl border ${
-                    newUser.gender === val ? 'bg-blue-600 border-blue-600' : 'bg-gray-100 border-gray-300'
+                    newUser.gender === val
+                      ? 'bg-blue-600 border-blue-600'
+                      : 'bg-gray-100 border-gray-300'
                   }`}>
-                  <Text className={`text-center text-sm ${
-                    newUser.gender === val ? 'text-white font-semibold' : 'text-gray-700'
-                  }`}>
+                  <Text
+                    className={`text-center text-sm ${
+                      newUser.gender === val ? 'text-white font-semibold' : 'text-gray-700'
+                    }`}>
                     {val}
                   </Text>
                 </TouchableOpacity>
@@ -149,17 +190,25 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser
 
             <Block className="bg-white rounded-2xl p-4 shadow-md border border-gray-200">
               <Text className="text-gray-800 text-sm font-semibold mb-3">🏢 Loại khách</Text>
-              {['Cá nhân', 'Công ty'].map((val) => (
+              {[
+                { label: 'Cá nhân', value: CustomerType.PERSONAL },
+                { label: 'Công ty', value: CustomerType.CORPORATE },
+              ].map(({ label }) => (
                 <TouchableOpacity
-                  key={val}
-                  onPress={() => setNewUser({ ...newUser, customerType: val })}
+                  key={label}
+                  onPress={() => setNewUser({ ...newUser, customerType: label })}
                   className={`w-full mb-2 py-3 rounded-xl border ${
-                    newUser.customerType === val ? 'bg-blue-600 border-blue-600' : 'bg-gray-100 border-gray-300'
+                    newUser.customerType === label
+                      ? 'bg-blue-600 border-blue-600'
+                      : 'bg-gray-100 border-gray-300'
                   }`}>
-                  <Text className={`text-center text-sm ${
-                    newUser.customerType === val ? 'text-white font-semibold' : 'text-gray-700'
-                  }`}>
-                    {val}
+                  <Text
+                    className={`text-center text-sm ${
+                      newUser.customerType === label
+                        ? 'text-white font-semibold'
+                        : 'text-gray-700'
+                    }`}>
+                    {label}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -169,16 +218,19 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser
               <Text className="text-gray-800 text-sm font-semibold mb-2">📍 Khu vực / Phường xã</Text>
               <AddressPicker
                 onChange={({ province, district, ward }) => {
-                  const fullAddress = `${province || ''} - ${district || ''} - ${ward || ''}`;
                   setNewUser((prev) => ({
                     ...prev,
-                    address: fullAddress,
+                    address: {
+                      city: province || '',
+                      district: district || '',
+                      ward: ward || '',
+                      street: '',
+                      country: 'Vietnam',
+                    },
                     area: district || '',
-                    ward: ward || '',
                   }));
                 }}
               />
-
             </Block>
 
             <Block className="bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm">

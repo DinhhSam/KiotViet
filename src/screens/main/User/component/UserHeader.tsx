@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { TextInput, TouchableOpacity } from 'react-native';
+import { TextInput, TouchableOpacity, Alert } from 'react-native';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { Image } from '@components/base/Image';
@@ -11,37 +11,11 @@ import ImportExcel from './ImportExcel';
 import FilterModal from './FilterModal';
 import AddUserModal from './AddUserModal';
 import CustomerService from '../../../../firebase/service/customerService';
+import { Customer } from '../../../../firebase/types/customer';  // Import Customer từ module
 import { useAppSelector } from '@hooks';
 
-interface Customer {
-  id: string;
-  customerType: string;
-  branch: string;
-  name: string;
-  phone: string;
-  address: string;
-  area: string;
-  ward: string;
-  company: string;
-  taxCode: string;
-  identity: string;
-  dob: string;
-  gender: string;
-  email: string;
-  facebook: string;
-  group: string;
-  note: string;
-  createdBy: string;
-  createdAt: string;
-  lastTransaction: string;
-  debt: number;
-  totalSales: number;
-  totalNet: number;
-  status: string;
-}
-
 interface UserHeaderProps {
-  products: Customer[];
+  products: Customer[]; // Sử dụng kiểu Customer đã import từ module
   setProducts: React.Dispatch<React.SetStateAction<Customer[]>>;
 }
 
@@ -68,11 +42,18 @@ const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
     } else {
       const keyword = searchKeyword.toLowerCase();
       const filtered = originalProducts.filter(item =>
-        item.name.toLowerCase().includes(keyword) ||
-        item.phone.includes(keyword) ||
-        item.id.toLowerCase().includes(keyword)
+        (item.fullName.toLowerCase().includes(keyword)) || // Lọc theo tên khách hàng
+        (Array.isArray(item.phone) && item.phone.some((phone) => phone.includes(keyword))) || // Kiểm tra item.phone là mảng
+        (item.id && item.id.toLowerCase().includes(keyword)) // Kiểm tra item.id có giá trị trước khi gọi toLowerCase()
       );
-      setProducts(filtered);
+
+      if (filtered.length === 0) {
+        Alert.alert('Thông báo', 'Không có khách hàng nào để hiển thị.', [
+          { text: 'OK', onPress: () => setProducts(originalProducts) }
+        ]);
+      } else {
+        setProducts(filtered);
+      }
     }
   }, [searchKeyword, originalProducts]);
 

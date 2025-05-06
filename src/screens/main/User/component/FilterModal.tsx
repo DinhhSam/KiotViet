@@ -1,30 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, TextInput, TouchableOpacity, Animated, ScrollView } from 'react-native';
+import { Modal, TextInput, TouchableOpacity, Animated, ScrollView, Alert } from 'react-native';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Picker } from '@react-native-picker/picker';
+import CustomerService from '../../../../firebase/service/customerService'; // Import service của bạn
+import { Sexual } from '../../../../firebase/types/customer'; // Đảm bảo đường dẫn đúng với file enum Sexual của bạn
 
-const FilterModal = ({ visible, onClose, onApply }) => {
+const FilterModal = ({ visible, onClose, onApply, setProducts, originalProducts }) => {
   const [address, setAddress] = useState('');
   const [group, setGroup] = useState('');
   const [gender, setGender] = useState('');
-  const [area, setArea] = useState('');
   const [totalSales, setTotalSales] = useState('');
   const [currentDebt, setCurrentDebt] = useState('');
-  const [userCreator, setUserCreator] = useState('');
+  const [createdBy, setCreatedBy] = useState(''); // Sử dụng createdBy thay vì userCreator
+  const [updatedBy, setUpdatedBy] = useState(''); // Dùng updatedBy để lọc theo người cập nhật
   const [slideAnim] = useState(new Animated.Value(-300));
 
   const [createdDateRange, setCreatedDateRange] = useState('');
-  const [birthDateRange, setBirthDateRange] = useState('');
-  const [transactionDateRange, setTransactionDateRange] = useState('');
-
   const [createdStartDate, setCreatedStartDate] = useState();
   const [createdEndDate, setCreatedEndDate] = useState();
-  const [birthStartDate, setBirthStartDate] = useState();
-  const [birthEndDate, setBirthEndDate] = useState();
-  const [transStartDate, setTransStartDate] = useState();
-  const [transEndDate, setTransEndDate] = useState();
 
   const [showPicker, setShowPicker] = useState({ type: null, field: null });
 
@@ -38,40 +33,53 @@ const FilterModal = ({ visible, onClose, onApply }) => {
   const resetFilters = () => {
     setGroup('');
     setGender('');
-    setArea('');
+    setAddress('');
     setTotalSales('');
     setCurrentDebt('');
-    setUserCreator('');
-    setAddress('');
+    setCreatedBy('');  // Reset createdBy
+    setUpdatedBy('');  // Reset updatedBy
     setCreatedDateRange('');
-    setBirthDateRange('');
-    setTransactionDateRange('');
     setCreatedStartDate(undefined);
     setCreatedEndDate(undefined);
-    setBirthStartDate(undefined);
-    setBirthEndDate(undefined);
-    setTransStartDate(undefined);
-    setTransEndDate(undefined);
   };
 
-  const handleApply = () => {
-    onApply({
+  const handleApply = async () => {
+    console.log('Bắt đầu áp dụng bộ lọc');
+  
+    // Chỉ lấy một số trường cần thiết cho bộ lọc
+    const filters = {
       group,
-      gender,
-      area,
+      gender: gender as Sexual, 
+      address,
       totalSales,
       currentDebt,
-      userCreator,
-      address,
-      createdStartDate,
-      createdEndDate,
-      birthStartDate,
-      birthEndDate,
-      transStartDate,
-      transEndDate,
-    });
-    onClose();
+    };
+  
+    console.log('Bộ lọc đang áp dụng:', filters);
+  
+    try {
+      // Lấy branchId từ user hoặc context
+      const branchId = "branch10"; // Thay thế bằng cách lấy branchId từ user hoặc context
+  
+      // Gọi API filterCustomers với tất cả các tham số đúng
+      const result = await CustomerService.filterCustomers(branchId, filters, 1, 20); // Gọi đúng API
+  
+      // Kiểm tra nếu không có dữ liệu
+      if (result.data.length === 0) {
+        Alert.alert('Không có dữ liệu phù hợp', 'Không tìm thấy khách hàng với bộ lọc này. Trả về mảng ban đầu.', [
+          { text: 'OK', onPress: () => setProducts(originalProducts) }, // Trả về mảng ban đầu
+        ]);
+      } else {
+        setProducts(result.data); // Cập nhật dữ liệu lọc được
+      }
+    } catch (error) {
+      console.error('Lỗi khi gọi API:', error);
+      Alert.alert('Có lỗi xảy ra', 'Vui lòng thử lại sau');
+    }
+  
+    onClose(); // Đảm bảo Modal đóng khi áp dụng bộ lọc
   };
+  
 
   const showDatePicker = (type, field) => {
     setShowPicker({ type, field });
@@ -79,22 +87,10 @@ const FilterModal = ({ visible, onClose, onApply }) => {
 
   const handleDateChange = (event, selectedDate) => {
     if (selectedDate) {
-      switch (showPicker.type) {
-        case 'created':
-          showPicker.field === 'start'
-            ? setCreatedStartDate(selectedDate)
-            : setCreatedEndDate(selectedDate);
-          break;
-        case 'birth':
-          showPicker.field === 'start'
-            ? setBirthStartDate(selectedDate)
-            : setBirthEndDate(selectedDate);
-          break;
-        case 'trans':
-          showPicker.field === 'start'
-            ? setTransStartDate(selectedDate)
-            : setTransEndDate(selectedDate);
-          break;
+      if (showPicker.type === 'created') {
+        showPicker.field === 'start'
+          ? setCreatedStartDate(selectedDate)
+          : setCreatedEndDate(selectedDate);
       }
     }
     setShowPicker({ type: null, field: null });
@@ -127,7 +123,6 @@ const FilterModal = ({ visible, onClose, onApply }) => {
           className="w-[320px] bg-white pt-4 pb-6 px-6 rounded-r-2xl shadow-2xl mt-20 relative"
           style={{ transform: [{ translateX: slideAnim }] }}
         >
-          {/* Dấu X ở góc trên */}
           <TouchableOpacity
             onPress={onClose}
             className="absolute top-2 right-3 z-10"
@@ -153,8 +148,6 @@ const FilterModal = ({ visible, onClose, onApply }) => {
 
               {/* Các khoảng thời gian */}
               {renderDateRange("Ngày tạo", createdDateRange, setCreatedDateRange, createdStartDate, setCreatedStartDate, createdEndDate, setCreatedEndDate, 'created')}
-              {renderDateRange("Sinh nhật", birthDateRange, setBirthDateRange, birthStartDate, setBirthStartDate, birthEndDate, setBirthEndDate, 'birth')}
-              {renderDateRange("Ngày giao dịch cuối", transactionDateRange, setTransactionDateRange, transStartDate, setTransStartDate, transEndDate, setTransEndDate, 'trans')}
 
               {/* Tổng bán */}
               <Block className="mb-5">
@@ -178,12 +171,6 @@ const FilterModal = ({ visible, onClose, onApply }) => {
                 </Picker>
               </Block>
 
-              {/* Khu vực */}
-              <Block className="mb-5">
-                <Text className="mb-2 text-lg font-semibold">Khu vực giao hàng</Text>
-                <TextInput value={area} onChangeText={setArea} placeholder="Nhập khu vực" className="border-b-2 p-3 text-sm text-gray-700 rounded-md" />
-              </Block>
-
               {/* Địa chỉ */}
               <Block className="mb-5">
                 <Text className="mb-2 text-lg font-semibold">Địa chỉ</Text>
@@ -193,7 +180,13 @@ const FilterModal = ({ visible, onClose, onApply }) => {
               {/* Người tạo */}
               <Block className="mb-5">
                 <Text className="mb-2 text-lg font-semibold">Người tạo</Text>
-                <TextInput value={userCreator} onChangeText={setUserCreator} placeholder="Nhập người tạo" className="border-b-2 p-3 text-sm text-gray-700 rounded-md" />
+                <TextInput value={createdBy} onChangeText={setCreatedBy} placeholder="Nhập người tạo" className="border-b-2 p-3 text-sm text-gray-700 rounded-md" />
+              </Block>
+
+              {/* Người cập nhật */}
+              <Block className="mb-5">
+                <Text className="mb-2 text-lg font-semibold">Người cập nhật</Text>
+                <TextInput value={updatedBy} onChangeText={setUpdatedBy} placeholder="Nhập người cập nhật" className="border-b-2 p-3 text-sm text-gray-700 rounded-md" />
               </Block>
 
               {/* Action Buttons */}
@@ -207,15 +200,6 @@ const FilterModal = ({ visible, onClose, onApply }) => {
               </Block>
             </Block>
           </ScrollView>
-
-          {showPicker.type && (
-            <DateTimePicker
-              value={new Date()}
-              mode="date"
-              display="default"
-              onChange={handleDateChange}
-            />
-          )}
         </Animated.View>
       </Block>
     </Modal>
