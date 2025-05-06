@@ -33,6 +33,7 @@ export enum ReceiptStatus { // trạng thái hoá đơn
 export interface ReceiptItem {
   // thông tin sản phẩm
   productId: string;
+  productName: string;
   quantity: number;
   totalPrice: number;
   notes?: string;
@@ -56,6 +57,8 @@ export interface Receipt {
   noted?: string;
   createdAt?: Date | Timestamp | FieldValue;
   updatedAt?: Date | Timestamp | FieldValue;
+  createdBy?: string;
+  updatedBy?: string;
   returnedAt?: Date | Timestamp | FieldValue;
   staffId: string;
   chanelId: string;
