@@ -77,11 +77,41 @@ export interface InventoryReport {
   exportQuantity: number; // Xuất
   closingStock: number; // Tồn cuối kỳ
 }
-export interface ReportFilters {
-  startDate: Date; // Ngày bắt đầu
-  endDate: Date; // Ngày kết thúc
-  branchId: string; // Chi nhánh
-  concern: ReportConcern; // Mối quan tâm
+export interface BaseReportFilters {
+  startDate: Date;
+  endDate: Date;
+  branchId: string;
+  concern: ReportConcern;
+}
+
+export interface SaleReportFilters extends BaseReportFilters {
+  customerName?: string; // Theo mã, tên, sđt
+  employeeId?: string; // Nhân viên
+  creatorId?: string; // Người tạo
+  paymentMethod?: string; // Phương thức thanh toán
+  salesMethod?: string; // Phương thức bán hàng
+}
+
+export interface ReceiptPaymentReportFilters extends BaseReportFilters {
+  employeeId?: string; // Nhân viên
+  creatorId?: string; // Người tạo
+  source?: string; // Nguồn tạo (Khách lẻ, Nhà cung cấp, v.v.)
+  paymentMethod?: string; // Phương thức thanh toán
+  transactionType?: TransactionType; // Loại thu chi (REVENUE hoặc EXPENSE)
+}
+
+export interface ProductReportFilters extends BaseReportFilters {
+  customerName?: string; // Theo mã, tên, sđt
+  productId?: string; // Hàng hóa
+  productName?: string;
+  categoryId?: string; // Loại hàng
+  groupId?: string; // Thuộc nhóm
+  employeeId?: string; // Nhân viên
+}
+
+export interface SummaryReportFilters extends BaseReportFilters {
+  employeeId?: string; // Nhân viên
+  creatorId?: string; // Người tạo
 }
 export enum ReportConcern {
   SALE = 'SALE', // Báo cáo bán hàng
