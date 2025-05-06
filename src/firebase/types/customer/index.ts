@@ -10,6 +10,12 @@ export enum Sexual {
   FEMALE = 'female',
 }
 
+export enum CustomerStatus {
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+  ALL = 'ALL',
+}
+
 export interface Customer {
   id?: string;
   fullName: string;
@@ -36,7 +42,7 @@ export interface Customer {
   noted?: string;
 
   dob?: Date; // Date of birth
-  customerGroup?: string;
+  customerGroup?: CustomerGroup;
   gender?: Sexual;
 
   // Metadata
@@ -45,13 +51,14 @@ export interface Customer {
   createdBy: string;
   updatedBy?: string;
 
+  status: CustomerStatus;
   totalPurchases?: number;
   debt?: number;
 }
 
 export interface CustomerFilter {
   timeFilter?: TimeFilter;
-  customerGroup?: string;
+  customerGroup?: CustomerGroup;
   createdFromDate?: string;
   createdToDate?: string;
   createdBy?: string;
@@ -65,9 +72,31 @@ export interface CustomerFilter {
   totalPurchasesTo?: number;
   transactionFromDate?: string;
   transactionToDate?: string;
-  province?: string;
+  province?: string;  
   district?: string;
-  status?: boolean;
+  status?: CustomerStatus;
   currentDebtFrom?: number;
   currentDebtTo?: number;
+}
+
+export interface CustomerGroup {
+  id: string;
+  name: string;
+  discount: number;
+  type: 'VND' | '%';
+  note: string;
+  setting: {type: string, condition: string, value: number}[];
+  customerUpdateOption: CustomerUpdateOption
+  isAuto: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy?: string;
+  updatedBy?: string;
+  branchId: string;
+}
+
+export enum CustomerUpdateOption {
+  AddToGroupByCondition = 'Thêm khách hàng vào nhóm theo điều kiện',
+  UpdateListByCondition = 'Cập nhật lại danh sách theo điều kiện',
+  DoNotUpdate = 'Không cập nhật danh sách khách hàng',
 }
