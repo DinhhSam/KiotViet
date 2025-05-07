@@ -44,7 +44,7 @@ export const EmployeeManagementScreen = () => {
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
   const branchId = user?.branch || 'branch10'; // Fallback to 'branch10' if branch is undefined
-  const limitPerPage = 40;
+  const limitPerPage = 100;
 
   // Hàm lấy danh sách nhân viên với filterEmployees
   const fetchEmployees = async (pageNum: number, lastDocParam?: any) => {

@@ -150,17 +150,16 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       throw error; // Ném lỗi để xử lý ở caller
     }
   };
-
   const handleSavePress = async () => {
-    console.log('Save button pressed, formData:', JSON.stringify(formData, null, 2));
+    console.log('Save button pressed, formData:', formData);
     try {
       // Validation
-      if (!formData.fullName.trim()) {
+      if (!formData.fullName?.trim()) {
         Alert.alert('Thiếu thông tin', 'Vui lòng nhập Tên nhân viên.');
         setActiveTab('info');
         return;
       }
-      if (!formData.phoneNumber.trim()) {
+      if (!formData.phoneNumber?.trim()) {
         Alert.alert('Thiếu thông tin', 'Vui lòng nhập Số điện thoại.');
         setActiveTab('info');
         return;
@@ -179,9 +178,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
         Alert.alert('Lỗi', 'Không tìm thấy thông tin chi nhánh.');
         return;
       }
-
+  
       const isNew = !initialData?.employeeCode;
-
+  
       // Chuẩn bị dữ liệu nhân viên
       const employeeData: Employee = {
         id: formData.employeeCode || '',
@@ -200,83 +199,108 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
         workingBranches: formData.workingBranches ? [formData.workingBranches] : [],
         salaryBranch: formData.payingBranch || '',
         startDate: formData.startDate || '',
-        avatarUrl: formData.avatarUri || '',
+        avatarUrl: '',
         status: true,
         branchId,
       };
-
-      let avatarUploadError: string | null = null;
-      let avatarUrl = formData.avatarUri || '';
-
+  
       // Xử lý upload ảnh
+      let avatarUrl = '';
       if (formData.avatarUri) {
         try {
+          console.log('Uploading avatar:', formData.avatarUri);
           avatarUrl = await uploadAvatar(formData.avatarUri);
           employeeData.avatarUrl = avatarUrl;
         } catch (error: any) {
-          avatarUploadError = error.message || 'Không thể tải ảnh đại diện.';
-          console.error('Avatar upload error:', error);
-          // Tiếp tục cập nhật dữ liệu ngay cả khi upload ảnh thất bại
+          console.error('Avatar upload failed:', error);
+          employeeData.avatarUrl = '';
         }
       }
-
+  
       // Lưu nhân viên
-      const result = isNew
-        ? await EmployeeService.createEmployeeOnFirestore(employeeData)
-        : await EmployeeService.updateEmployeeOnFirestore(
-            formData.employeeCode,
-            { ...employeeData, avatarUrl },
-            updatedBy,
-            branchId
-          );
-
-      if ('success' in result && result.success) {
-        const savedEmployee: Employee & { id: string } = {
-          ...employeeData,
-          id: result.employeeId || formData.employeeCode,
-          avatarUrl,
-          createdAt: isNew ? new Date().toISOString() : employeeData.createdAt || '',
-          updatedAt: new Date().toISOString(),
-        };
-        console.log('Employee saved successfully:', savedEmployee);
-        onSuccess?.(savedEmployee);
-
-        // Hiển thị thông báo
-        if (avatarUploadError) {
-          Alert.alert(
-            'Cảnh báo',
-            `Đã ${isNew ? 'thêm' : 'cập nhật'} nhân viên ${formData.fullName}, nhưng không thể tải ảnh đại diện: ${avatarUploadError}`
-          );
+      console.log('Saving employeeData:', employeeData);
+      let savedEmployeeId = formData.employeeCode;
+  
+      if (isNew) {
+        // Thêm mới nhân viên
+        const result = await EmployeeService.createEmployeeOnFirestore(employeeData);
+        console.log('Result from createEmployeeOnFirestore:', result, typeof result);
+  
+        if (result && typeof result === 'object' && 'success' in result && result.success) {
+          savedEmployeeId = result.employeeId;
         } else {
-          Alert.alert('Thành công', `Đã ${isNew ? 'thêm' : 'cập nhật'} nhân viên ${formData.fullName}`);
+          let errorMessage = 'Không thể thêm nhân viên. Vui lòng kiểm tra lại dữ liệu.';
+          if (result && typeof result === 'object' && 'code' in result) {
+            switch (result.code) {
+              case ErrorCode.MISSING_REQUIRED_FIELD:
+                errorMessage = 'Thiếu các trường bắt buộc (tên, chi nhánh trả lương, chi nhánh làm việc).';
+                break;
+              case ErrorCode.BRANCH_NOT_EXIST:
+                errorMessage = 'Chi nhánh không tồn tại.';
+                break;
+              case ErrorCode.ID_EXISTED:
+                errorMessage = 'Mã nhân viên đã tồn tại.';
+                break;
+              case ErrorCode.UNKNOWN_ERROR:
+                errorMessage = 'Lỗi không xác định. Vui lòng thử lại.';
+                break;
+            }
+          }
+          Alert.alert('Lỗi', errorMessage);
+          return;
         }
       } else {
-        let errorMessage = 'Không thể lưu nhân viên. Vui lòng kiểm tra lại dữ liệu.';
-        if ('code' in result) {
-          switch (result.code) {
-            case ErrorCode.MISSING_REQUIRED_FIELD:
-              errorMessage = 'Thiếu các trường bắt buộc (tên, chi nhánh trả lương, chi nhánh làm việc).';
-              break;
-            case ErrorCode.BRANCH_NOT_EXIST:
-              errorMessage = 'Chi nhánh không tồn tại.';
-              break;
-            case ErrorCode.ID_EXISTED:
-              errorMessage = 'Mã nhân viên đã tồn tại.';
-              break;
-            case ErrorCode.UNKNOWN_ERROR:
-              errorMessage = 'Lỗi không xác định. Vui lòng thử lại.';
-              break;
-          }
-        }
-        Alert.alert('Lỗi', errorMessage);
-        return;
+        // Cập nhật nhân viên
+        await EmployeeService.updateEmployeeOnFirestore(
+          formData.employeeCode,
+          employeeData,
+          updatedBy,
+          branchId
+        );
+        console.log('updateEmployeeOnFirestore completed successfully');
+        // Giả định cập nhật thành công nếu không có lỗi ném ra
       }
-
-      console.log('Save successful, closing modal');
+  
+      // Tạo đối tượng nhân viên đã lưu
+      const savedEmployee: Employee & { id: string } = {
+        ...employeeData,
+        id: savedEmployeeId,
+        avatarUrl,
+        createdAt: isNew ? new Date().toISOString() : employeeData.createdAt || '',
+        updatedAt: new Date().toISOString(),
+      };
+      console.log('Employee saved successfully:', savedEmployee);
+  
+      // Gọi callback onSuccess và đóng modal
+      onSuccess?.(savedEmployee);
+      Alert.alert('Thành công', `Đã ${isNew ? 'thêm' : 'cập nhật'} nhân viên ${formData.fullName}`);
       onClose();
     } catch (error: any) {
-      console.error('Error in handleSavePress:', error);
-      Alert.alert('Lỗi', `Không thể lưu nhân viên: ${error.message || 'Vui lòng thử lại.'}`);
+      console.error('Error in handleSavePress:', error, error.code, error.message);
+      let errorMessage = 'Không thể lưu nhân viên. Vui lòng thử lại.';
+      if (error.code) {
+        switch (error.code) {
+          case ErrorCode.MISSING_REQUIRED_FIELD:
+            errorMessage = 'Thiếu các trường bắt buộc (tên, chi nhánh trả lương, chi nhánh làm việc).';
+            break;
+          case ErrorCode.BRANCH_NOT_EXIST:
+            errorMessage = 'Chi nhánh không tồn tại.';
+            break;
+          case ErrorCode.ID_EXISTED:
+            errorMessage = 'Mã nhân viên đã tồn tại.';
+            break;
+          case ErrorCode.UNKNOWN_ERROR:
+            errorMessage = 'Lỗi không xác định. Vui lòng thử lại.';
+            break;
+          case 'not-found':
+            errorMessage = 'Nhân viên không tồn tại.';
+            break;
+          case 'permission-denied':
+            errorMessage = 'Bạn không có quyền cập nhật nhân viên này.';
+            break;
+        }
+      }
+      Alert.alert('Lỗi', errorMessage);
     }
   };
 
