@@ -4,24 +4,6 @@ export enum InventoryFilter {
   IN_STOCK = 'IN_STOCK', // Còn hàng trong kho
 }
 
-export enum ConcernType {
-  SALES = 'SALES', // Bán hàng
-  PROFIT = 'PROFIT', // Lợi nhuận
-  STOCK_MOVEMENT = 'STOCK_MOVEMENT', // Xuất nhập tồn
-  STOCK_MOVEMENT_DETAIL = 'STOCK_MOVEMENT_DETAIL', // Xuất nhập tồn chi tiết
-  STAFF_SALES = 'STAFF_SALES', // Nhân viên theo hàng bán
-  CUSTOMER_SALES = 'CUSTOMER_SALES', // Khách hàng theo hàng bán
-  SUPPLIER_IMPORTS = 'SUPPLIER_IMPORTS', // Nhà cung cấp theo hàng nhập
-  DESTROY = 'DESTROY', // Hàng hóa xuất hủy
-  INVENTORY_VALUE = 'INVENTORY_VALUE', // Giá trị kho
-}
-
-export enum ProductType {
-  IMPORTED = 'IMPORTED', // Hàng nhập về
-  SERVICE = 'SERVICE', // Dịch vụ
-  COMBO = 'COMBO', // Combo-đóng gói
-}
-
 export enum TransactionType {
   IMPORT = 'IMPORT', // Nhập kho
   EXPORT = 'EXPORT', // Xuất kho
@@ -37,69 +19,144 @@ export enum BusinessStatus {
   ACTIVE = 'ACTIVE', // Đang kinh doanh
   INACTIVE = 'INACTIVE', // Ngừng kinh doanh
 }
-
-export interface ProductAnalysisReport {
-  productId: string; // Mã hàng
-  productName: string; // Tên hàng
-  customerCount?: number; // Số lượng khách hàng
-  quantitySold?: number; // Số lượng bán
-  revenue?: number; // Doanh thu
-  returnQuantity?: number; // Số lượng trả
-  returnValue?: number; // Giá trị trả
-  netRevenue?: number; // Doanh thu thuần
-  costPrice?: number; // Giá vốn
-  grossProfit?: number; // Lợi nhuận gộp
-  profitMargin?: number; // Tỷ suất lợi nhuận (%)
-  openingStock?: number; // Tồn đầu kỳ
-  openingValue?: number; // Giá trị đầu kỳ
-  importedQuantity?: number; // Số lượng nhập
-  importedValue?: number; // Giá trị nhập
-  importedSupplierQuantity?: number; // Số lượng nhập từ NCC
-  importedCheckQuantity?: number; // Số lượng nhập từ kiểm kho
-  importedReturnQuantity?: number; // Số lượng nhập từ trả hàng
-  importedTransferQuantity?: number; // Số lượng nhập từ chuyển kho
-  importedManufactureQuantity?: number; // Số lượng nhập từ sản xuất
-  exportedQuantity?: number; // Số lượng xuất
-  exportedValue?: number; // Giá trị xuất
-  exportedSupplierQuantity?: number; // Số lượng xuất trả NCC
-  exportedCheckQuantity?: number; // Số lượng xuất từ kiểm kho
-  exportedTransferQuantity?: number; // Số lượng xuất từ chuyển kho
-  exportedManufactureQuantity?: number; // Số lượng xuất từ sản xuất
-  exportedSaleQuantity?: number; // Số lượng xuất từ bán hàng
-  exportedDestroyQuantity?: number; // Số lượng xuất từ hủy hàng
-  closingStock?: number; // Tồn cuối kỳ
-  closingValue?: number; // Giá trị cuối kỳ
-  currentStock: number; // Tồn kho hiện tại
-  sellingPrice?: number; // Giá bán
-  inventoryValueBySellingPrice?: number; // Giá trị kho theo giá bán
-  inventoryValueByCostPrice?: number; // Giá trị kho theo giá vốn
-  minStock: number; // Định mức tồn tối thiểu
-  maxStock: number; // Định mức tồn tối đa
-  staffName?: string; // Tên nhân viên (nếu có)
-  customerName?: string; // Tên khách hàng (nếu có)
-  supplierName?: string; // Tên nhà cung cấp (nếu có)
-  transactionId?: string; // Mã giao dịch (nếu có)
-  transactionTime?: Date; // Thời gian giao dịch (nếu có)
-  destroyQuantity?: number; // Số lượng hủy
-  destroyValue?: number; // Giá trị hủy
+// Enum định nghĩa các loại mối quan tâm (ConcernType)
+export enum ConcernType {
+  SALES = 'SALES',                    // Bán hàng
+  PROFIT = 'PROFIT',                  // Lợi nhuận
+  INVENTORY_VALUE = 'INVENTORY_VALUE', // Giá trị kho
+  STOCK_MOVEMENT = 'STOCK_MOVEMENT',  // Xuất nhập tồn
+  STOCK_MOVEMENT_DETAIL = 'STOCK_MOVEMENT_DETAIL', // Xuất nhập tồn chi tiết
+  DESTROY = 'DESTROY',                // Xuất hủy
+  STAFF_SALES = 'STAFF_SALES',        // Nhân viên theo bán hàng
+  CUSTOMER_SALES = 'CUSTOMER_SALES',  // Khách theo hàng bán
+  SUPPLIER_IMPORTS = 'SUPPLIER_IMPORTS', // Nhà cung cấp theo nhập hàng
 }
 
-export interface ProductAnalysisFilters {
-  startDate: Date; // Ngày bắt đầu
-  endDate: Date; // Ngày kết thúc
-  branchId: string; // Chi nhánh
-  channel?: string; // Kênh bán hàng
-  inventoryFilter?: InventoryFilter; // Bộ lọc tồn kho
-  concern: ConcernType; // Mối quan tâm
-  productId?: string; // Mã hàng
-  productType?: ProductType; // Loại hàng
-  attributes?: { [key: string]: string }; // Thuộc tính (màu sắc, kích thước, v.v.)
-  groupId?: string; // Nhóm hàng
-  businessStatus?: BusinessStatus; // Trạng thái kinh doanh
-  staffId?: string; // Nhân viên
-  customerId?: string; // Khách hàng
-  supplierId?: string; // Nhà cung cấp
-  transactionType?: TransactionType; // Loại giao dịch
+// Base interface chứa các trường chung cho tất cả báo cáo
+export interface BaseProductAnalysisReport {
+  productId: string;
+  productName: string;
+  sellingPrice: number;
+  costPrice: number;
+}
+
+// SALES: Số liệu bán và trả hàng
+export interface SalesAnalysisReport extends BaseProductAnalysisReport {
+  quantitySold: number;
+  revenue: number;
+  returnQuantity: number;
+  returnValue: number;
+  returnPrice: number; // Giá trả = returnValue / returnQuantity
+  customerCount: number;
+  netRevenue: number; // Doanh thu ròng = revenue - returnValue
+}
+
+// PROFIT: Số liệu lợi nhuận
+export interface ProfitAnalysisReport extends BaseProductAnalysisReport {
+  quantitySold: number;
+  revenue: number;
+  returnQuantity: number;
+  returnValue: number;
+  netRevenue: number;
+  costOfGoodsSold: number; // Giá vốn = quantitySold * costPrice
+  profit: number; // Lợi nhuận = netRevenue - costOfGoodsSold
+  profitMargin: number; // Tỷ suất lợi nhuận = profit / netRevenue * 100
+}
+
+// INVENTORY_VALUE: Giá trị kho
+export interface InventoryValueAnalysisReport extends BaseProductAnalysisReport {
+  currentStock: number;
+  minStock: number;
+  maxStock: number;
+  inventoryValueBySellingPrice: number; // Giá trị kho theo giá bán
+  inventoryValueByCostPrice: number; // Giá trị kho theo giá vốn
+}
+
+// STOCK_MOVEMENT: Xuất nhập tồn
+export interface StockMovementAnalysisReport extends BaseProductAnalysisReport {
+  currentStock: number;
+  openingStock: number;
+  openingValue: number;
+  closingStock: number;
+  closingValue: number;
+  importedQuantity: number;
+  importedValue: number;
+  importedSupplierQuantity: number;
+  importedCheckQuantity: number;
+  importedTransferQuantity: number;
+  importedReturnQuantity: number;
+  exportedQuantity: number;
+  exportedValue: number;
+  exportedSaleQuantity: number;
+  exportedDestroyQuantity: number;
+  exportedSupplierQuantity: number;
+}
+
+// STOCK_MOVEMENT_DETAIL: Xuất nhập tồn chi tiết
+export interface StockMovementDetailAnalysisReport extends StockMovementAnalysisReport {
+  transactionId: string; // ID giao dịch
+  transactionTime: Date; // Thời gian giao dịch
+}
+
+// DESTROY: Xuất hủy
+export interface DestroyAnalysisReport extends BaseProductAnalysisReport {
+  destroyQuantity: number;
+  destroyValue: number;
+}
+
+// STAFF_SALES: Nhân viên theo bán hàng
+export interface StaffSalesAnalysisReport extends BaseProductAnalysisReport {
+  staffName: string;
+  quantitySold: number;
+  revenue: number;
+  returnQuantity: number;
+  returnValue: number;
+  customerCount: number;
+  netRevenue: number;
+}
+
+// CUSTOMER_SALES: Khách theo hàng bán
+export interface CustomerSalesAnalysisReport extends BaseProductAnalysisReport {
+  customerName: string;
+  quantitySold: number;
+  revenue: number;
+  returnQuantity: number;
+  returnValue: number;
+  netRevenue: number;
+}
+
+// SUPPLIER_IMPORTS: Nhà cung cấp theo nhập hàng
+export interface SupplierImportsAnalysisReport extends BaseProductAnalysisReport {
+  supplierName: string;
+  importedQuantity: number;
+  importedValue: number;
+  returnValue?: number;
+  netRevenue: number; // Giá trị nhập ròng
+}
+
+// Kết hợp tất cả thành một type tổng quát
+export type ProductAnalysisReport =
+  | SalesAnalysisReport
+  | ProfitAnalysisReport
+  | InventoryValueAnalysisReport
+  | StockMovementAnalysisReport
+  | StockMovementDetailAnalysisReport
+  | DestroyAnalysisReport
+  | StaffSalesAnalysisReport
+  | CustomerSalesAnalysisReport
+  | SupplierImportsAnalysisReport;
+
+// Filters để lấy dữ liệu
+export interface AnalysisFilters {
+  concern: ConcernType;
+  startDate?: Date;
+  endDate?: Date;
+  chanelId?: string;
+  staffId?: string;
+  customerId?: string;
+  supplierId?: string;
+  productIds?: string[];
+  transactionType?: string; // Loại giao dịch kho
   page?: number;
   limit?: number;
   lastDoc?: any;
