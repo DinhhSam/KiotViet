@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { TouchableOpacity, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useState, useMemo, useEffect } from 'react';
+import { TouchableOpacity, ScrollView, StyleSheet, View, Alert, ActivityIndicator } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import {
   Block,
@@ -8,7 +8,7 @@ import {
   Button,
   CheckBox,
   Modal,
-  Container, 
+  Container,
 } from '@components';
 import {
   ALL_EMPLOYEE_COLUMNS_DEFINITION,
@@ -17,66 +17,132 @@ import {
 import EmployeeDetailView from './components/EmployeeDetailView';
 import SearchBarActions from './components/SearchBarActions';
 import { AddEmployeeModal } from './components/AddEmployeeModal';
-
-// Dữ liệu giả
-const generateMockEmployees = (count: number) => {
-  return Array.from({ length: count }, (_, i) => ({
-    id: `NV${1000 + i}`,
-    employeeCode: `EMP${1000 + i}`,
-    timekeepingCode: `TK${1000 + i}`,
-    fullName: `Nhân Viên ${String.fromCharCode(65 + (i % 26))}${i}`,
-    phone: `09${String(i).padStart(8, '0')}`,
-    idCard: `1234567${String(i).padStart(2, '0')}`,
-    debt: i % 5 === 0 ? i * 10000 : 0,
-    note: i % 3 === 0 ? `Ghi chú NV ${i}` : '',
-    mobileDevice: i % 4 === 0 ? `iPhone ${10 + (i % 5)}` : '',
-    birthday: `199${i % 10}-0${(i % 9) + 1}-${String((i % 28) + 1).padStart(2, '0')}`,
-    gender: i % 2 === 0 ? 'Nam' : 'Nữ',
-    email: `nv${i}@example.com`,
-    facebook: i % 6 === 0 ? `facebook.com/nv${i}` : '',
-    address: `Số ${i + 1}, Đường ABC, Quận XYZ`,
-    payBranch: 'Chi nhánh Thanh Trung',
-    workBranch: 'Chi nhánh Thanh Trung',
-    department: i % 2 === 0 ? 'Kinh Doanh' : 'Kỹ Thuật',
-    position: i % 3 === 0 ? 'Trưởng phòng' : 'Nhân viên',
-    startDate: `2023-0${(i % 9) + 1}-${String((i % 28) + 1).padStart(2, '0')}`,
-    loginAccount: `user${i}`,
-    avatarUrl: `https://i.pravatar.cc/150?img=${i + 1}`,
-    isDefaultVisible: false,
-  }));
-};
-const mockEmployeeData = generateMockEmployees(100);
-
+import EmployeeService from 'firebase/service/employeeService';
+import { Employee, EmployeeFilter } from 'firebase/types/employee';
+import { useAppSelector } from '@hooks';
+import { ErrorCode } from 'firebase/exceptions/errorCode';
 
 export const EmployeeManagementScreen = () => {
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
-  const [employeeData, setEmployeeData] = useState(mockEmployeeData);
+  const [employeeData, setEmployeeData] = useState<(Employee & { id: string })[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
+  const [lastDoc, setLastDoc] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
-  const [visibleColumnsMap, setVisibleColumnsMap] = useState<Record<string, boolean>>(
-    () => {
-      const initialMap: Record<string, boolean> = {};
-      ALL_EMPLOYEE_COLUMNS_DEFINITION.forEach(col => {
-        initialMap[col.key] = col.isDefaultVisible;
-      });
-      return initialMap;
-    }
-  );
+  const [visibleColumnsMap, setVisibleColumnsMap] = useState<Record<string, boolean>>(() => {
+    const initialMap: Record<string, boolean> = {};
+    ALL_EMPLOYEE_COLUMNS_DEFINITION.forEach(col => {
+      initialMap[col.key] = col.isDefaultVisible;
+    });
+    return initialMap;
+  });
   const [isColumnSelectorVisible, setIsColumnSelectorVisible] = useState(false);
 
-  
-  // --- Logic Lọc ---
-  const filteredData = useMemo(() => {
-    if (!searchTerm) return employeeData;
-    const lowerSearchTerm = searchTerm.toLowerCase();
-    return employeeData.filter(emp =>
-      emp.fullName.toLowerCase().includes(lowerSearchTerm) ||
-      emp.employeeCode.toLowerCase().includes(lowerSearchTerm)
-    );
-  }, [employeeData, searchTerm]);
+  const authState = useAppSelector((state) => state.root?.auth);
+  const user = authState?.user;
+  const branchId = user?.branch || 'branch10'; // Fallback to 'branch10' if branch is undefined
+  const limitPerPage = 40;
 
-  // --- Hàm xử lý Checkbox ---
+  // Hàm lấy danh sách nhân viên với filterEmployees
+  const fetchEmployees = async (pageNum: number, lastDocParam?: any) => {
+    setIsLoading(true);
+    try {
+      const filters: EmployeeFilter = {
+        status: true, // Chỉ lấy nhân viên đang hoạt động
+      };
+
+      const result = await EmployeeService.filterEmployees(branchId, filters, pageNum, limitPerPage, lastDocParam);
+      setEmployeeData(prev => pageNum === 1 ? result.data : [...prev, ...result.data]);
+      setLastDoc(result.lastDoc);
+    } catch (error: any) {
+      console.error('Error fetching employees:', error);
+      Alert.alert(
+        'Lỗi tải dữ liệu',
+        error?.code === 'BRANCH_NOT_EXIST'
+          ? 'Chi nhánh không tồn tại. Vui lòng kiểm tra branchId trong Firestore (bộ sưu tập branches).'
+          : 'Không thể tải danh sách nhân viên. Vui lòng thử lại.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Tải dữ liệu ban đầu
+  useEffect(() => {
+    if (branchId) {
+      fetchEmployees(1);
+    } else {
+      Alert.alert('Lỗi', 'Không tìm thấy branchId. Vui lòng kiểm tra thông tin đăng nhập.');
+    }
+  }, [branchId]);
+
+  // Tìm kiếm nhân viên
+  const handleSearch = async () => {
+    if (!searchTerm) {
+      fetchEmployees(1);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const result = await EmployeeService.searchEmployeesByNameOrId(searchTerm, branchId, 1, limitPerPage);
+      setEmployeeData(result.data);
+      setLastDoc(result.lastDoc);
+      setPage(1);
+    } catch (error) {
+      console.error('Failed to search employees:', error);
+      Alert.alert('Lỗi', 'Không thể tìm kiếm nhân viên. Vui lòng thử lại.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Xử lý khi searchTerm thay đổi
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      handleSearch();
+    }, 500);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchTerm]);
+
+  // Xử lý cập nhật nhân viên
+  const handleEmployeeUpdate = (updatedEmployee: Employee) => {
+    setEmployeeData(prev =>
+      prev.map(emp => (emp.id === updatedEmployee.id ? { ...emp, ...updatedEmployee } : emp))
+    );
+  };
+
+  // Logic ánh xạ dữ liệu
+  const filteredData = useMemo(() => {
+    return employeeData.map(emp => ({
+      ...emp,
+      fullName: emp.name || '',
+      employeeCode: emp.id || '',
+      phone: emp.phone || '',
+      idCard: emp.idCard || '',
+      debt: emp.debt || 0,
+      note: emp.note || '',
+      mobileDevice: emp.mobileDevice || '',
+      birthday: emp.birthday || '',
+      gender: emp.gender || '',
+      email: emp.email || '',
+      facebook: emp.facebook || '',
+      address: emp.address || '',
+      payBranch: emp.salaryBranch || '',
+      workBranch: emp.workingBranches?.[0] || '',
+      department: emp.department || '',
+      position: emp.position || '',
+      startDate: emp.startDate || '',
+      loginAccount: emp.loginAccount || '',
+      avatarUrl: emp.avatarUrl || '',
+      isDefaultVisible: false,
+    }));
+  }, [employeeData]);
+
+  // Hàm xử lý Checkbox
   const toggleRowSelection = (id: string) => {
     setSelectedRows(prev =>
       prev.includes(id) ? prev.filter(rowId => rowId !== id) : [...prev, id]
@@ -91,11 +157,11 @@ export const EmployeeManagementScreen = () => {
       setSelectedRows(prev => prev.filter(id => !allVisibleIds.includes(id)));
     } else {
       const idsToAdd = allVisibleIds.filter(id => !selectedRows.includes(id));
-      setSelectedRows(prev => [...new Set([...prev, ...idsToAdd])]); 
+      setSelectedRows(prev => [...new Set([...prev, ...idsToAdd])]);
     }
   };
 
-  // --- Lấy ra các cột cần hiển thị ---
+  // Lấy ra các cột cần hiển thị
   const visibleColumns = useMemo(() => {
     let cols = ALL_EMPLOYEE_COLUMNS_DEFINITION.filter(col => visibleColumnsMap[col.key]);
     if (cols.length > 0 && cols[0].key === EmployeeColumnKeys.CHECKBOX) {
@@ -110,8 +176,7 @@ export const EmployeeManagementScreen = () => {
     return cols;
   }, [visibleColumnsMap, filteredData, selectedRows]);
 
-
-  // --- Hàm xử lý chọn cột ---
+  // Hàm xử lý chọn cột
   const toggleColumnVisibility = (key: string) => {
     setVisibleColumnsMap(prev => ({
       ...prev,
@@ -119,30 +184,76 @@ export const EmployeeManagementScreen = () => {
     }));
   };
 
-  // --- Hàm Render Chi Tiết Dòng ---
+  // Hàm Render Chi Tiết Dòng
   const renderEmployeeDetail = (employee: any) => (
-    <EmployeeDetailView employee={employee} />
+    <EmployeeDetailView employee={employee} onUpdate={handleEmployeeUpdate} />
   );
 
-
+  // Thêm nhân viên mới
   const handleAddEmployee = () => {
-    setIsAddModalVisible(true); 
+    console.log('Opening AddEmployeeModal for new employee');
+    setIsAddModalVisible(true);
   };
 
   const handleColumnSelectorPress = () => {
-    setIsColumnSelectorVisible(true); 
+    setIsColumnSelectorVisible(true);
   };
 
-  const handleSaveEmployee = (newEmployeeData: any) => {
-    console.log("Lưu nhân viên:", newEmployeeData);
-    setIsAddModalVisible(false);
+  // Xử lý lưu nhân viên
+  const handleSaveEmployee = async (employee: Employee & { id: string }) => {
+    setIsUploading(true);
+    try {
+      console.log('Saved employee:', employee);
+      setEmployeeData(prev => [employee, ...prev]); // Thêm vào đầu danh sách
+      await fetchEmployees(1); // Làm mới danh sách để đồng bộ
+      Alert.alert('Thành công', `Đã thêm nhân viên ${employee.name}`);
+    } catch (error: any) {
+      console.error('Error saving employee:', error);
+      let errorMessage = 'Không thể thêm nhân viên. Vui lòng thử lại.';
+      if (error?.code) {
+        switch (error.code) {
+          case ErrorCode.MISSING_REQUIRED_FIELD:
+            errorMessage = 'Thiếu các trường bắt buộc (tên, chi nhánh trả lương, chi nhánh làm việc).';
+            break;
+          case ErrorCode.BRANCH_NOT_EXIST:
+            errorMessage = 'Chi nhánh không tồn tại.';
+            break;
+          case ErrorCode.ID_EXISTED:
+            errorMessage = 'Mã nhân viên đã tồn tại.';
+            break;
+          case ErrorCode.UNKNOWN_ERROR:
+            errorMessage = 'Lỗi không xác định. Vui lòng thử lại.';
+            break;
+        }
+      }
+      Alert.alert('Lỗi', errorMessage);
+    } finally {
+      setIsUploading(false);
+      setIsAddModalVisible(false);
+    }
+  };
+
+  // Xử lý xóa nhân viên
+  const handleDeleteSelected = async () => {
+    try {
+      for (const id of selectedRows) {
+        await EmployeeService.deleteEmployee(id, branchId);
+      }
+      setSelectedRows([]);
+      fetchEmployees(1);
+      Alert.alert('Thành công', 'Đã xóa nhân viên được chọn.');
+    } catch (error) {
+      console.error('Failed to delete employees:', error);
+      Alert.alert('Lỗi', 'Không thể xóa nhân viên. Vui lòng thử lại.');
+    }
   };
 
   const tableContentWidth = useMemo(() => {
-    const defaultWidth = 120; 
+    const defaultWidth = 120;
     return visibleColumns.reduce((sum, col) => sum + (col.width || defaultWidth), 0);
-  }, [visibleColumns]); 
-  // --- JSX chính ---
+  }, [visibleColumns]);
+
+  // JSX chính
   return (
     <Container className="flex-1 bg-gray-100">
       <SearchBarActions
@@ -153,16 +264,25 @@ export const EmployeeManagementScreen = () => {
       />
       <AddEmployeeModal
         isVisible={isAddModalVisible}
-        onClose={() => setIsAddModalVisible(false)}
-        onSave={handleSaveEmployee}
+        onClose={() => {
+          console.log('Closing AddEmployeeModal');
+          setIsAddModalVisible(false);
+        }}
+        onSuccess={handleSaveEmployee}
+        isUploading={isUploading}
       />
       <Block className="flex-1 px-1 pt-1">
+        {isLoading && (
+          <Block className="py-4">
+            <ActivityIndicator size="large" color="#0000ff" />
+          </Block>
+        )}
         {selectedRows.length > 0 && (
           <Block className="px-3 py-2 bg-blue-100 border-b border-blue-200 flex-row justify-between items-center">
             <Text type="medium14" className="text-blue-700">
               Đã chọn: {selectedRows.length}
             </Text>
-            <TouchableOpacity onPress={() => alert('Xóa các mục đã chọn')}>
+            <TouchableOpacity onPress={handleDeleteSelected}>
               <AntDesign name="delete" size={20} color="red" />
             </TouchableOpacity>
           </Block>
@@ -171,14 +291,14 @@ export const EmployeeManagementScreen = () => {
           horizontal={true}
           showsHorizontalScrollIndicator={true}
           style={{ flex: 1 }}
-          contentContainerStyle={{ flexGrow: 1 }} 
+          contentContainerStyle={{ flexGrow: 1 }}
         >
           <View style={{ width: tableContentWidth, flex: 1 }}>
             <Table
-              columns={visibleColumns} 
+              columns={visibleColumns}
               data={filteredData}
-              renderRowDetail={renderEmployeeDetail} 
-              itemsPerPage={15}
+              renderRowDetail={renderEmployeeDetail}
+              itemsPerPage={limitPerPage}
               containerClassName="flex-1 bg-white rounded-t-lg overflow-hidden"
               headerRowClassName="bg-gray-50 border-b border-gray-200 h-12"
               headerCellClassName="..."
@@ -188,9 +308,14 @@ export const EmployeeManagementScreen = () => {
           </View>
         </ScrollView>
       </Block>
+      {isUploading && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" color="#2563EB" />
+        </View>
+      )}
       <Modal
         isVisible={isColumnSelectorVisible}
-        onBackdropPress={() => setIsColumnSelectorVisible(false)} 
+        onBackdropPress={() => setIsColumnSelectorVisible(false)}
         position="center"
         containerStyle={styles.modalContainerStyle}
       >
@@ -201,13 +326,13 @@ export const EmployeeManagementScreen = () => {
           <ScrollView style={styles.modalScrollView}>
             <Block className="flex-row flex-wrap p-2">
               {ALL_EMPLOYEE_COLUMNS_DEFINITION
-                .filter(col => col.key !== EmployeeColumnKeys.CHECKBOX) 
+                .filter(col => col.key !== EmployeeColumnKeys.CHECKBOX)
                 .map((col) => (
                   <Block key={col.key} className="w-1/2 p-2">
                     <TouchableOpacity
                       onPress={() => toggleColumnVisibility(col.key)}
                       className="flex-row items-center"
-                      activeOpacity={0.7} 
+                      activeOpacity={0.7}
                     >
                       <CheckBox
                         value={!!visibleColumnsMap[col.key]}
@@ -228,7 +353,7 @@ export const EmployeeManagementScreen = () => {
   );
 };
 
-// --- Styles --- 
+// Styles
 const styles = StyleSheet.create({
   modalContainerStyle: {
     maxHeight: '85%',
@@ -238,7 +363,16 @@ const styles = StyleSheet.create({
   modalScrollView: {
     maxHeight: 450,
   },
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 });
-
 
 export default EmployeeManagementScreen;

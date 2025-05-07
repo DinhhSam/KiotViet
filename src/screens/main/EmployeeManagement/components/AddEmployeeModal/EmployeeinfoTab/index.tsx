@@ -111,65 +111,68 @@ export const EmployeeInfoTab: React.FC<EmployeeInfoTabProps> = ({
 
     // --- Render giao diện ---
     return (
-        // View gốc bao ngoài cùng, cần flex: 1 để nhận không gian từ cha
-        <ScrollView
-            className="flex-1  px-4 pt-4"
-            contentContainerClassName="pb-4"
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-        >
-            {/* Render các Section Component con, truyền props */}
-            <InitializationInfoSection
-                formData={formData}
-                handleInputChange={handleInputChange}
-                avatarUri={avatarUri}
-                handleChoosePhoto={handleChoosePhoto}
-            />
-            <WorkInfoSection
-                formData={formData}
-                handleInputChange={handleInputChange}
-                onOpenStartDatePicker={() => setShowStartDatePicker(true)}
-                // Truyền các hàm mở modal tương ứng
-                onOpenDepartmentModal={() => handleOpenModal('department')}
-                onOpenPositionModal={() => handleOpenModal('position')}
-                onOpenLoginAccountModal={handleOpenUserModal} // Gọi hàm mở modal user
-            />
-            <PersonalInfoSection
-                formData={formData}
-                handleInputChange={handleInputChange}
-                onOpenBirthDatePicker={() => setShowBirthDatePicker(true)}
-            />
-            <ContactInfoSection
-                formData={formData}
-                handleInputChange={handleInputChange}
-            />
-            {/* Có thể thêm Block test scroll ở đây nếu cần */}
-            {/* <Block style={{ height: 300, backgroundColor: 'lightyellow' }} /> */}
+        <View className="flex-1">
 
-
-            {/* --- Render các thành phần Overlay (DatePicker, Modals) --- */}
-            {/* Đặt bên ngoài ScrollView để không bị cuộn và hiển thị đúng lớp */}
-
-            {/* Date Pickers */}
-            {showBirthDatePicker && (
-                <DateTimePicker
-                    testID="birthDatePicker"
-                    value={formData.birthday ? new Date(formData.birthday) : new Date()}
-                    mode="date"
-                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                    onChange={onChangeBirthDate}
+            <ScrollView
+                className="px-4 pt-4"
+                contentContainerClassName="pb-12"
+                keyboardShouldPersistTaps="handled"
+            >
+                {/* Render các Section Component con, truyền props */}
+                <InitializationInfoSection
+                    formData={formData}
+                    handleInputChange={handleInputChange}
+                    avatarUri={avatarUri}
+                    handleChoosePhoto={handleChoosePhoto}
                 />
-            )}
-            {showStartDatePicker && (
-                <DateTimePicker
-                    testID="startDatePicker"
-                    value={formData.startDate ? new Date(formData.startDate) : new Date()}
-                    mode="date"
-                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                    onChange={onChangeStartDate}
+                <WorkInfoSection
+                    formData={formData}
+                    handleInputChange={handleInputChange}
+                    onOpenStartDatePicker={() => setShowStartDatePicker(true)}
+                    // Truyền các hàm mở modal tương ứng
+                    onOpenDepartmentModal={() => handleOpenModal('department')}
+                    onOpenPositionModal={() => handleOpenModal('position')}
+                    onOpenLoginAccountModal={handleOpenUserModal} // Gọi hàm mở modal user
                 />
-            )}
+                <PersonalInfoSection
+                    formData={formData}
+                    handleInputChange={handleInputChange}
+                    onOpenBirthDatePicker={() => setShowBirthDatePicker(true)}
+                />
+                <ContactInfoSection
+                    formData={formData}
+                    handleInputChange={handleInputChange}
+                />
+                {/* Có thể thêm Block test scroll ở đây nếu cần */}
+                {/* <Block style={{ height: 300, backgroundColor: 'lightyellow' }} /> */}
 
+
+                {/* --- Render các thành phần Overlay (DatePicker, Modals) --- */}
+                {/* Đặt bên ngoài ScrollView để không bị cuộn và hiển thị đúng lớp */}
+
+                {/* Date Pickers */}
+                {showBirthDatePicker && (
+                    <DateTimePicker
+                        testID="birthDatePicker"
+                        value={formData.birthday ? new Date(formData.birthday) : new Date()}
+                        mode="date"
+                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                        onChange={onChangeBirthDate}
+                    />
+                )}
+                {showStartDatePicker && (
+                    <DateTimePicker
+                        testID="startDatePicker"
+                        value={formData.startDate ? new Date(formData.startDate) : new Date()}
+                        mode="date"
+                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                        onChange={onChangeStartDate}
+                    />
+                )}
+
+
+
+            </ScrollView>
             {/* Modal Chung (Position/Department) */}
             {modalItemType && ( // Chỉ render khi modalItemType có giá trị
                 <AddGenericItemModal
@@ -187,8 +190,7 @@ export const EmployeeInfoTab: React.FC<EmployeeInfoTabProps> = ({
                 onClose={handleCloseUserModal}
                 onSave={handleSaveUser}
             />
-
-        </ScrollView>
+        </View>
     );
 };
 

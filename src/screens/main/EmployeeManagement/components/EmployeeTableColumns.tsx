@@ -2,7 +2,7 @@ import React from 'react';
 import { Block, CheckBox, Image, Text } from '@components';
 
 
-type Column = {
+export type Column = {
   key: string;
   title: string | React.ReactNode;
   render?: (val: any, row?: any) => React.ReactNode;

@@ -120,7 +120,7 @@ export const EmployeeSalaryTab: React.FC<EmployeeSalaryTabProps> = ({
         onCommissionTierChange(editingCommissionTierIndex, 'commissionTableId', finalId);
       }
       if (onRequestRefreshCommissionConditions) {
-          onRequestRefreshCommissionConditions();
+        onRequestRefreshCommissionConditions();
       }
       handleCloseCommissionModal();
     } catch (error: any) {
@@ -153,7 +153,7 @@ export const EmployeeSalaryTab: React.FC<EmployeeSalaryTabProps> = ({
         // Không tự động cập nhật amount
       }
       if (onRequestRefreshAllowanceTypes) {
-          onRequestRefreshAllowanceTypes();
+        onRequestRefreshAllowanceTypes();
       }
       handleCloseAllowanceModal();
     } catch (error: any) {
@@ -185,79 +185,81 @@ export const EmployeeSalaryTab: React.FC<EmployeeSalaryTabProps> = ({
 
   // --- Render ---
   return (
-    <ScrollView
-      style={styles.scrollView}
-      contentContainerStyle={styles.scrollContentContainer}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Block className="gap-y-4 px-4 pt-4">
-        {/* --- Phần Lương Chính --- */}
-        <MainSalarySection
-          formData={formData}
-          handleInputChange={handleInputChange}
+    <View className="flex-1">
+
+      <ScrollView
+        className="px-4 pt-4"
+        contentContainerClassName="pb-12"
+        keyboardShouldPersistTaps="handled"
+      >
+        <Block className="gap-y-4 px-4 pt-4">
+          {/* --- Phần Lương Chính --- */}
+          <MainSalarySection
+            formData={formData}
+            handleInputChange={handleInputChange}
+          />
+
+          {/* --- Phần Thưởng --- */}
+          <BonusSection
+            formData={formData}
+            handleInputChange={handleInputChange}
+            onAddBonusTier={onAddBonusTier}
+            onRemoveBonusTier={onRemoveBonusTier}
+            onBonusTierChange={onBonusTierChange}
+            styles={styles} // Truyền styles nếu BonusSection cần
+          />
+
+          {/* --- Phần Hoa Hồng --- */}
+          <CommissionSection
+            formData={formData}
+            handleInputChange={handleInputChange}
+            onAddCommissionTier={onAddCommissionTier}
+            onRemoveCommissionTier={onRemoveCommissionTier}
+            onCommissionTierChange={onCommissionTierChange}
+            styles={styles}
+            onSelectCommissionTable={handleOpenCommissionModal}
+            commissionConditions={availableCommissionConditions}
+          />
+
+          {/* --- Phần Phụ Cấp --- */}
+          <AllowanceSection
+            formData={formData}
+            handleInputChange={handleInputChange}
+            onAddAllowance={onAddAllowance}
+            onRemoveAllowance={onRemoveAllowance}
+            onAllowanceChange={onAllowanceChange}
+            styles={styles}
+            onAddNewAllowanceType={handleOpenAllowanceModal}
+            allowanceTypes={availableAllowanceTypes}
+            lastSavedAllowanceType={justSavedAllowanceType}
+          />
+
+          {/* --- Phần Giảm Trừ --- */}
+          <DeductionSection
+            formData={formData}
+            handleInputChange={handleInputChange}
+            onAddDeduction={onAddDeduction}
+            onRemoveDeduction={onRemoveDeduction}
+            onDeductionChange={onDeductionChange}
+            styles={styles} // Truyền styles nếu DeductionSection cần
+            onAddNewDeductionType={handleRequestNewDeductionType} // Xử lý nút "+" (nếu có)
+          />
+        </Block>
+
+        {/* --- Modals --- */}
+        <AddCommissionConditionModal
+          isVisible={isCommissionModalVisible}
+          onClose={handleCloseCommissionModal}
+          onSave={handleSaveCommissionCondition}
         />
 
-        {/* --- Phần Thưởng --- */}
-        <BonusSection
-          formData={formData}
-          handleInputChange={handleInputChange}
-          onAddBonusTier={onAddBonusTier}
-          onRemoveBonusTier={onRemoveBonusTier}
-          onBonusTierChange={onBonusTierChange}
-          styles={styles} // Truyền styles nếu BonusSection cần
+        <AddAllowanceTypeModal
+          isVisible={isAllowanceModalVisible}
+          onClose={handleCloseAllowanceModal}
+          onSave={handleSaveAllowanceType}
         />
-
-        {/* --- Phần Hoa Hồng --- */}
-        <CommissionSection
-          formData={formData}
-          handleInputChange={handleInputChange}
-          onAddCommissionTier={onAddCommissionTier}
-          onRemoveCommissionTier={onRemoveCommissionTier}
-          onCommissionTierChange={onCommissionTierChange}
-          styles={styles} 
-          onSelectCommissionTable={handleOpenCommissionModal} 
-          commissionConditions={availableCommissionConditions} 
-        />
-
-        {/* --- Phần Phụ Cấp --- */}
-        <AllowanceSection
-          formData={formData}
-          handleInputChange={handleInputChange}
-          onAddAllowance={onAddAllowance}
-          onRemoveAllowance={onRemoveAllowance}
-          onAllowanceChange={onAllowanceChange}
-          styles={styles} 
-          onAddNewAllowanceType={handleOpenAllowanceModal} 
-          allowanceTypes={availableAllowanceTypes} 
-          lastSavedAllowanceType={justSavedAllowanceType}
-        />
-
-        {/* --- Phần Giảm Trừ --- */}
-        <DeductionSection
-          formData={formData}
-          handleInputChange={handleInputChange}
-          onAddDeduction={onAddDeduction}
-          onRemoveDeduction={onRemoveDeduction}
-          onDeductionChange={onDeductionChange}
-          styles={styles} // Truyền styles nếu DeductionSection cần
-          onAddNewDeductionType={handleRequestNewDeductionType} // Xử lý nút "+" (nếu có)
-        />
-      </Block> 
-
-      {/* --- Modals --- */}
-      <AddCommissionConditionModal
-        isVisible={isCommissionModalVisible}
-        onClose={handleCloseCommissionModal}
-        onSave={handleSaveCommissionCondition}
-      />
-
-      <AddAllowanceTypeModal
-        isVisible={isAllowanceModalVisible}
-        onClose={handleCloseAllowanceModal}
-        onSave={handleSaveAllowanceType}
-      />
-    </ScrollView> 
+      </ScrollView>
+    </View>
   );
 };
 
