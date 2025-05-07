@@ -11,6 +11,9 @@ export interface TransactionDTO {
   branchId: string;
   fundSource: FundSource;
   expenseType?: ExpenseType;
+  phone?: string;
+  address?: string;
+  employee?: string;
   relatedPerson?: Recipient;
   recipientName?: string;
   note?: string;

@@ -125,7 +125,8 @@ export const queryCollectionWithPagination = async <T = DocumentData>(
   queryParams: { field: string; operator: any; value: any }[],
   page: number,
   limitPerPage: number,
-  lastDoc?: QueryDocumentSnapshot
+  lastDoc?: QueryDocumentSnapshot,
+  orderByField?: string
 ): Promise<{ data: (T & { id: string })[]; lastDoc: QueryDocumentSnapshot | null }> => {
   let colRef = getCollectionRef(path);
   let q: FirebaseFirestoreTypes.Query = query(colRef);
@@ -133,9 +134,9 @@ export const queryCollectionWithPagination = async <T = DocumentData>(
   queryParams.forEach(({ field, operator, value }) => {
     q = query(q, where(field, operator, value));
   });
-
-  q = query(q, orderBy('createdAt', 'desc'), limit(limitPerPage));
-
+  if (orderByField) {
+    q = query(q, orderBy(orderByField, 'desc'), limit(limitPerPage));
+  }
   if (lastDoc) {
     q = query(q, startAfter(lastDoc));
   }
