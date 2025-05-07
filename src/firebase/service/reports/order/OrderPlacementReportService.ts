@@ -194,7 +194,7 @@ class OrderReportService {
         if (!productMap[productId]) {
           productMap[productId] = {
             productId,
-            productName: 'Unknown', // Cần truy vấn thêm từ productId nếu có
+            productName: item.productName || 'Unknown', // Cần truy vấn thêm từ productId nếu có
             orderedQuantity: 0,
             listedValue: 0,
             orderedValue: 0,
