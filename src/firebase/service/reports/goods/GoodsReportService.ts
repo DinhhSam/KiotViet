@@ -2,10 +2,10 @@ import { queryCollection } from 'firebase/service/firestoreService';
 import { ConcernType, InventoryFilter, ProductAnalysisFilters, ProductAnalysisReport, TransactionType } from './type';
 import { Product } from 'firebase/types';
 import { InventoryTransaction, InventoryTransactionStatus, InventoryTransactionType } from 'firebase/types/inventory-transactions.ts/index';
-import { collection, getDocs, query, where, FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
-import { FieldValue } from 'firebase/firestore';
+import { collection, getDocs, query, where, FirebaseFirestoreTypes, FieldValue, Timestamp } from '@react-native-firebase/firestore';
 import { db } from 'firebase/config/firebase';
 import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
+import { PartialWithFieldValue } from 'firebase/firestore';
 
 interface Transaction {
   id: string;
@@ -33,24 +33,20 @@ class ProductAnalysisService {
     }
   }
 
-  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | Date | string | FieldValue | undefined, docId: string): Date {
+
+  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | Date | string | undefined, docId: string): Date {
     let createdAt: Date;
-    if (value instanceof FirebaseFirestoreTypes.Timestamp) {
+    if (value instanceof Timestamp) {
       createdAt = value.toDate();
     } else if (value instanceof Date) {
       createdAt = value;
     } else if (typeof value === 'string') {
       createdAt = new Date(value);
-    } else if (value instanceof FieldValue) {
-      console.warn(`FieldValue encountered for document ${docId}, using current date as fallback`);
-      createdAt = new Date();
     } else {
-      console.warn(`Invalid createdAt for document ${docId}: ${value}`);
       createdAt = new Date();
     }
 
     if (isNaN(createdAt.getTime())) {
-      console.warn(`Invalid Date for document ${docId}, using current date as fallback`);
       createdAt = new Date();
     }
 
@@ -146,6 +142,7 @@ class ProductAnalysisService {
   
       // 📌 1. Get Receipts
       const receiptSnap = await getDocs(buildQuery(`receipts/${branchId}/receipts`, queryParams));
+      
       for (const doc of receiptSnap.docs) {
         const receipt = doc.data() as Receipt;
         if (receipt.status !== ReceiptStatus.PAID) continue; // Chỉ lấy receipts có status là PAID
@@ -158,7 +155,7 @@ class ProductAnalysisService {
             productId: item.productId,
             quantity: item.quantity,
             totalPrice: item.totalPrice || 0,
-            createdAt: this.getValidDate(receipt.createdAt, doc.id),
+            createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id),
             staffId: receipt.staffId,
             customerId: receipt.customerId,
           });
@@ -184,7 +181,7 @@ class ProductAnalysisService {
             productId: item.productId,
             quantity: item.quantity,
             totalPrice: item.totalPrice || 0,
-            createdAt: this.getValidDate(returnDoc.createdAt, doc.id),
+            createdAt: this.getValidDate(returnDoc.createdAt?.toString(), doc.id),
             customerId: returnDoc.customerId,
           });
         }
