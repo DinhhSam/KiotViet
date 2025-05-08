@@ -1,4 +1,4 @@
-import { FirebaseFirestoreTypes, Timestamp } from '@react-native-firebase/firestore';
+import { Timestamp } from '@react-native-firebase/firestore';
 import { FieldValue } from 'firebase/firestore';
 
 export enum PaymentMethod { // phương thức thanh toán
@@ -63,4 +63,8 @@ export interface Receipt {
   staffId: string;
   chanelId: string;
   status?: ReceiptStatus;
+}
+
+export interface ReturnReceipt extends Receipt {
+  receiptId: string;
 }
