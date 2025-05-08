@@ -241,12 +241,12 @@ class EndOfDayReportService {
 
       if (filters.employeeId && transaction.createdBy && transaction.createdBy !== filters.employeeId) continue;
       if (filters.creatorId && transaction.createdBy && transaction.createdBy !== filters.creatorId) continue;
-      if (filters.source && (transaction.recipientName || 'Khách lẻ') !== filters.source) continue;
+      if (filters.source && (transaction.recipient?.name || 'Khách lẻ') !== filters.source) continue;
       if (filters.paymentMethod && transaction.fundSource !== filters.paymentMethod) continue;
 
       transactions.push({
         receiptId: doc.id,
-        source: transaction.recipientName || 'Khách lẻ',
+        source: transaction.recipient?.name || 'Khách lẻ',
         type: transaction.type as TransactionType,
         createdAt,
         // voucherId: transaction.voucherId || '',
