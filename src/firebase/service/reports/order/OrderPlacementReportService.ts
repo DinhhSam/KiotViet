@@ -109,7 +109,8 @@ class OrderReportService {
 
     const filteredReceipts = this.applyItemFilters(receipts, filters);
 
-    const orderReports: OrderListReport[] = filteredReceipts.map(receipt => {
+    const orderReports: any = filteredReceipts.map(receipt => {
+      if (!receipt.id) return
       const createdAt = this.getValidDate(receipt.createdAt?.toString(), receipt.id);
 
       // Tính tổng số lượng và tổng tiền trước giảm giá
@@ -163,7 +164,7 @@ class OrderReportService {
     });
 
     // Không có salesChannelDetail trong dữ liệu, bỏ qua bộ lọc này
-    orderReports.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    orderReports.sort((a: any, b: any) => a.createdAt.getTime() - b.createdAt.getTime());
 
     return orderReports;
   }

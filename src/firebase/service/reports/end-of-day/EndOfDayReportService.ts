@@ -87,7 +87,6 @@ class EndOfDayReportService {
     switch (filters.concern) {
       case ReportConcern.SALE:
       case ReportConcern.PRODUCT:
-        queryParams.push({ field: 'status', operator: 'in', value: [ReceiptStatus.PAID, ReceiptStatus.RETURNED] });
         break;
       case ReportConcern.RECEIPT_PAYMENT:
         const receiptFilters = filters as ReceiptPaymentReportFilters;
@@ -140,6 +139,7 @@ class EndOfDayReportService {
   private async getSaleReport(branchId: string, queryParams: { field: string; operator: string; value: any }[], filters: SaleReportFilters, startDate: Date, endDate: Date): Promise<SaleReport[]> {
     const transactions: SaleReport[] = [];
 
+    // Lấy dữ liệu bán hàng từ receipts
     const saleSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
     for (const doc of saleSnap.docs) {
       const receipt = doc.data() as Receipt;
@@ -170,48 +170,32 @@ class EndOfDayReportService {
       });
     }
 
-    const returnDocs = await Promise.all(
-      saleSnap.docs.map(async (doc) => {
-        const receipt = doc.data() as Receipt;
-    
-        const isCustomerMatch = !filters.customerName || await this.matchCustomer(receipt.customerId, filters.customerName, branchId);
-    
-        const isMatch =
-          receipt.status === ReceiptStatus.RETURNED &&
-          this.matchDateRange(this.getValidDate(receipt.createdAt, doc.id), startDate, endDate) &&
-          isCustomerMatch &&
-          (!filters.employeeId || !receipt.createdBy || receipt.createdBy === filters.employeeId) &&
-          (!filters.creatorId || !receipt.createdBy || receipt.createdBy === filters.creatorId) &&
-          (!filters.paymentMethod || receipt.paymentInfo?.paymentMethod === filters.paymentMethod) &&
-          (!filters.salesMethod || receipt.paymentInfo?.paymentMethod === filters.salesMethod);
-    
-        return isMatch ? doc : null;
-      })
-    );
-    
-    // Loại bỏ null
-    const filteredReturnDocs = returnDocs.filter((doc): doc is FirebaseFirestoreTypes.QueryDocumentSnapshot => doc !== null);
-    
+    // Lấy dữ liệu trả hàng từ returns
+    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/returns`, queryParams));
+    for (const doc of returnSnap.docs) {
+      const receipt = doc.data() as Receipt;
+      const createdAt = this.getValidDate(receipt.createdAt, doc.id);
 
-    for (const doc of filteredReturnDocs) {
-      const returnDoc = doc.data() as Receipt;
-      const createdAt = this.getValidDate(returnDoc.createdAt, doc.id);
-      const dateStr = createdAt.toISOString().split('T')[0];
+      if (filters.customerName && !this.matchCustomer(receipt.customerId, filters.customerName, branchId)) continue;
+      if (filters.employeeId && receipt.createdBy && receipt.createdBy !== filters.employeeId) continue;
+      if (filters.creatorId && receipt.createdBy && receipt.createdBy !== filters.creatorId) continue;
+      if (filters.paymentMethod && receipt.paymentInfo?.paymentMethod !== filters.paymentMethod) continue;
+      if (filters.salesMethod && receipt.paymentInfo?.paymentMethod !== filters.salesMethod) continue;
 
       let totalReturnAmount = 0;
-      for (const item of returnDoc.items || []) {
+      for (const item of receipt.items || []) {
         totalReturnAmount += item.totalPrice || 0;
       }
 
       transactions.forEach(t => {
         const transactionDateStr = t.createdAt.toISOString().split('T')[0];
-        if (transactionDateStr === dateStr) {
+        const returnDateStr = createdAt.toISOString().split('T')[0];
+        if (transactionDateStr === returnDateStr) {
           t.returnAmount += totalReturnAmount;
           t.netRevenue -= totalReturnAmount;
         }
       });
     }
-
     return transactions;
   }
 
@@ -219,7 +203,6 @@ class EndOfDayReportService {
     const customer = await customerService.getCustomerById(customerId || '', branchId);
     return customer?.fullName === customerName;
   }
-  
 
   private matchDateRange(date: Date, startDate: Date, endDate: Date): boolean {
     return date >= startDate && date <= endDate;
@@ -245,11 +228,11 @@ class EndOfDayReportService {
       if (filters.paymentMethod && transaction.fundSource !== filters.paymentMethod) continue;
 
       transactions.push({
-        receiptId: doc.id,
+        transactionId: doc.id,
+        amount: transaction.amount || 0,
         source: transaction.recipient?.name || 'Khách lẻ',
         type: transaction.type as TransactionType,
         createdAt,
-        // voucherId: transaction.voucherId || '',
       });
     }
 
@@ -260,8 +243,8 @@ class EndOfDayReportService {
   private async getProductReport(branchId: string, queryParams: { field: string; operator: string; value: any }[], filters: ProductReportFilters, startDate: Date, endDate: Date): Promise<ProductReport[]> {
     const productMap: { [key: string]: ProductReport } = {};
 
+    // Lấy dữ liệu bán hàng từ receipts
     const saleSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, queryParams));
-    
     for (const doc of saleSnap.docs) {
       const receipt = doc.data() as Receipt;
       const createdAt = this.getValidDate(receipt.createdAt, doc.id);
@@ -287,15 +270,42 @@ class EndOfDayReportService {
           };
         }
 
-        if (receipt.status === ReceiptStatus.PAID) {
-          productMap[productId].saleQuantity += item.quantity || 0;
-          productMap[productId].revenue += item.totalPrice || 0;
-          productMap[productId].netRevenue += item.totalPrice || 0;
-        } else if (receipt.status === ReceiptStatus.RETURNED) {
-          productMap[productId].returnQuantity += item.quantity || 0;
-          productMap[productId].returnValue += item.totalPrice || 0;
-          productMap[productId].netRevenue -= item.totalPrice || 0;
+        productMap[productId].saleQuantity += item.quantity || 0;
+        productMap[productId].revenue += item.totalPrice || 0;
+        productMap[productId].netRevenue += item.totalPrice || 0;
+      }
+    }
+
+    // Lấy dữ liệu trả hàng từ returns
+    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/returns`, queryParams));
+    for (const doc of returnSnap.docs) {
+      const receipt = doc.data() as Receipt;
+      const createdAt = this.getValidDate(receipt.createdAt, doc.id);
+
+      if (filters.customerName && !this.matchCustomer(receipt.customerId, filters.customerName, branchId)) continue;
+      if (filters.employeeId && receipt.createdBy && receipt.createdBy !== filters.employeeId) continue;
+
+      for (const item of receipt.items || []) {
+        const productId = item.productId;
+        if (!productId) continue;
+
+        if (filters.productName && !item.productName?.includes(filters.productName)) continue;
+
+        if (!productMap[productId]) {
+          productMap[productId] = {
+            productId,
+            productName: item.productName || 'Unknown',
+            saleQuantity: 0,
+            revenue: 0,
+            returnQuantity: 0,
+            returnValue: 0,
+            netRevenue: 0,
+          };
         }
+
+        productMap[productId].returnQuantity += item.quantity || 0;
+        productMap[productId].returnValue += item.totalPrice || 0;
+        productMap[productId].netRevenue -= item.totalPrice || 0;
       }
     }
 
@@ -348,10 +358,10 @@ class EndOfDayReportService {
       }
     }
 
+    // Lấy dữ liệu bán hàng từ receipts
     const saleQueryParams = [
       { field: 'createdAt', operator: '>=', value: Timestamp.fromDate(startDate) },
       { field: 'createdAt', operator: '<=', value: Timestamp.fromDate(endDate) },
-      { field: 'status', operator: '==', value: ReceiptStatus.PAID },
     ];
     const saleSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, saleQueryParams));
     for (const doc of saleSnap.docs) {
@@ -381,6 +391,18 @@ class EndOfDayReportService {
         itemCount,
         quantity,
       });
+    }
+
+    // Lấy dữ liệu trả hàng từ returns (không ảnh hưởng trực tiếp đến sales, nhưng có thể cần tính toán bổ sung nếu có)
+    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/returns`, saleQueryParams));
+    for (const doc of returnSnap.docs) {
+      const receipt = doc.data() as Receipt;
+
+      if (filters.employeeId && receipt.createdBy && receipt.createdBy !== filters.employeeId) continue;
+      if (filters.creatorId && receipt.createdBy && receipt.createdBy !== filters.creatorId) continue;
+
+      const amount = receipt.paymentInfo?.total || 0;
+      report.sales.total -= amount; // Giảm doanh thu khi có trả hàng
     }
 
     return report;

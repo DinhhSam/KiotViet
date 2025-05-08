@@ -22,7 +22,7 @@ import {
   StockMovementDetailAnalysisReport,
 } from './type';
 import { Product } from 'firebase/types';
-import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
+import { Receipt, ReceiptStatus, ReturnReceipt } from 'firebase/types/receipt';
 import {
   InventoryTransaction,
   InventoryTransactionStatus,
@@ -134,12 +134,14 @@ class ProductAnalysisService {
     branchId: string
   ): Promise<{
     receipts: Receipt[];
+    returns: ReturnReceipt[];
     inventoryTransactions: InventoryTransaction[];
     employeeIds: string[];
     customerIds: string[];
   }> {
     const { queryParams } = this.getQueryParams(filters);
     const receipts: Receipt[] = [];
+    const returns: ReturnReceipt[] = [];
     const inventoryTransactions: InventoryTransaction[] = [];
     const employeeIds: string[] = [];
     const customerIds: string[] = [];
@@ -173,15 +175,13 @@ class ProductAnalysisService {
       ...queryParams,
       { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
     ];
-    const returnSnap = await getDocs(
-      buildQuery(`receipts/${branchId}/receipts`, returnQueryParams)
-    );
+    const returnSnap = await getDocs(buildQuery(`receipts/${branchId}/returns`, returnQueryParams));
     for (const doc of returnSnap.docs) {
-      const returnDoc = doc.data() as Receipt;
+      const returnDoc = doc.data() as ReturnReceipt;
       returnDoc.items = returnDoc.items.filter((item) => productIds.includes(item.productId));
       if (returnDoc.items.length > 0) {
         returnDoc.id = doc.id;
-        receipts.push(returnDoc);
+        returns.push(returnDoc);
         if (returnDoc.staffId && !employeeIds.includes(returnDoc.staffId))
           employeeIds.push(returnDoc.staffId);
         if (returnDoc.customerId && !customerIds.includes(returnDoc.customerId))
@@ -203,6 +203,7 @@ class ProductAnalysisService {
 
     return {
       receipts,
+      returns,
       inventoryTransactions,
       employeeIds,
       customerIds,
@@ -212,9 +213,10 @@ class ProductAnalysisService {
   private processSalesReport(
     productsMap: Map<string, Product>,
     receipts: Receipt[],
+    returns: ReturnReceipt[],
     customerCountForProduct: Map<string, Set<string>>
   ): Map<string, SalesAnalysisReport> {
-    const productReportMap = new Map<string, SalesAnalysisReport>();    
+    const productReportMap = new Map<string, SalesAnalysisReport>();
     for (const productId of productsMap.keys()) {
       const product = productsMap.get(productId)!;
       productReportMap.set(productId, {
@@ -232,33 +234,25 @@ class ProductAnalysisService {
       });
       customerCountForProduct.set(productId, new Set<string>());
     }
-
-    for (const receipt of receipts) {      
-      const isSale = receipt.status === ReceiptStatus.PAID;
-      const isReturn = receipt.status === ReceiptStatus.RETURNED;
-      if (!isSale && !isReturn) continue;
-
+  
+    // Xử lý dữ liệu bán hàng từ receipts
+    for (const receipt of receipts) {
       const customerId = receipt.customerId || 'unknown';
-
+  
       for (const item of receipt.items) {
         const productData = productReportMap.get(item.productId);
         if (!productData) continue;
-
+  
         const product = productsMap.get(item.productId)!;
         const itemTotalPrice = item.totalPrice || item.quantity * (product.sellingPrice || 0);
         const discountAmount = calculateDiscount(itemTotalPrice, item.discount);
         const adjustedPrice = itemTotalPrice - discountAmount;
-
-        if (isSale) {
-          productData.quantitySold += item.quantity;
-          productData.revenue += adjustedPrice;
-          customerCountForProduct.get(item.productId)?.add(customerId);
-        } else if (isReturn) {
-          productData.returnQuantity += item.quantity;
-          productData.returnValue += adjustedPrice;
-        }
-
-        // Xử lý sản phẩm thành phần (combo)
+  
+        productData.quantitySold += item.quantity || 0;
+        productData.revenue += adjustedPrice || 0;
+        customerCountForProduct.get(item.productId)?.add(customerId);
+  
+        // Xử lý sản phẩm thành phần (combo) cho bán hàng
         if (product.itemDetails) {
           const totalComboValue = adjustedPrice / item.quantity;
           for (const detail of product.itemDetails) {
@@ -267,12 +261,12 @@ class ProductAnalysisService {
             const componentQuantity = item.quantity * detail.quantity;
             const componentValue = totalComboValue * detail.quantity;
             let componentData = productReportMap.get(detail.id) as SalesAnalysisReport | undefined;
-
+  
             if (!componentData) {
               componentData = {
                 productId: detail.id,
                 productName: componentProduct.name || 'Unknown',
-                sellingPrice: componentProduct.sellingPrice || 0,
+                sellingPrice: productData.sellingPrice || 0,
                 costPrice: componentProduct.costPrice || 0,
                 quantitySold: 0,
                 revenue: 0,
@@ -285,37 +279,81 @@ class ProductAnalysisService {
               productReportMap.set(detail.id, componentData);
               customerCountForProduct.set(detail.id, new Set<string>());
             }
-
-            if (isSale) {
-              componentData.quantitySold += componentQuantity;
-              componentData.revenue += componentValue;
-              customerCountForProduct.get(detail.id)?.add(customerId);
-            } else if (isReturn) {
-              componentData.returnQuantity += componentQuantity;
-              componentData.returnValue += componentValue;
-            }            
+  
+            componentData.quantitySold += componentQuantity;
+            // componentData.revenue += componentValue;
+            customerCountForProduct.get(detail.id)?.add(customerId);
           }
-        }        
+        }
       }
-
     }
-
+  
+    // Xử lý dữ liệu trả hàng từ returns
+    for (const returnReceipt of returns) {      
+      const customerId = returnReceipt.customerId || 'unknown';
+  
+      for (const item of returnReceipt.items) {
+        const productData = productReportMap.get(item.productId);
+        if (!productData) continue;
+  
+        const product = productsMap.get(item.productId)!;
+        const itemTotalPrice = item.totalPrice || item.quantity * (product.sellingPrice || 0);
+        const discountAmount = calculateDiscount(itemTotalPrice, item.discount);
+        const adjustedPrice = itemTotalPrice - discountAmount;
+  
+        productData.returnQuantity += item.quantity || 0;
+        productData.returnValue += adjustedPrice || 0;
+  
+        // Xử lý sản phẩm thành phần (combo) cho trả hàng
+        if (product.itemDetails) {
+          const totalComboValue = adjustedPrice / item.quantity;
+          
+          for (const detail of product.itemDetails) {
+            const componentProduct = productsMap.get(detail.id);
+            if (!componentProduct) continue;
+            const componentQuantity = item.quantity * detail.quantity;
+            let componentData = productReportMap.get(detail.id) as SalesAnalysisReport | undefined;
+  
+            if (!componentData) {
+              componentData = {
+                productId: detail.id,
+                productName: componentProduct.name || 'Unknown',
+                sellingPrice: productData.sellingPrice || 0,
+                costPrice: componentProduct.costPrice || 0,
+                quantitySold: 0,
+                revenue: 0,
+                returnQuantity: 0,
+                returnValue: 0,
+                returnPrice: 0,
+                customerCount: 0,
+                netRevenue: 0,
+              };
+              productReportMap.set(detail.id, componentData);
+              customerCountForProduct.set(detail.id, new Set<string>());
+            }
+            componentData.returnQuantity += componentQuantity;
+          }
+        }
+      }
+    }
+  
+    // Tính toán các giá trị tổng hợp
     productReportMap.forEach((data) => {
-      
       data.netRevenue = data.revenue - data.returnValue;
       data.returnPrice = data.returnQuantity > 0 ? data.returnValue / data.returnQuantity : 0;
       data.customerCount = customerCountForProduct.get(data.productId)?.size || 0;
     });
-
+  
     return productReportMap;
   }
 
   private processProfitReport(
     productsMap: Map<string, Product>,
-    receipts: Receipt[]
+    receipts: Receipt[],
+    returns: ReturnReceipt[]
   ): Map<string, ProfitAnalysisReport> {
     const productReportMap = new Map<string, ProfitAnalysisReport>();
-    for (const productId of productsMap.keys()) {
+    for (const productId of productsMap.keys()) {      
       const product = productsMap.get(productId)!;
       productReportMap.set(productId, {
         productId,
@@ -332,44 +370,36 @@ class ProductAnalysisService {
         profitMargin: 0,
       });
     }
-
+    // Xử lý dữ liệu bán hàng từ receipts
     for (const receipt of receipts) {
-      const isSale = receipt.status === ReceiptStatus.PAID;
-      const isReturn = receipt.status === ReceiptStatus.RETURNED;
-      if (!isSale && !isReturn) continue;
-
       for (const item of receipt.items) {
+        
         const productData = productReportMap.get(item.productId);
+        
         if (!productData) continue;
-
+  
         const product = productsMap.get(item.productId)!;
         const itemTotalPrice = item.totalPrice || item.quantity * (product.sellingPrice || 0);
         const discountAmount = calculateDiscount(itemTotalPrice, item.discount);
         const adjustedPrice = itemTotalPrice - discountAmount;
-
-        if (isSale) {
-          productData.quantitySold += item.quantity;
-          productData.revenue += adjustedPrice;
-        } else if (isReturn) {
-          productData.returnQuantity += item.quantity;
-          productData.returnValue += adjustedPrice;
-        }
-
+  
+        productData.quantitySold += item.quantity || 0;
+        productData.revenue += adjustedPrice || 0;
+  
+        // Xử lý sản phẩm thành phần (combo) cho bán hàng - chỉ lấy số lượng
         if (product.itemDetails) {
-          const totalComboValue = adjustedPrice / item.quantity;
           for (const detail of product.itemDetails) {
             const componentProduct = productsMap.get(detail.id);
             if (!componentProduct) continue;
             const componentQuantity = item.quantity * detail.quantity;
-            const componentValue = totalComboValue * detail.quantity;
             let componentData = productReportMap.get(detail.id) as ProfitAnalysisReport | undefined;
-
+  
             if (!componentData) {
               componentData = {
                 productId: detail.id,
                 productName: componentProduct.name || 'Unknown',
-                sellingPrice: componentProduct.sellingPrice || 0,
-                costPrice: componentProduct.costPrice || 0,
+                sellingPrice: productData.sellingPrice || 0,
+                costPrice: productData.costPrice || 0,
                 quantitySold: 0,
                 revenue: 0,
                 returnQuantity: 0,
@@ -381,27 +411,69 @@ class ProductAnalysisService {
               };
               productReportMap.set(detail.id, componentData);
             }
-
-            if (isSale) {
-              componentData.quantitySold += componentQuantity;
-              componentData.revenue += componentValue;
-            } else if (isReturn) {
-              componentData.returnQuantity += componentQuantity;
-              componentData.returnValue += componentValue;
+  
+            componentData.quantitySold += componentQuantity;
+          }
+        }        
+      }
+    }
+  
+    // Xử lý dữ liệu trả hàng từ returns
+    for (const returnReceipt of returns) {      
+      const customerId = returnReceipt.customerId || 'unknown';
+  
+      for (const item of returnReceipt.items) {
+        const productData = productReportMap.get(item.productId);
+        if (!productData) continue;
+  
+        const product = productsMap.get(item.productId)!;
+        const itemTotalPrice = item.totalPrice || item.quantity * (product.sellingPrice || 0);
+        const discountAmount = calculateDiscount(itemTotalPrice, item.discount);
+        const adjustedPrice = itemTotalPrice - discountAmount;
+  
+        productData.returnQuantity += item.quantity || 0;
+        productData.returnValue += adjustedPrice || 0;
+  
+        // Xử lý sản phẩm thành phần (combo) cho trả hàng - chỉ lấy số lượng
+        if (product.itemDetails) {
+          for (const detail of product.itemDetails) {
+            const componentProduct = productsMap.get(detail.id);
+            if (!componentProduct) continue;
+            const componentQuantity = item.quantity * detail.quantity;
+            let componentData = productReportMap.get(detail.id) as ProfitAnalysisReport | undefined;
+  
+            if (!componentData) {
+              componentData = {
+                productId: detail.id,
+                productName: componentProduct.name || 'Unknown',
+                sellingPrice: productData.sellingPrice || 0,
+                costPrice: productData.costPrice || 0,
+                quantitySold: 0,
+                revenue: 0,
+                returnQuantity: 0,
+                returnValue: 0,
+                netRevenue: 0,
+                costOfGoodsSold: 0,
+                profit: 0,
+                profitMargin: 0,
+              };
+              productReportMap.set(detail.id, componentData);
             }
+  
+            componentData.returnQuantity += componentQuantity;
           }
         }
       }
     }
-
+  
+    // Tính toán các giá trị tổng hợp
     productReportMap.forEach((data) => {
-      const netQuantitySold = data.quantitySold - data.returnQuantity;
       data.netRevenue = data.revenue - data.returnValue;
-      data.costOfGoodsSold = netQuantitySold * data.costPrice;
+      data.costOfGoodsSold = data.costPrice;
       data.profit = data.netRevenue - data.costOfGoodsSold;
       data.profitMargin = data.netRevenue ? (data.profit / data.netRevenue) * 100 : 0;
     });
-
+  
     return productReportMap;
   }
 
@@ -497,7 +569,8 @@ class ProductAnalysisService {
     }
 
     productReportMap.forEach((data) => {
-      const initialStock = data.currentStock - (data.importedQuantity || 0) + (data.exportedQuantity || 0);
+      const initialStock =
+        data.currentStock - (data.importedQuantity || 0) + (data.exportedQuantity || 0);
       data.openingStock = initialStock;
       data.openingValue = initialStock * data.costPrice;
       data.closingStock = data.currentStock;
@@ -510,6 +583,7 @@ class ProductAnalysisService {
   private processStockMovementDetailReport(
     productsMap: Map<string, Product>,
     receipts: Receipt[],
+    returns: ReturnReceipt[],
     inventoryTransactions: InventoryTransaction[]
   ): Map<string, StockMovementDetailAnalysisReport> {
     const productReportMap = new Map<string, StockMovementDetailAnalysisReport>();
@@ -541,35 +615,27 @@ class ProductAnalysisService {
         transactionTime: new Date(),
       });
     }
-
+  
+    // Xử lý dữ liệu bán hàng từ receipts
     for (const receipt of receipts) {
-      const isSale = receipt.status === ReceiptStatus.PAID;
-      const isReturn = receipt.status === ReceiptStatus.RETURNED;
-      if (!isSale && !isReturn) continue;
-
       for (const item of receipt.items) {
         const productData = productReportMap.get(item.productId);
         if (!productData) continue;
-
+  
         const product = productsMap.get(item.productId)!;
         const itemTotalPrice = item.totalPrice || item.quantity * (product.sellingPrice || 0);
         const discountAmount = calculateDiscount(itemTotalPrice, item.discount);
         const adjustedPrice = itemTotalPrice - discountAmount;
-
-        if (isSale) {
-          productData.exportedQuantity += item.quantity;
-          productData.exportedValue += adjustedPrice;
-          productData.exportedSaleQuantity += item.quantity;
-          productData.transactionId = receipt.id;
-          productData.transactionTime = getValidDate(receipt.createdAt?.toString(), receipt.id);
-        } else if (isReturn) {
-          productData.importedQuantity += item.quantity;
-          productData.importedValue += adjustedPrice;
-          productData.importedReturnQuantity += item.quantity;
+  
+        if (receipt.id) {
+          productData.exportedQuantity += item.quantity || 0;
+          productData.exportedValue += adjustedPrice || 0;
+          productData.exportedSaleQuantity += item.quantity || 0;
           productData.transactionId = receipt.id;
           productData.transactionTime = getValidDate(receipt.createdAt?.toString(), receipt.id);
         }
-
+  
+        // Xử lý sản phẩm thành phần (combo)
         if (product.itemDetails) {
           const totalComboValue = adjustedPrice / item.quantity;
           for (const detail of product.itemDetails) {
@@ -578,12 +644,12 @@ class ProductAnalysisService {
             const componentQuantity = item.quantity * detail.quantity;
             const componentValue = totalComboValue * detail.quantity;
             let componentData = productReportMap.get(detail.id) as StockMovementDetailAnalysisReport | undefined;
-
+  
             if (!componentData) {
               componentData = {
                 productId: detail.id,
                 productName: componentProduct.name || 'Unknown',
-                sellingPrice: componentProduct.sellingPrice || 0,
+                sellingPrice: productData.sellingPrice || 0,
                 costPrice: componentProduct.costPrice || 0,
                 currentStock: componentProduct.inventory?.current || 0,
                 openingStock: 0,
@@ -606,17 +672,11 @@ class ProductAnalysisService {
               };
               productReportMap.set(detail.id, componentData);
             }
-
-            if (isSale) {
+  
+            if (receipt.id) {
               componentData.exportedQuantity += componentQuantity;
               componentData.exportedValue += componentValue;
               componentData.exportedSaleQuantity += componentQuantity;
-              componentData.transactionId = receipt.id;
-              componentData.transactionTime = getValidDate(receipt.createdAt?.toString(), receipt.id);
-            } else if (isReturn) {
-              componentData.importedQuantity += componentQuantity;
-              componentData.importedValue += componentValue;
-              componentData.importedReturnQuantity += componentQuantity;
               componentData.transactionId = receipt.id;
               componentData.transactionTime = getValidDate(receipt.createdAt?.toString(), receipt.id);
             }
@@ -624,11 +684,81 @@ class ProductAnalysisService {
         }
       }
     }
-
+  
+    // Xử lý dữ liệu trả hàng từ returns
+    for (const returnReceipt of returns) {
+      for (const item of returnReceipt.items) {
+        const productData = productReportMap.get(item.productId);
+        if (!productData) continue;
+  
+        const product = productsMap.get(item.productId)!;
+        const itemTotalPrice = item.totalPrice || item.quantity * (product.sellingPrice || 0);
+        const discountAmount = calculateDiscount(itemTotalPrice, item.discount);
+        const adjustedPrice = itemTotalPrice - discountAmount;
+  
+        if (returnReceipt.id) {
+          productData.importedQuantity += item.quantity || 0;
+          productData.importedValue += adjustedPrice || 0;
+          productData.importedReturnQuantity += item.quantity || 0;
+          productData.transactionId = returnReceipt.id;
+          productData.transactionTime = getValidDate(returnReceipt.createdAt?.toString(), returnReceipt.id);
+        }
+  
+        // Xử lý sản phẩm thành phần (combo) trong trả hàng
+        if (product.itemDetails) {
+          const totalComboValue = adjustedPrice / item.quantity;
+          for (const detail of product.itemDetails) {
+            const componentProduct = productsMap.get(detail.id);
+            if (!componentProduct) continue;
+            const componentQuantity = item.quantity * detail.quantity;
+            const componentValue = totalComboValue * detail.quantity;
+            let componentData = productReportMap.get(detail.id) as StockMovementDetailAnalysisReport | undefined;
+  
+            if (!componentData) {
+              componentData = {
+                productId: detail.id,
+                productName: componentProduct.name || 'Unknown',
+                sellingPrice: productData.sellingPrice || 0,
+                costPrice: componentProduct.costPrice || 0,
+                currentStock: componentProduct.inventory?.current || 0,
+                openingStock: 0,
+                openingValue: 0,
+                closingStock: 0,
+                closingValue: 0,
+                importedQuantity: 0,
+                importedValue: 0,
+                importedSupplierQuantity: 0,
+                importedCheckQuantity: 0,
+                importedTransferQuantity: 0,
+                importedReturnQuantity: 0,
+                exportedQuantity: 0,
+                exportedValue: 0,
+                exportedSaleQuantity: 0,
+                exportedDestroyQuantity: 0,
+                exportedSupplierQuantity: 0,
+                transactionId: '',
+                transactionTime: new Date(),
+              };
+              productReportMap.set(detail.id, componentData);
+            }
+  
+            if (returnReceipt.id) {
+              componentData.importedQuantity += componentQuantity;
+              componentData.importedValue += componentValue;
+              componentData.importedReturnQuantity += componentQuantity;
+              componentData.transactionId = returnReceipt.id;
+              componentData.transactionTime = getValidDate(returnReceipt.createdAt?.toString(), returnReceipt.id);
+            }
+          }
+        }
+      }
+    }
+  
+    // Xử lý dữ liệu giao dịch tồn kho
     for (const inv of inventoryTransactions) {
       const productData = productReportMap.get(inv.productId);
       if (!productData) continue;
-
+  
       switch (inv.type) {
         case InventoryTransactionType.IMPORT:
           productData.importedQuantity += inv.quantity;
@@ -665,7 +795,8 @@ class ProductAnalysisService {
           break;
       }
     }
-
+  
+    // Tính toán các giá trị tổng hợp
     productReportMap.forEach((data) => {
       const initialStock = data.currentStock - (data.importedQuantity || 0) + (data.exportedQuantity || 0);
       data.openingStock = initialStock;
@@ -673,7 +804,7 @@ class ProductAnalysisService {
       data.closingStock = data.currentStock;
       data.closingValue = data.currentStock * data.costPrice;
     });
-
+  
     return productReportMap;
   }
 
@@ -710,21 +841,19 @@ class ProductAnalysisService {
   private processStaffSalesReport(
     productsMap: Map<string, Product>,
     receipts: Receipt[],
+    returns: ReturnReceipt[],
     employeeMap: Map<string, { id: string; name: string }>
   ): Map<string, Map<string, EmployeeSalesAnalysisReport>> {
     const productEmployeeMap = new Map<string, Map<string, EmployeeSalesAnalysisReport>>();
     for (const productId of productsMap.keys()) {
       productEmployeeMap.set(productId, new Map());
     }
-
+  
+    // Xử lý dữ liệu bán hàng từ receipts
     for (const receipt of receipts) {
-      const isSale = receipt.status === ReceiptStatus.PAID;
-      const isReturn = receipt.status === ReceiptStatus.RETURNED;
-      if (!isSale && !isReturn) continue;
-
       const employeeId = receipt.staffId || 'unknown';
       const employeeInfo = employeeMap.get(employeeId)?.name || employeeId;
-
+  
       for (const item of receipt.items) {
         const product = productsMap.get(item.productId)!;
         const employeeMap = productEmployeeMap.get(item.productId)!;
@@ -744,27 +873,21 @@ class ProductAnalysisService {
           });
         }
         const employeeData = employeeMap.get(employeeId)!;
-
+  
         const itemTotalPrice = item.totalPrice || item.quantity * (product.sellingPrice || 0);
         const discountAmount = calculateDiscount(itemTotalPrice, item.discount);
         const adjustedPrice = itemTotalPrice - discountAmount;
-
-        if (isSale) {
-          employeeData.quantitySold += item.quantity;
-          employeeData.revenue += adjustedPrice;
-          employeeData.customerCount += receipt.customerId && receipt.customerId !== 'unknown' ? 1 : 0;
-        } else if (isReturn) {
-          employeeData.returnQuantity += item.quantity;
-          employeeData.returnValue += adjustedPrice;
-        }
-
+  
+        employeeData.quantitySold += item.quantity || 0;
+        employeeData.revenue += adjustedPrice || 0;
+        employeeData.customerCount += receipt.customerId && receipt.customerId !== 'unknown' ? 1 : 0;
+  
+        // Xử lý sản phẩm thành phần (combo) cho bán hàng - chỉ lấy số lượng
         if (product.itemDetails) {
-          const totalComboValue = adjustedPrice / item.quantity;
           for (const detail of product.itemDetails) {
             const componentProduct = productsMap.get(detail.id);
             if (!componentProduct) continue;
             const componentQuantity = item.quantity * detail.quantity;
-            const componentValue = totalComboValue * detail.quantity;
             if (!employeeMap.has(employeeId)) {
               employeeMap.set(employeeId, {
                 productId: detail.id,
@@ -781,47 +904,101 @@ class ProductAnalysisService {
               });
             }
             const componentData = employeeMap.get(employeeId)!;
-
-            if (isSale) {
-              componentData.quantitySold += componentQuantity;
-              componentData.revenue += componentValue;
-              componentData.customerCount += receipt.customerId && receipt.customerId !== 'unknown' ? 1 : 0;
-            } else if (isReturn) {
-              componentData.returnQuantity += componentQuantity;
-              componentData.returnValue += componentValue;
-            }
+  
+            componentData.quantitySold += componentQuantity;
+            componentData.customerCount += receipt.customerId && receipt.customerId !== 'unknown' ? 1 : 0;
           }
         }
       }
     }
-
+  
+    // Xử lý dữ liệu trả hàng từ returns
+    for (const returnReceipt of returns) {
+      const employeeId = returnReceipt.staffId || 'unknown';
+      const employeeInfo = employeeMap.get(employeeId)?.name || employeeId;
+  
+      for (const item of returnReceipt.items) {
+        const product = productsMap.get(item.productId)!;
+        const employeeMap = productEmployeeMap.get(item.productId)!;
+        if (!employeeMap.has(employeeId)) {
+          employeeMap.set(employeeId, {
+            productId: item.productId,
+            productName: product.name || 'Unknown',
+            sellingPrice: product.sellingPrice || 0,
+            costPrice: product.costPrice || 0,
+            staffName: employeeInfo,
+            quantitySold: 0,
+            revenue: 0,
+            returnQuantity: 0,
+            returnValue: 0,
+            customerCount: 0,
+            netRevenue: 0,
+          });
+        }
+        const employeeData = employeeMap.get(employeeId)!;
+  
+        const itemTotalPrice = item.totalPrice || item.quantity * (product.sellingPrice || 0);
+        const discountAmount = calculateDiscount(itemTotalPrice, item.discount);
+        const adjustedPrice = itemTotalPrice - discountAmount;
+  
+        employeeData.returnQuantity += item.quantity || 0;
+        employeeData.returnValue += adjustedPrice || 0;
+  
+        // Xử lý sản phẩm thành phần (combo) cho trả hàng - chỉ lấy số lượng
+        if (product.itemDetails) {
+          for (const detail of product.itemDetails) {
+            const componentProduct = productsMap.get(detail.id);
+            if (!componentProduct) continue;
+            const componentQuantity = item.quantity * detail.quantity;
+            if (!employeeMap.has(employeeId)) {
+              employeeMap.set(employeeId, {
+                productId: detail.id,
+                productName: componentProduct.name || 'Unknown',
+                sellingPrice: componentProduct.sellingPrice || 0,
+                costPrice: componentProduct.costPrice || 0,
+                staffName: employeeInfo,
+                quantitySold: 0,
+                revenue: 0,
+                returnQuantity: 0,
+                returnValue: 0,
+                customerCount: 0,
+                netRevenue: 0,
+              });
+            }
+            const componentData = employeeMap.get(employeeId)!;
+  
+            componentData.returnQuantity += componentQuantity;
+          }
+        }
+      }
+    }
+  
+    // Tính toán netRevenue
     productEmployeeMap.forEach((employeeMap) => {
       employeeMap.forEach((data) => {
         data.netRevenue = data.revenue - data.returnValue;
       });
     });
-
+  
     return productEmployeeMap;
   }
 
   private processCustomerSalesReport(
     productsMap: Map<string, Product>,
     receipts: Receipt[],
+    returns: ReturnReceipt[],
     customerMap: Map<string, { id: string; name: string }>
   ): Map<string, Map<string, CustomerSalesAnalysisReport>> {
     const productCustomerMap = new Map<string, Map<string, CustomerSalesAnalysisReport>>();
     for (const productId of productsMap.keys()) {
       productCustomerMap.set(productId, new Map());
     }
-
+  
+    // Xử lý dữ liệu bán hàng từ receipts
     for (const receipt of receipts) {
-      const isSale = receipt.status === ReceiptStatus.PAID;
-      const isReturn = receipt.status === ReceiptStatus.RETURNED;
-      if (!isSale && !isReturn) continue;
-
       const customerId = receipt.customerId || 'unknown';
       const customerInfo = customerMap.get(customerId)?.name || customerId;
-
+  
       for (const item of receipt.items) {
         const product = productsMap.get(item.productId)!;
         const customerMap = productCustomerMap.get(item.productId)!;
@@ -840,26 +1017,20 @@ class ProductAnalysisService {
           });
         }
         const customerData = customerMap.get(customerId)!;
-
+  
         const itemTotalPrice = item.totalPrice || item.quantity * (product.sellingPrice || 0);
         const discountAmount = calculateDiscount(itemTotalPrice, item.discount);
         const adjustedPrice = itemTotalPrice - discountAmount;
-
-        if (isSale) {
-          customerData.quantitySold += item.quantity;
-          customerData.revenue += adjustedPrice;
-        } else if (isReturn) {
-          customerData.returnQuantity += item.quantity;
-          customerData.returnValue += adjustedPrice;
-        }
-
+  
+        customerData.quantitySold += item.quantity || 0;
+        customerData.revenue += adjustedPrice || 0;
+  
+        // Xử lý sản phẩm thành phần (combo) cho bán hàng - chỉ lấy số lượng
         if (product.itemDetails) {
-          const totalComboValue = adjustedPrice / item.quantity;
           for (const detail of product.itemDetails) {
             const componentProduct = productsMap.get(detail.id);
             if (!componentProduct) continue;
             const componentQuantity = item.quantity * detail.quantity;
-            const componentValue = totalComboValue * detail.quantity;
             if (!customerMap.has(customerId)) {
               customerMap.set(customerId, {
                 productId: detail.id,
@@ -875,25 +1046,79 @@ class ProductAnalysisService {
               });
             }
             const componentData = customerMap.get(customerId)!;
-
-            if (isSale) {
-              componentData.quantitySold += componentQuantity;
-              componentData.revenue += componentValue;
-            } else if (isReturn) {
-              componentData.returnQuantity += componentQuantity;
-              componentData.returnValue += componentValue;
-            }
+  
+            componentData.quantitySold += componentQuantity;
           }
         }
       }
     }
-
+  
+    // Xử lý dữ liệu trả hàng từ returns
+    for (const returnReceipt of returns) {
+      const customerId = returnReceipt.customerId || 'unknown';
+      const customerInfo = customerMap.get(customerId)?.name || customerId;
+  
+      for (const item of returnReceipt.items) {
+        const product = productsMap.get(item.productId)!;
+        const customerMap = productCustomerMap.get(item.productId)!;
+        if (!customerMap.has(customerId)) {
+          customerMap.set(customerId, {
+            productId: item.productId,
+            productName: product.name || 'Unknown',
+            sellingPrice: product.sellingPrice || 0,
+            costPrice: product.costPrice || 0,
+            customerName: customerInfo,
+            quantitySold: 0,
+            revenue: 0,
+            returnQuantity: 0,
+            returnValue: 0,
+            netRevenue: 0,
+          });
+        }
+        const customerData = customerMap.get(customerId)!;
+  
+        const itemTotalPrice = item.totalPrice || item.quantity * (product.sellingPrice || 0);
+        const discountAmount = calculateDiscount(itemTotalPrice, item.discount);
+        const adjustedPrice = itemTotalPrice - discountAmount;
+  
+        customerData.returnQuantity += item.quantity || 0;
+        customerData.returnValue += adjustedPrice || 0;
+  
+        // Xử lý sản phẩm thành phần (combo) cho trả hàng - chỉ lấy số lượng
+        if (product.itemDetails) {
+          for (const detail of product.itemDetails) {
+            const componentProduct = productsMap.get(detail.id);
+            if (!componentProduct) continue;
+            const componentQuantity = item.quantity * detail.quantity;
+            if (!customerMap.has(customerId)) {
+              customerMap.set(customerId, {
+                productId: detail.id,
+                productName: componentProduct.name || 'Unknown',
+                sellingPrice: componentProduct.sellingPrice || 0,
+                costPrice: componentProduct.costPrice || 0,
+                customerName: customerInfo,
+                quantitySold: 0,
+                revenue: 0,
+                returnQuantity: 0,
+                returnValue: 0,
+                netRevenue: 0,
+              });
+            }
+            const componentData = customerMap.get(customerId)!;
+  
+            componentData.returnQuantity += componentQuantity;
+          }
+        }
+      }
+    }
+  
+    // Tính toán netRevenue
     productCustomerMap.forEach((customerMap) => {
       customerMap.forEach((data) => {
         data.netRevenue = data.revenue - data.returnValue;
       });
     });
-
+  
     return productCustomerMap;
   }
 
@@ -912,6 +1137,7 @@ class ProductAnalysisService {
     const productIds = filters.productIds || Array.from(productsMap.keys());
 
     let receipts: Receipt[] = [];
+    let returns: ReturnReceipt[] = [];
     let inventoryTransactions: InventoryTransaction[] = [];
     let employeeIds: string[] = [];
     let customerIds: string[] = [];
@@ -920,6 +1146,7 @@ class ProductAnalysisService {
     if (filters.concern !== ConcernType.INVENTORY_VALUE) {
       const result = await this.getReceiptsAndInventoryTransactions(filters, productIds, branchId);
       receipts = result.receipts;
+      returns = result.returns;
       inventoryTransactions = result.inventoryTransactions;
       employeeIds = result.employeeIds;
       customerIds = result.customerIds;
@@ -934,10 +1161,10 @@ class ProductAnalysisService {
 
     switch (filters.concern) {
       case ConcernType.SALES:
-        productReportMap = this.processSalesReport(productsMap, receipts, customerCountForProduct);
+        productReportMap = this.processSalesReport(productsMap, receipts, returns, customerCountForProduct);
         break;
       case ConcernType.PROFIT:
-        productReportMap = this.processProfitReport(productsMap, receipts);
+        productReportMap = this.processProfitReport(productsMap, receipts, returns);
         break;
       case ConcernType.INVENTORY_VALUE:
         productReportMap = this.processInventoryValueReport(productsMap);
@@ -946,16 +1173,21 @@ class ProductAnalysisService {
         productReportMap = this.processStockMovementReport(productsMap, inventoryTransactions);
         break;
       case ConcernType.STOCK_MOVEMENT_DETAIL:
-        productReportMap = this.processStockMovementDetailReport(productsMap, receipts, inventoryTransactions);
+        productReportMap = this.processStockMovementDetailReport(
+          productsMap,
+          receipts,
+          returns,
+          inventoryTransactions
+        );
         break;
       case ConcernType.DESTROY:
         productReportMap = this.processDestroyReport(productsMap, inventoryTransactions);
         break;
       case ConcernType.STAFF_SALES:
-        productEmployeeMap = this.processStaffSalesReport(productsMap, receipts, employeeMap);
+        productEmployeeMap = this.processStaffSalesReport(productsMap, receipts, returns, employeeMap);
         break;
       case ConcernType.CUSTOMER_SALES:
-        productCustomerMap = this.processCustomerSalesReport(productsMap, receipts, customerMap);
+        productCustomerMap = this.processCustomerSalesReport(productsMap, receipts, returns, customerMap);
         break;
       default:
         throw new Error(`Unsupported ConcernType: ${filters.concern}`);
@@ -964,10 +1196,14 @@ class ProductAnalysisService {
     let data: ProductAnalysisReport[] = [];
     switch (filters.concern) {
       case ConcernType.STAFF_SALES:
-        productEmployeeMap!.forEach((employeeMap) => employeeMap.forEach((report) => data.push(report)));
+        productEmployeeMap!.forEach((employeeMap) =>
+          employeeMap.forEach((report) => data.push(report))
+        );
         break;
       case ConcernType.CUSTOMER_SALES:
-        productCustomerMap!.forEach((customerMap) => customerMap.forEach((report) => data.push(report)));
+        productCustomerMap!.forEach((customerMap) =>
+          customerMap.forEach((report) => data.push(report))
+        );
         break;
       default:
         data = Array.from(productReportMap!.values());
@@ -975,7 +1211,8 @@ class ProductAnalysisService {
 
     const startIndex = (page - 1) * limitPerPage;
     const paginatedData = data.slice(startIndex, startIndex + limitPerPage);
-    const newLastDoc = data.length > startIndex + limitPerPage ? data[startIndex + limitPerPage - 1] : null;
+    const newLastDoc =
+      data.length > startIndex + limitPerPage ? data[startIndex + limitPerPage - 1] : null;
 
     return { data: paginatedData, lastDoc: newLastDoc };
   }
