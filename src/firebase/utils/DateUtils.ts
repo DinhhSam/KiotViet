@@ -41,15 +41,20 @@ export const calculateDateRange = (timeFilter: TimeFilter, currentDate: Date = n
       endDate.setHours(23, 59, 59, 999);
       break;
 
-    case TimeFilter.LAST_WEEK:
-      // Tuần trước (thứ 2 -> chủ nhật của tuần trước)
-      const lastWeekDayOfWeek = startDate.getDay();
-      const lastWeekDaysToMonday = lastWeekDayOfWeek === 0 ? 6 : lastWeekDayOfWeek - 1;
-      startDate.setDate(startDate.getDate() - lastWeekDaysToMonday - 7);
-      startDate.setHours(0, 0, 0, 0);
-      endDate.setDate(startDate.getDate() + 6);
-      endDate.setHours(23, 59, 59, 999);
-      break;
+      case TimeFilter.LAST_WEEK: {
+        const day = currentDate.getDay(); // 0 = Sunday, 1 = Monday, ...
+        const daysToMonday = day === 0 ? 6 : day - 1;
+      
+        // Monday of last week
+        startDate.setDate(currentDate.getDate() - daysToMonday - 7);
+        startDate.setHours(0, 0, 0, 0);
+      
+        // Sunday of last week
+        endDate.setTime(startDate.getTime()); // Clone chính xác startDate
+        endDate.setDate(startDate.getDate() + 6);
+        endDate.setHours(23, 59, 59, 999);
+        break;
+      }
 
     case TimeFilter.THIS_MONTH:
       startDate.setDate(1);
