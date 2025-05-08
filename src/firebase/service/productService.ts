@@ -1,4 +1,5 @@
 import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import * as FileSystem from 'expo-file-system';
 import * as XLSX from 'xlsx';
 
 import COLLECTIONS from '../collectionNames';
@@ -424,73 +425,74 @@ class ProductService {
     }
   }
 
-  async importExcel(branchId: string, file: File): Promise<string> {
+  async importExcel(branchId: string, fileUri: string): Promise<string> {
     try {
-      if (!branchId) {
-        throw new Error('branchId không được để trống');
-      }
+      if (!branchId) throw new Error('branchId không được để trống');
+      if (!fileUri) throw new Error('File Excel không được để trống');
 
-      if (!file) {
-        throw new Error('File Excel không được để trống');
-      }
+      const base64Data = await FileSystem.readAsStringAsync(fileUri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
 
-      // Đọc file Excel trực tiếp từ arrayBuffer
-      const arrayBuffer = await file.arrayBuffer();
-      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+      const workbook = XLSX.read(base64Data, { type: 'base64' });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const products = XLSX.utils.sheet_to_json(firstSheet);
 
-      // Validate dữ liệu từ Excel
       const validatedProducts = products.map((product: any) => {
         if (!product['Mã hàng'] || !product['Tên hàng'] || !product['Giá bán']) {
           throw new Error('Dữ liệu sản phẩm không hợp lệ: Mã hàng, Tên và Giá bán là bắt buộc');
         }
 
-        // Xử lý hình ảnh
         const imageUrls = product['Hình ảnh']
           ? product['Hình ảnh'].split(',').map((url: string) => url.trim())
           : [];
 
-        // Xử lý nhóm hàng
-        const categoryHierarchy = product['Nhóm hàng'] ? product['Nhóm hàng'] : [];
+        const categoryHierarchy = product['Nhóm hàng']
+          ? product['Nhóm hàng'].split('>').map((cat: string) => cat.trim())
+          : [];
 
         return {
-          id: product['Mã hàng'],
-          name: product['Tên hàng'],
+          id: product['Mã hàng'] || null,
+          name: product['Tên hàng'] || null,
+          category:
+            categoryHierarchy.length > 0
+              ? { name: categoryHierarchy[categoryHierarchy.length - 1] }
+              : null,
           type: product['Loại hàng'] || ProductType.GOODS,
-          price: Number(product['Giá bán']) || 0,
-          costPrice: Number(product['Giá vốn']) || 0,
-          brandId: product['Thương hiệu'] || null,
-          categoryId: categoryHierarchy[categoryHierarchy.length - 1]?.trim() || null,
-          categoryHierarchy: categoryHierarchy.map((cat: any) => cat.trim()),
+          brand: product['Thương hiệu'] ? { name: product['Thương hiệu'] } : null,
+          costPrice: Number(product['Giá vốn']) || null,
+          sellingPrice: Number(product['Giá bán']) || null,
+          imgs: imageUrls.length > 0 ? imageUrls : null,
           inventory: {
-            current: Number(product['Tồn kho']) || 0,
-            minStock: Number(product['Tồn nhỏ nhất']) || 0,
-            maxStock: Number(product['Tồn lớn nhất']) || 0,
+            current: Number(product['Tồn kho']) || null,
+            minStock: Number(product['Tồn nhỏ nhất']) || null,
+            maxStock: Number(product['Tồn lớn nhất']) || null,
           },
-          imgs: imageUrls,
-          weight: Number(product['Trọng lượng']) || 0,
-          isActive: product['Đang kinh doanh'] === 'true',
-          isDirectSales: product['Được bán trực tiếp'] === 'true',
-          description: product['Mô tả'] || '',
-          note: product['Mẫu ghi chú'] || '',
-          location: product['Vị trí'] || '',
-          components: product['Hàng thành phần']
-            ? product['Hàng thành phần'].split(',').map((comp: string) => comp.trim())
-            : [],
-          branchSpecific: branchId,
+          itemDetails: product['Hàng thành phần']
+            ? product['Hàng thành phần']
+                .split(',')
+                .map((comp: string) => ({ id: comp.trim(), quantity: 1 }))
+            : null,
+          weight: product['Trọng lượng'] || null,
+          branchSpecific: branchId || null,
+          locate: product['Vị trí'] || null,
           createdAt: firestore.FieldValue.serverTimestamp(),
           updatedAt: firestore.FieldValue.serverTimestamp(),
+          notes: {
+            description: product['Mô tả'] || null,
+            invoiceNote: product['Mẫu ghi chú'] || null,
+          },
+          isDirectSales: Number(product['Được bán trực tiếp']) === 1,
+          isActive: Number(product['Đang kinh doanh']) === 1,
         };
       });
 
-      // Thực hiện import sản phẩm vào Firebase
       const batch = firestore().batch();
       validatedProducts.forEach((product) => {
         const productRef = firestore()
-          .collection('test')
+          .collection(COLLECTIONS.PRODUCTS)
           .doc(branchId)
-          .collection('products')
+          .collection(COLLECTIONS.PRODUCTS)
           .doc(product.id);
         batch.set(productRef, product);
       });
@@ -498,8 +500,8 @@ class ProductService {
       await batch.commit();
 
       return `Đã import thành công ${validatedProducts.length} sản phẩm`;
-    } catch (error) {
-      throw new Error('Lỗi khi import file Excel: ' + (error as Error).message);
+    } catch (error: any) {
+      throw new Error('Lỗi khi import file Excel: ' + error.message);
     }
   }
 }
