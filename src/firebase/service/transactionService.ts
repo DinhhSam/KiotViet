@@ -1,6 +1,6 @@
-import { getDocumentById, queryCollection, queryCollectionWithPagination, setDocument } from 'firebase/service/firestoreService';
+import { deleteDocument, getDocumentById, queryCollection, queryCollectionWithPagination, setDocument, updateDocument } from 'firebase/service/firestoreService';
 import { TransactionType } from '../enums/transaction';
-import { TransactionDTO, TransactionFilter, FundSummary } from '../types/transaction';
+import { TransactionDTO, TransactionFilter, FundSummary, PersonSendOrReceive } from '../types/transaction';
 import { AppError } from 'firebase/exceptions/customException';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
 import { serverTimestamp, Timestamp } from '@react-native-firebase/firestore';
@@ -16,7 +16,7 @@ const filterTransactions = (transactions: (TransactionDTO & { id: string })[], f
     if (filter.createdBy && tx.createdBy !== filter.createdBy) return false;
     if (
       filter.recipientName &&
-      !tx.recipientName?.toLowerCase().includes(filter.recipientName.toLowerCase())
+      !tx.recipient?.name.toLowerCase().includes(filter.recipientName.toLowerCase())
     ) return false;
     if (filter.relatedPerson && tx.relatedPerson !== filter.relatedPerson) return false;
 
@@ -231,6 +231,133 @@ class TransactionService {
       throw error;
     }
   }
+
+    // Tạo mã PersonSendOrReceive tự động (e.g., PSR001)
+    private async generatePersonSendOrReceiveCode(branchId: string): Promise<string> {
+      const persons = await queryCollection<PersonSendOrReceive>(
+        `transactions/${branchId}/personSendOrReceive`,
+        []
+      );
+      const count = persons.length + 1;
+      return `PSR${count.toString().padStart(6, '0')}`;
+    }
+  
+    // Thêm PersonSendOrReceive
+    async addPersonSendOrReceive(
+      branchId: string,
+      personData: PersonSendOrReceive,
+      createdBy: string
+    ): Promise<{ success: true; personId: string } | AppError> {
+      try {
+        if (!personData.name || !['PersonSend', 'PersonReceive'].includes(personData.type)) {
+          return { success: false, code: ErrorCode.MISSING_REQUIRED_FIELD };
+        }
+  
+        const personId = personData.id || await this.generatePersonSendOrReceiveCode(branchId);
+  
+        const existingPerson = await getDocumentById(
+          `transactions/${branchId}/personSendOrReceive`,
+          personId
+        );
+        if (existingPerson) {
+          return { success: false, code: ErrorCode.ID_EXISTED };
+        }
+  
+        const newPerson: PersonSendOrReceive = {
+          ...personData,
+          id: personId,
+          createdAt: new Date(),
+          createdBy,          
+        };
+  
+        await setDocument(
+          `transactions/${branchId}/personSendOrReceive`,
+          personId,
+          newPerson
+        );
+        return { success: true, personId };
+      } catch (error) {
+        console.error('Error adding PersonSendOrReceive:', error);
+        return { success: false, code: ErrorCode.UNKNOWN_ERROR };
+      }
+    }
+  
+    // Cập nhật PersonSendOrReceive
+    async updatePersonSendOrReceive(
+      branchId: string,
+      personId: string,
+      updatedData: Partial<PersonSendOrReceive>,
+      updatedBy: string
+    ): Promise<{ success: true } | AppError> {
+      try {
+        const person = await getDocumentById<PersonSendOrReceive>(
+          `transactions/${branchId}/personSendOrReceive`,
+          personId
+        );
+        if (!person) {
+          return { success: false, code: ErrorCode.PERSON_NOT_FOUND };
+        }
+  
+        if (updatedData.name !== undefined && !updatedData.name) {
+          return { success: false, code: ErrorCode.MISSING_REQUIRED_FIELD };
+        }
+        if (updatedData.type && !['PersonSend', 'PersonReceive'].includes(updatedData.type)) {
+          return { success: false, code: ErrorCode.INVALID_TYPE };
+        }
+  
+        await updateDocument(
+          `transactions/${branchId}/personSendOrReceive`,
+          personId,
+          {
+            ...updatedData,
+            updatedAt: serverTimestamp(),
+            updatedBy,
+          }
+        );
+        return { success: true };
+      } catch (error) {
+        console.error('Error updating PersonSendOrReceive:', error);
+        return { success: false, code: ErrorCode.UNKNOWN_ERROR };
+      }
+    }
+  
+    // Xóa PersonSendOrReceive
+    async deletePersonSendOrReceive(
+      branchId: string,
+      personId: string
+    ): Promise<{ success: true } | AppError> {
+      try {
+        const person = await getDocumentById<PersonSendOrReceive>(
+          `transactions/${branchId}/personSendOrReceive`,
+          personId
+        );
+        if (!person) {
+          return { success: false, code: ErrorCode.PERSON_NOT_FOUND };
+        }
+  
+        await deleteDocument(`transactions/${branchId}/personSendOrReceive`, personId);
+        return { success: true };
+      } catch (error) {
+        console.error('Error deleting PersonSendOrReceive:', error);
+        return { success: false, code: ErrorCode.UNKNOWN_ERROR };
+      }
+    }
+  
+    // Lấy tất cả PersonSendOrReceive
+    async getAllPersonSendOrReceive(
+      branchId: string
+    ): Promise<(PersonSendOrReceive & { id: string })[] | AppError> {
+      try {
+        const persons = await queryCollection<PersonSendOrReceive>(
+          `transactions/${branchId}/personSendOrReceive`,
+          []
+        );
+        return persons.map(person => ({ ...person, id: person.id || '' }));
+      } catch (error) {
+        console.error('Error getting all PersonSendOrReceive:', error);
+        return { success: false, code: ErrorCode.UNKNOWN_ERROR };
+      }
+    }
 }
 
 export default new TransactionService();
