@@ -14,7 +14,10 @@ const COLLECTIONS = {
   RECEIPTS: 'receipts',
   RETURNS: 'returns',
   CUSTOMERS: 'customers',
-  EMPLOYEES: 'employees'
+  EMPLOYEES: 'employees',
+  SUPPLY: 'supply',
+  SUPPLIERS: 'suppliers',
+  IMPORTS: 'imports',
 } as const;
 
 export type CollectionName = typeof COLLECTIONS[keyof typeof COLLECTIONS];
