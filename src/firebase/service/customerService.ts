@@ -71,6 +71,7 @@ class CustomerService {
         updatedBy: customerData.updatedBy || customerData.createdBy || '',
         totalPurchases: customerData.totalPurchases || 0,
         debt: customerData.debt || 0,
+        status: customerData.status || CustomerStatus.ACTIVE,
       };
 
       await setDocument(`customers/${branchId}/customers`, customerId, newCustomer);
