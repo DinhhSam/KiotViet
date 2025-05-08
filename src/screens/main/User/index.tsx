@@ -24,7 +24,24 @@ const UserScreen = () => {
   const user = authState?.user;
   const branchId = user?.branch;
 
-
+  const reloadCustomers = async () => {
+    if (!branchId) return;
+    setLoading(true);
+    try {
+      const endDate = new Date();
+      const startDate = new Date();
+      startDate.setFullYear(endDate.getFullYear() - 1);
+  
+      const res = await CustomerService.getCustomers(branchId, startDate, endDate, 1, 100);
+      setCustomers(res.data || []);
+    } catch (err) {
+      console.error('❌ Lỗi khi reload customers:', err);
+      setError('Lỗi khi reload danh sách khách hàng');
+    } finally {
+      setLoading(false);
+    }
+  };
+  
   useEffect(() => {
     if (!user) {
       console.log('⏳ Chờ user được load...');
@@ -94,9 +111,12 @@ const UserScreen = () => {
       });
     }
 
-    if (sortState.id === 'asc') updated.sort((a, b) => a.id.localeCompare(b.id));
-    else if (sortState.id === 'desc') updated.sort((a, b) => b.id.localeCompare(a.id));
-
+    if (sortState.id === 'asc') {
+      updated.sort((a, b) => (a.id || '').localeCompare(b.id || ''));
+    } else if (sortState.id === 'desc') {
+      updated.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+    }
+    
     if (sortState.name === 'asc')
       updated.sort((a, b) => a.fullName?.localeCompare(b.fullName || '') || 0);
     else if (sortState.name === 'desc')
@@ -114,7 +134,6 @@ const UserScreen = () => {
     handleSort,
     sortState,
   });
-
   if (!user) {
     return (
       <Block className="flex-1 items-center justify-center">
@@ -158,6 +177,7 @@ const UserScreen = () => {
           products={sortedCustomers}
           setProducts={setCustomers}
           loading={loading}
+          reloadCustomers={reloadCustomers} 
         />
         <Block className="mt-2 flex-1">
           <Table
@@ -169,7 +189,7 @@ const UserScreen = () => {
             rowClassName="border-b border-gray-200 py-2"
             cellClassName="text-[12px] text-gray-800 px-2"
             itemsPerPage={10}
-            renderRowDetail={(row) => <CustomerDetail row={row} />}
+            renderRowDetail={(row) => <CustomerDetail row={row} onCustomerUpdated={reloadCustomers}  />}
             isLoading={loading}
           />
         </Block>

@@ -102,13 +102,6 @@ const SaleHistoryTab: React.FC<SaleHistoryTabProps> = ({ customerId }) => {
         ))}
       </Block>
 
-      {/* Export Button */}
-      <Block className="flex-row justify-end mt-2">
-        <TouchableOpacity className="bg-gray-700 px-4 py-2 rounded flex-row items-center">
-          <Feather name="download" size={16} color="white" />
-          <Text className="ml-2 text-white font-semibold text-sm">Xuất file</Text>
-        </TouchableOpacity>
-      </Block>
     </Block>
   );
 };

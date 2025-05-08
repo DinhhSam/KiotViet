@@ -6,7 +6,13 @@ import SaleHistoryTab from './detail-tabs/SaleHistoryTab';  // Import đúng fil
 import DebtTab from './detail-tabs/DebtTab';
 import DetailTab from './detail-tabs/DetailTab';
 
-export const CustomerDetail = ({ row }: { row: any }) => {
+type CustomerDetailProps = {
+  row: any;
+  onCustomerUpdated?: () => Promise<void>; 
+};
+
+export const CustomerDetail: React.FC<CustomerDetailProps> = ({ row, onCustomerUpdated }) => {
+
   const [tab, setTab] = useState<'info' | 'history' | 'debt' | 'detail'>('info');
 
   const tabOptions = [
@@ -34,7 +40,7 @@ export const CustomerDetail = ({ row }: { row: any }) => {
       </View>
 
       {/* Nội dung theo từng tab */}
-      {tab === 'info' && <CustomerInfoTab customer={row} />}
+      {tab === 'info' && <CustomerInfoTab customer={row} onCustomerUpdated={onCustomerUpdated} />}
       {tab === 'history' && <SaleHistoryTab customerId={row.id} />}  
       {tab === 'debt' && <DebtTab customer={row} />}
       {tab === 'detail' && <DetailTab customer={row} />}

@@ -26,6 +26,12 @@ const formatValue = (value: any) => {
   return value;
 };
 
+const formatStatus = (status: string) => {
+  if (status === 'ACTIVE') return { text: 'Đang hoạt động', color: 'text-green-500' };
+  if (status === 'INACTIVE') return { text: 'Ngừng hoạt động', color: 'text-red-500' };
+  return { text: '--', color: 'text-gray-500' };
+};
+
 const InfoRow = ({ label, value }: { label: string; value: any }) => (
   <Block className="flex-row gap-x-2 mb-1">
     <Text className="font-semibold w-[150px] text-gray-700" type={'regular16'}>{label}:</Text>
@@ -34,6 +40,8 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => (
 );
 
 const DetailTab = ({ customer }: { customer: any }) => {
+  const { text, color } = formatStatus(customer.status);
+
   return (
     <Block className="gap-y-1">
       <InfoRow label="Mã KH" value={customer.id} />
@@ -59,7 +67,10 @@ const DetailTab = ({ customer }: { customer: any }) => {
       <InfoRow label="Nợ cần thu" value={customer.debt != null ? customer.debt.toLocaleString() + '₫' : '--'} />
       <InfoRow label="Tổng bán" value={customer.totalPurchases != null ? customer.totalPurchases.toLocaleString() + '₫' : '--'} />
       <InfoRow label="Tổng trừ trả hàng" value={customer.totalNet != null ? customer.totalNet.toLocaleString() + '₫' : '--'} />
-      <InfoRow label="Trạng thái" value={customer.status} />
+      <Block className="flex-row gap-x-2 mb-1">
+        <Text className="font-semibold w-[150px] text-gray-700" type={'regular16'}>Trạng thái:</Text>
+        <Text className={`${color} text-regular16`}>{text}</Text>
+      </Block>
     </Block>
   );
 };
