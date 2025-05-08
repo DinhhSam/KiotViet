@@ -154,7 +154,7 @@ class ChannelReportService {
       ...queryParams,
       { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
     ];
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/returns`, returnQueryParams));
     const returns: Receipt[] = [];
     for (const doc of returnsSnap.docs) {
       const returnData = doc.data() as Receipt;
@@ -312,7 +312,7 @@ class ChannelReportService {
       ...queryParams,
       { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
     ];
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/returns`, returnQueryParams));
     const returns: Receipt[] = [];
     for (const doc of returnsSnap.docs) {
       const returnData = doc.data() as Receipt;

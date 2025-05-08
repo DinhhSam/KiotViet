@@ -14,8 +14,9 @@ export interface SaleReport {
 
 // Báo cáo thu chi
 export interface ReceiptPaymentReport {
-  receiptId: string;
-  source: string; // Nguồn nhập/nhận
+  transactionId: string;
+  source: string;
+  amount: number;
   type: TransactionType; // Thu/Chi
   createdAt: Date;
   voucherId?: string; // Mã chứng từ

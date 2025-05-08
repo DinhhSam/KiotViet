@@ -5,7 +5,7 @@ import { calculateDateRange } from '../utils/DateUtils';
 import { uploadFileToCloudinary } from './cloudinary/upload';
 import { AppError } from 'firebase/exceptions/customException';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
-import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
+import { Receipt, ReceiptStatus, ReturnReceipt } from 'firebase/types/receipt';
 
 class CustomerService {
   private async generateCustomerCode(branchId: string): Promise<string> {
@@ -120,7 +120,7 @@ class CustomerService {
       { field: 'createdAt', operator: '<=', value: endDate },
       { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
     ];
-    const returns = await queryCollection(`receipts/${branchId}/receipts`, returnsQueryParams) as Receipt[];
+    const returns = await queryCollection(`receipts/${branchId}/returns`, returnsQueryParams) as ReturnReceipt[];
 
     const enhancedData = result.data.map((customer) => {   
       const customerReceipts = receipts.filter((receipt) => receipt.customerId === customer.id);
@@ -373,7 +373,7 @@ class CustomerService {
       { field: 'createdAt', operator: '<=', value: endDate },
       { field: 'status', operator: '==', value: ReceiptStatus.RETURNED },
     ];
-    const returns = await queryCollection(`receipts/${branchId}/receipts`, returnsQueryParams) as Receipt[];
+    const returns = await queryCollection(`receipts/${branchId}/returns`, returnsQueryParams) as ReturnReceipt[];
 
     const enhancedData = filterResult.data.map((customer) => {
       const customerReceipts = receipts.filter((receipt) => receipt.customerId === customer.id);
@@ -436,16 +436,9 @@ class CustomerService {
     if (endDate) queryParams.push({ field: 'createdAt', operator: '<=', value: endDate });
 
     const allReceipts = await queryCollection(`receipts/${branchId}/receipts`, queryParams) as Receipt[];
+    const allReturns = await queryCollection(`receipts/${branchId}/returns`, queryParams) as ReturnReceipt[];
 
-    const sales = allReceipts.filter(
-      receipt => receipt.customerId === customerId && receipt.status === ReceiptStatus.PAID
-    );
-    
-    const returns = allReceipts.filter(
-      receipt => receipt.customerId === customerId && receipt.status === ReceiptStatus.RETURNED
-    );
-
-    const transactions = [...sales, ...returns].sort((a, b) => {
+    const transactions = [...allReceipts, ...allReturns].sort((a, b) => {
       const dateA = this.getValidDate(a.createdAt);
       const dateB = this.getValidDate(b.createdAt);
       return dateA.getTime() - dateB.getTime();
@@ -465,15 +458,9 @@ class CustomerService {
     }
 
     const allReceipts = await queryCollection(`receipts/${branchId}/receipts`, []) as Receipt[];
+    const allReturns = await queryCollection(`receipts/${branchId}/returns`, []) as ReturnReceipt[];
 
-    const sales = allReceipts.filter(
-      receipt => receipt.customerId === customerId && receipt.status === ReceiptStatus.PAID
-    );
-    const returns = allReceipts.filter(
-      receipt => receipt.customerId === customerId && receipt.status === ReceiptStatus.RETURNED
-    );
-
-    const transactions = [...sales, ...returns].sort((a, b) => {
+    const transactions = [...allReceipts, ...allReturns].sort((a, b) => {
       const dateA = this.getValidDate(a.createdAt);
       const dateB = this.getValidDate(b.createdAt);
       return dateA.getTime() - dateB.getTime();
