@@ -1,5 +1,5 @@
 import COLLECTIONS from '../collectionNames';
-import { Customer, CustomerFilter, CustomerGroup, CustomerType } from '../types/customer';
+import { Customer, CustomerFilter, CustomerGroup, CustomerStatus, CustomerType } from '../types/customer';
 import { getCollection, getDocumentById, queryCollectionWithPagination, setDocument, queryCollection } from './firestoreService';
 import { calculateDateRange } from '../utils/DateUtils';
 import { uploadFileToCloudinary } from './cloudinary/upload';
@@ -71,6 +71,7 @@ class CustomerService {
         updatedBy: customerData.updatedBy || customerData.createdBy || '',
         totalPurchases: customerData.totalPurchases || 0,
         debt: customerData.debt || 0,
+        status: customerData.status || CustomerStatus.ACTIVE,
       };
 
       await setDocument(`customers/${branchId}/customers`, customerId, newCustomer);
@@ -601,6 +602,60 @@ class CustomerService {
         success: false,
         code: ErrorCode.UNKNOWN_ERROR,
       };
+    }
+  }
+
+  async updateCustomer(
+    customerId: string,
+    branchId: string,
+    updatedData: Partial<Omit<Customer, 'id' | 'createdAt' | 'branchId'>>,
+    updatedBy: string
+  ): Promise<{ success: true } | AppError> {
+    try {
+      const customer = await getDocumentById<Customer>(`customers/${branchId}/customers`, customerId);
+      if (!customer) {
+        return { success: false, code: ErrorCode.CUSTOMER_NOT_FOUND };
+      }
+
+      await setDocument(`customers/${branchId}/customers`, customerId, {
+        ...updatedData,
+        updatedAt: new Date(),
+        updatedBy,
+      });
+
+      return { success: true };
+    } catch (error) {
+      console.error('Error updating customer:', error);
+      return { success: false, code: ErrorCode.UNKNOWN_ERROR };
+    }
+  }
+
+  async updateCustomerStatus(
+    customerId: string,
+    branchId: string,
+    status: CustomerStatus,
+    updatedBy: string
+  ): Promise<{ success: true } | AppError> {
+    try {
+      const customer = await getDocumentById<Customer>(`customers/${branchId}/customers`, customerId);
+      if (!customer) {
+        return { success: false, code: ErrorCode.CUSTOMER_NOT_FOUND };
+      }
+
+      if (!Object.values(CustomerStatus).includes(status)) {
+        return { success: false, code: ErrorCode.INVALID_STATUS };
+      }
+
+      await setDocument(`customers/${branchId}/customers`, customerId, {
+        status,
+        updatedAt: new Date(),
+        updatedBy,
+      });
+
+      return { success: true };
+    } catch (error) {
+      console.error('Error updating customer status:', error);
+      return { success: false, code: ErrorCode.UNKNOWN_ERROR };
     }
   }
 }

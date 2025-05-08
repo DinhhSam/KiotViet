@@ -1,16 +1,11 @@
 import { TimeFilter } from 'firebase/utils/FillterTimer';
+import { SalesChannel } from '../channel/type';
 
 export enum SalesMethod {
   DELIVER = 'Giao hàng',
   NOT_DELIVER = 'Không giao hàng',
 }
 
-export enum SalesChannel {
-  DIRECT = 'Bán trực tiếp',
-  FACEBOOKK = 'Facebook',
-  INTERGRAM = 'Intergram',
-  ORTHER = 'khác',
-}
 // Enum cho các mối quan tâm của báo cáo bán hàng
 export enum SalesReportConcern {
   TIME_SALES = 'TIME_SALES',           // Báo cáo bán hàng theo thời gian
