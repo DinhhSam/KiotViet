@@ -11,7 +11,7 @@ export enum Sexual {
 }
 
 export enum CustomerStatus {
-  ACTIVE = 'ACTIVE',       // Khách hàng đang hoạt động bình thường
+  ACTIVE = 'ACTIVE',       // Khách hàng đang hoạt động
   SUSPENDED = 'SUSPENDED', // Khách hàng tạm ngưng hoạt động (ví dụ: không giao dịch tạm thời)
   INACTIVE = 'INACTIVE', // Khách hàng đã bị xóa (vẫn lưu trong hệ thống nhưng không hoạt động)
 }
