@@ -1,7 +1,7 @@
 import firestore from '@react-native-firebase/firestore';
 import { Product } from 'firebase/types';
 import { ChannelSales } from 'firebase/types/channelSales';
-import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
+import { Receipt, ReturnReceipt, ReceiptStatus, ReceiptItem } from 'firebase/types/receipt';
 
 import COLLECTIONS from '../collectionNames';
 
@@ -106,8 +106,11 @@ class ReceiptService {
           products.push(doc.data() as Receipt);
         }
       });
+      const filteredProducts = products.filter(
+        (product) => product.status !== ReceiptStatus.RETURNED
+      );
 
-      return products;
+      return filteredProducts;
     } catch (error) {
       console.log('>>> Receipt service 64: ', error);
       throw new Error('Lỗi khi lấy hoá đơn: ', error as Error);
@@ -150,46 +153,100 @@ class ReceiptService {
     }
   }
 
-  async returnReceipt(receiptData: Partial<Receipt>): Promise<string> {
+  async returnReceipt(receiptData: Partial<ReturnReceipt>): Promise<string> {
     try {
-      if (!receiptData.id || !receiptData.branchId) {
-        throw new Error('ID hoá đơn và ID chi nhánh không được để trống');
+      if (!receiptData.receiptId || !receiptData.branchId || !receiptData.items) {
+        throw new Error('ID hoá đơn, ID chi nhánh và danh sách sản phẩm trả không được để trống');
       }
 
       // Lấy thông tin hóa đơn hiện tại
-      const currentReceipt = await this.getReceiptById(receiptData.branchId, receiptData.id);
+      const currentReceipt = await this.getReceiptById(receiptData.branchId, receiptData.receiptId);
       if (!currentReceipt) {
         throw new Error('Không tìm thấy hoá đơn');
       }
 
-      // Cập nhật số lượng tồn kho cho từng sản phẩm
-      const productUpdates = currentReceipt.items.map(async (product) => {
-        const productRef = firestore()
-          .collection(COLLECTIONS.PRODUCTS)
-          .doc(receiptData.branchId)
-          .collection(COLLECTIONS.PRODUCTS)
-          .doc(product.productId);
-
-        // Lấy thông tin sản phẩm hiện tại
-        const productDoc = await productRef.get();
-        if (!productDoc.exists) {
-          throw new Error(`Không tìm thấy sản phẩm có ID: ${product.productId}`);
+      // Kiểm tra số lượng trả không được vượt quá số lượng mua
+      receiptData.items.forEach((returnItem) => {
+        const originalItem = currentReceipt.items.find(
+          (item) => item.productId === returnItem.productId
+        );
+        if (!originalItem) {
+          throw new Error(`Sản phẩm ${returnItem.productId} không tồn tại trong hoá đơn gốc`);
         }
-
-        // Cập nhật số lượng tồn kho
-        await productRef.update({
-          'inventory.current': firestore.FieldValue.increment(product.quantity),
-        });
+        if (returnItem.quantity > originalItem.quantity) {
+          throw new Error(
+            `Số lượng trả của sản phẩm ${returnItem.productId} không được vượt quá số lượng mua (${originalItem.quantity})`
+          );
+        }
       });
 
-      // Chờ tất cả các cập nhật sản phẩm hoàn tất
-      await Promise.all(productUpdates);
+      // Bắt đầu transaction để đảm bảo tính nhất quán
+      await firestore().runTransaction(async (transaction) => {
+        // Cập nhật số lượng tồn kho cho từng sản phẩm
+        for (const returnItem of receiptData.items as ReceiptItem[]) {
+          const productRef = firestore()
+            .collection(COLLECTIONS.PRODUCTS)
+            .doc(receiptData.branchId)
+            .collection(COLLECTIONS.PRODUCTS)
+            .doc(returnItem.productId);
 
-      await this.updateReceipt({
-        id: receiptData.id,
-        branchId: receiptData.branchId,
-        status: ReceiptStatus.RETURNED,
-        returnedAt: firestore.FieldValue.serverTimestamp(),
+          const productDoc = await transaction.get(productRef);
+          if (!productDoc.exists) {
+            throw new Error(`Không tìm thấy sản phẩm có ID: ${returnItem.productId}`);
+          }
+
+          // Cập nhật số lượng tồn kho
+          transaction.update(productRef, {
+            'inventory.current': firestore.FieldValue.increment(returnItem.quantity),
+          });
+        }
+
+        // Cập nhật hoá đơn gốc
+        const receiptRef = firestore()
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(receiptData.branchId)
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(receiptData.receiptId);
+
+        const updatedItems = currentReceipt.items
+          .map((item) => {
+            const returnItem = (receiptData.items as ReceiptItem[]).find(
+              (ri) => ri.productId === item.productId
+            );
+            if (returnItem) {
+              return {
+                ...item,
+                quantity: item.quantity - returnItem.quantity,
+              };
+            }
+            return item;
+          })
+          .filter((item) => item.quantity > 0);
+
+        // Cập nhật hoá đơn gốc
+        transaction.update(receiptRef, {
+          items: updatedItems,
+          status: updatedItems.length === 0 ? ReceiptStatus.RETURNED : ReceiptStatus.PAID,
+          returnedAt: firestore.FieldValue.serverTimestamp(),
+          updatedAt: firestore.FieldValue.serverTimestamp(),
+        });
+
+        // Tạo hoá đơn trả hàng mới
+        const returnRef = firestore()
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(receiptData.branchId)
+          .collection(COLLECTIONS.RETURNS)
+          .doc();
+
+        transaction.set(returnRef, {
+          id: returnRef.id,
+          receiptId: receiptData.receiptId,
+          branchId: receiptData.branchId,
+          items: receiptData.items,
+          status: ReceiptStatus.RETURNED,
+          createdAt: firestore.FieldValue.serverTimestamp(),
+          updatedAt: firestore.FieldValue.serverTimestamp(),
+        });
       });
 
       return 'Trả đơn hàng thành công';
@@ -212,7 +269,7 @@ class ReceiptService {
 
       // Lấy danh sách hoá đơn và lọc theo trạng thái RETURNED
       const snapshot = await receiptRef
-        .collection(COLLECTIONS.RECEIPTS)
+        .collection(COLLECTIONS.RETURNS)
         .where('status', '==', ReceiptStatus.RETURNED)
         .get();
 
