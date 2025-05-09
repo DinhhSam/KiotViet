@@ -14,6 +14,13 @@ import TransactionDetailView from './components/TransactionDetailView';
 import TransactionService from '../../../firebase/service/transactionService';
 import { useAppSelector } from '@hooks';
 
+interface FundSummary {
+  beginningFund: number;
+  totalRevenue: number;
+  totalExpense: number;
+  currentFund: number;
+}
+
 export const CashBookScreen = () => {
   // --- State Chính ---
   const [isLoading, setIsLoading] = useState(true);
@@ -42,6 +49,14 @@ export const CashBookScreen = () => {
     statuses: ['completed'],
   });
 
+  // --- State cho dữ liệu từ Firebase ---
+  const [fundSummary, setFundSummary] = useState<FundSummary>({
+    beginningFund: 0,
+    totalRevenue: 0,
+    totalExpense: 0,
+    currentFund: 0,
+  });
+
   // --- Lấy branchId từ Redux ---
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
@@ -51,7 +66,7 @@ export const CashBookScreen = () => {
   const openFilterModal = () => setIsFilterModalVisible(true);
   const closeFilterModal = () => setIsFilterModalVisible(false);
   const applyFilters = (newFilters: CashBookFilters) => {
-    console.log('Filters selected (but not applied to table yet):', newFilters);
+    console.log('Filters selected:', newFilters);
     setActiveFilters(newFilters);
     closeFilterModal();
   };
@@ -76,6 +91,12 @@ export const CashBookScreen = () => {
     exportExcelRef.current?.exportDataToExcel();
   };
 
+  // --- Callback khi tạo phiếu thành công ---
+  const handleTransactionCreated = () => {
+    fetchData();
+    fetchFundData();
+  };
+
   // --- Toggle Functions ---
   const toggleSelectAll = () => {
     if (selected.length === transactions.length && transactions.length > 0) {
@@ -91,7 +112,26 @@ export const CashBookScreen = () => {
     setFavorites((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
   };
 
-  // --- Lấy Dữ Liệu Từ Firestore ---
+  // --- Lấy dữ liệu quỹ từ Firestore ---
+  const fetchFundData = async () => {
+    try {
+      if (!branchId) {
+        throw new Error('Không tìm thấy branchId. Vui lòng đăng nhập lại.');
+      }
+
+      const startDate = activeFilters.startDate || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      const endDate = activeFilters.endDate || new Date();
+
+      const beginningFund = await TransactionService.calculateBeginningFundFromFirestore(branchId, startDate);
+      const summary = await TransactionService.calculateFundSummaryFromFirestore(branchId, startDate, endDate, beginningFund);
+      setFundSummary(summary);
+    } catch (error) {
+      console.error('Lỗi khi lấy dữ liệu quỹ:', error);
+      Alert.alert('Lỗi', 'Không thể tải dữ liệu quỹ. Vui lòng thử lại.');
+    }
+  };
+
+  // --- Lấy Dữ Liệu Giao Dịch Từ Firestore ---
   const fetchData = async () => {
     setIsLoading(true);
     try {
@@ -99,67 +139,127 @@ export const CashBookScreen = () => {
         throw new Error('Không tìm thấy branchId. Vui lòng đăng nhập lại.');
       }
 
-      const allTransactions: Transaction[] = [];
+      let allTransactions: Transaction[] = [];
       let lastDoc: any = null;
-      const limitPerPage = 100;
+      const limitPerPage = 2000;
 
-      while (true) {
-        const { data, lastDoc: newLastDoc } = await TransactionService.filterTransactionsFromFirestore(
-          branchId,
-          {},
-          1,
-          limitPerPage,
-          lastDoc
-        );
+      if (searchTerm.trim()) {
+        // Tìm kiếm theo ID nếu searchTerm có giá trị
+        const transaction = await TransactionService.searchTransactionById(searchTerm.trim(), branchId);
+        if (transaction) {
+          const createdAt = transaction.createdAt instanceof Date ? transaction.createdAt : new Date(transaction.createdAt);
+          const isValidDate = createdAt && !isNaN(createdAt.getTime());
+          const finalCreatedAt = isValidDate ? createdAt : new Date();
 
-        const mappedData = data.map((tx) => ({
-          id: tx.id,
-          voucherCode: tx.id,
-          time: tx.createdAt instanceof Date
-            ? tx.createdAt.toLocaleString('vi-VN')
-            : new Date(tx.createdAt).toLocaleString('vi-VN'),
-          transactionType: tx.type === 'REVENUE' ? 'Thu' : 'Chi',
-          amount: tx.amount,
-          partner: tx.recipientName || '',
-          partnerCode: tx.relatedPerson || '',
-          phone: tx.phone || '',
-          address: tx.address || '',
-          status: tx.status || 'Hoàn thành',
-          notes: tx.notes || '',
-          ledgerType: tx.fundSource || 'Tiền mặt',
-          transferContent: tx.transferContent || '',
-          accountName: tx.accountName || '',
-          accountNumber: tx.accountNumber || '',
-          branchName: tx.branchName || '',
-          paymentReason: tx.paymentReason || '',
-          createdBy: tx.createdBy || '',
-          employeeName: tx.employeeName || '',
-          payerType: tx.payerType || '',
-          relatedInvoiceId: tx.relatedInvoiceId || '',
-        }));
-
-        allTransactions.push(...mappedData);
-
-        if (!newLastDoc) {
-          break;
+          allTransactions = [{
+            id: transaction.id,
+            voucherCode: transaction.id,
+            time: finalCreatedAt.toLocaleTimeString('vi-VN'),
+            createdTime: finalCreatedAt.toLocaleString('vi-VN'),
+            transactionType: transaction.expenseType?.name || (transaction.type === 'REVENUE' ? 'Thu' : 'Chi'),
+            amount: transaction.amount || 0,
+            partner: transaction.recipient?.name || '',
+            recipientName: transaction.recipient?.name || '',
+            partnerCode: transaction.relatedPerson || '',
+            phone: transaction.phone || '',
+            address: transaction.address || '',
+            status: transaction.status || 'Hoàn thành',
+            notes: transaction.notes || '',
+            ledgerType: transaction.fundSource || 'Tiền mặt',
+            transferContent: transaction.transferContent || '',
+            accountName: transaction.accountName || '',
+            accountNumber: transaction.accountNumber || '',
+            branchName: transaction.branchName || '',
+            branch: transaction.branchId || '',
+            paymentReason: transaction.paymentReason || '',
+            createdBy: transaction.createdBy || 'Không xác định',
+            creator: transaction.createdBy || 'Không xác định',
+            employee: transaction.employee || '',
+            employeeName: transaction.employee || '',
+            payerType: transaction.payerType || '',
+            relatedInvoiceId: transaction.relatedInvoiceId || '',
+          }];
+        } else {
+          allTransactions = [];
         }
-        lastDoc = newLastDoc;
+      } else {
+        // Lấy tất cả giao dịch nếu không có searchTerm
+        while (true) {
+          const { data, lastDoc: newLastDoc } = await TransactionService.filterTransactionsFromFirestore(
+            branchId,
+            activeFilters,
+            1,
+            limitPerPage,
+            lastDoc
+          );
+
+          if (!data || !Array.isArray(data)) {
+            console.warn('Dữ liệu trả về từ Firestore không hợp lệ:', data);
+            break;
+          }
+
+          const mappedData = await Promise.all(data.map(async (tx) => {
+            const createdAtRaw = tx.createdAt || new Date().toISOString();
+            const createdAt = typeof createdAtRaw === 'string' ? new Date(createdAtRaw) : createdAtRaw instanceof Date ? createdAtRaw : new Date();
+            const isValidDate = createdAt && !isNaN(createdAt.getTime());
+            const finalCreatedAt = isValidDate ? createdAt : new Date();
+
+            return {
+              id: tx.id || '',
+              voucherCode: tx.id || '',
+              time: finalCreatedAt.toLocaleTimeString('vi-VN'),
+              createdTime: finalCreatedAt.toLocaleString('vi-VN'),
+              transactionType: tx.expenseType?.name || (tx.type === 'REVENUE' ? 'Thu' : 'Chi'),
+              amount: tx.amount || 0,
+              partner: tx.recipient?.name || '',
+              recipientName: tx.recipient?.name || '',
+              partnerCode: tx.relatedPerson || '',
+              phone: tx.phone || '',
+              address: tx.address || '',
+              status: tx.status || 'Hoàn thành',
+              notes: tx.notes || '',
+              ledgerType: tx.fundSource || 'Tiền mặt',
+              transferContent: tx.transferContent || '',
+              accountName: tx.accountName || '',
+              accountNumber: tx.accountNumber || '',
+              branchName: tx.branchName || '',
+              branch: tx.branchId || '',
+              paymentReason: tx.paymentReason || '',
+              createdBy: tx.createdBy || 'Không xác định',
+              creator: tx.createdBy || 'Không xác định',
+              employee: tx.employee || '',
+              employeeName: tx.employee || '',
+              payerType: tx.payerType || '',
+              relatedInvoiceId: tx.relatedInvoiceId || '',
+            };
+          }));
+
+          allTransactions.push(...mappedData);
+
+          if (!newLastDoc) {
+            break;
+          }
+          lastDoc = newLastDoc;
+        }
       }
 
       setTransactions(allTransactions);
     } catch (error) {
       console.error('Lỗi khi lấy dữ liệu sổ quỹ:', error);
-      Alert.alert('Lỗi', 'Không thể tải dữ liệu. Vui lòng thử lại.');
+      Alert.alert('Lỗi', 'Không thể tải dữ liệu. Vui lòng thử lại. Chi tiết: ' + (error.message || 'Không rõ'));
       setTransactions([]);
     } finally {
       setIsLoading(false);
     }
   };
 
+  // --- Gọi dữ liệu khi component mount hoặc khi branchId/activeFilters/searchTerm thay đổi ---
   useEffect(() => {
-    fetchData();
-  }, [branchId]);
-
+    if (branchId) {
+      fetchData();
+      fetchFundData();
+    }
+  }, [branchId, activeFilters, searchTerm]); 
   // --- Tính toán Cột ---
   const allPossibleColumns: Column[] = useMemo(() => {
     return getAllPossibleColumns({
@@ -201,6 +301,44 @@ export const CashBookScreen = () => {
   const renderTransactionDetail = (transaction: Transaction) => (
     <TransactionDetailView transaction={transaction} />
   );
+  const handleSearchResult = (transaction: any) => {
+    // Cập nhật trực tiếp transactions khi tìm thấy
+    if (transaction) {
+      const createdAt = transaction.createdAt instanceof Date ? transaction.createdAt : new Date(transaction.createdAt);
+      const isValidDate = createdAt && !isNaN(createdAt.getTime());
+      const finalCreatedAt = isValidDate ? createdAt : new Date();
+
+      const mappedTransaction: Transaction = {
+        id: transaction.id,
+        voucherCode: transaction.id,
+        time: finalCreatedAt.toLocaleTimeString('vi-VN'),
+        createdTime: finalCreatedAt.toLocaleString('vi-VN'),
+        transactionType: transaction.expenseType?.name || (transaction.type === 'REVENUE' ? 'Thu' : 'Chi'),
+        amount: transaction.amount || 0,
+        partner: transaction.recipient?.name || '',
+        recipientName: transaction.recipient?.name || '',
+        partnerCode: transaction.relatedPerson || '',
+        phone: transaction.phone || '',
+        address: transaction.address || '',
+        status: transaction.status || 'Hoàn thành',
+        notes: transaction.notes || '',
+        ledgerType: transaction.fundSource || 'Tiền mặt',
+        transferContent: transaction.transferContent || '',
+        accountName: transaction.accountName || '',
+        accountNumber: transaction.accountNumber || '',
+        branchName: transaction.branchName || '',
+        branch: transaction.branchId || '',
+        paymentReason: transaction.paymentReason || '',
+        createdBy: transaction.createdBy || 'Không xác định',
+        creator: transaction.createdBy || 'Không xác định',
+        employee: transaction.employee || '',
+        employeeName: transaction.employee || '',
+        payerType: transaction.payerType || '',
+        relatedInvoiceId: transaction.relatedInvoiceId || '',
+      };
+      setTransactions([mappedTransaction]);
+    }
+  };
 
   // --- Render ---
   return (
@@ -215,9 +353,16 @@ export const CashBookScreen = () => {
         handleAddReceipt={handleAddReceipt}
         handleAddPayment={handleAddPayment}
         handleExportPress={handleTriggerExport}
+        branchId={branchId || ''} // Truyền branchId
+        onSearchResult={handleSearchResult} // Xử lý kết quả
       />
 
-      <CashLedgerSummary />
+      <CashLedgerSummary
+        openingBalance={fundSummary.beginningFund}
+        totalIncome={fundSummary.totalRevenue}
+        totalExpense={fundSummary.totalExpense}
+        closingBalance={fundSummary.currentFund}
+      />
 
       <Block className="flex-1 mt-2 bg-white rounded-t-lg overflow-hidden">
         {isLoading ? (
@@ -268,8 +413,18 @@ export const CashBookScreen = () => {
         onVisibilityChange={handleColumnVisibilityChange}
       />
 
-      <AddTransactionModal isVisible={isAddReceiptVisible} onClose={closeAddReceiptModal} type="receipt" />
-      <AddTransactionModal isVisible={isAddPaymentVisible} onClose={closeAddPaymentModal} type="payment" />
+      <AddTransactionModal
+        isVisible={isAddReceiptVisible}
+        onClose={closeAddReceiptModal}
+        onTransactionCreated={handleTransactionCreated}
+        type="receipt"
+      />
+      <AddTransactionModal
+        isVisible={isAddPaymentVisible}
+        onClose={closeAddPaymentModal}
+        onTransactionCreated={handleTransactionCreated}
+        type="payment"
+      />
 
       <FilterModal
         isVisible={isFilterModalVisible}
