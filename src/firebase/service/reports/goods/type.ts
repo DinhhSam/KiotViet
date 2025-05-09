@@ -127,11 +127,15 @@ export interface CustomerSalesAnalysisReport extends BaseProductAnalysisReport {
 
 // SUPPLIER_IMPORTS: Nhà cung cấp theo nhập hàng
 export interface SupplierImportsAnalysisReport extends BaseProductAnalysisReport {
-  supplierName: string;
-  importedQuantity: number;
-  importedValue: number;
-  returnValue?: number;
-  netRevenue: number; // Giá trị nhập ròng
+  productId: string;         // Mã hàng
+  productName: string;       // Tên hàng
+  supplierName: string;      // Tên nhà cung cấp
+  supplierCount?: number;    // Số lượng nhà cung cấp (nếu SL NCC là số lượng nhà cung cấp) - Thêm trường này
+  importedQuantity: number;  // Số lượng nhập (SL nhập)
+  importedValue: number;     // Giá trị nhập
+  returnQuantity?: number;   // Số lượng trả - Thêm trường này
+  returnValue?: number;      // Giá trị trả
+  netRevenue: number;        // Giá trị nhập ròng (Giá trị thuần)
 }
 
 // Kết hợp tất cả thành một type tổng quát
