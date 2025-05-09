@@ -509,25 +509,25 @@ class InventoryService {
     filters: {
       sourceBranchId?: string;
       destinationBranchId?: string;
-      status?: InventoryTransactionStatus;
+      statuses?: InventoryTransactionStatus[]; // Thêm mảng statuses
       startDate?: Date;
       endDate?: Date;
       staffId?: string;
       destroyerId?: string;
       matchStatus?: 'ALL' | 'MISMATCH' | 'MATCH';
-      limit?: number; 
+      limit?: number;
       lastDoc?: InventoryTransaction;
     }
   ): Promise<{ data: InventoryTransaction[]; lastDoc: InventoryTransaction | null }> {
     const limit = filters.limit || 50;
     const queryParams = [{ field: 'type', operator: '==', value: type }];
-  
+
     // Xây dựng query ban đầu
     const transactions = await queryCollection<InventoryTransaction>(
       `inventoryTransactions/${branchId}/inventoryTransactions`,
-      queryParams,
+      queryParams
     );
-  
+
     // Lọc dữ liệu
     const filteredData = transactions.filter((transaction) => {
       // Kiểm tra ngày
@@ -536,36 +536,54 @@ class InventoryService {
       const start = filters.startDate || new Date(0);
       const end = filters.endDate || new Date();
       if (transactionDate < start || transactionDate > end) return false;
-  
+
       // Kiểm tra trạng thái
-      if (filters.status && transaction.status !== filters.status) return false;
-  
+      if (
+        filters.statuses &&
+        filters.statuses.length > 0 &&
+        !filters.statuses.includes(transaction.status)
+      )
+        return false;
+
       // Kiểm tra staffId (creatorId được xử lý như staffId)
       if (filters.staffId && transaction.staffId !== filters.staffId) return false;
-  
+
       // Kiểm tra destroyerId
       if (filters.destroyerId && transaction.destroyerId !== filters.destroyerId) return false;
-  
+
       // Xử lý riêng cho TRANSFER
       if (type === InventoryTransactionType.TRANSFER) {
-        if (filters.sourceBranchId && transaction.sourceBranchId !== filters.sourceBranchId) return false;
-        if (filters.destinationBranchId && transaction.destinationBranchId !== filters.destinationBranchId) return false;
-  
+        if (filters.sourceBranchId && transaction.sourceBranchId !== filters.sourceBranchId)
+          return false;
+        if (
+          filters.destinationBranchId &&
+          transaction.destinationBranchId !== filters.destinationBranchId
+        )
+          return false;
+
         // Xử lý matchStatus
         if (filters.matchStatus) {
-          if (filters.matchStatus === 'MISMATCH' && (!transaction.matchStatus || transaction.matchStatus !== 'MISMATCH')) return false;
-          if (filters.matchStatus === 'MATCH' && (!transaction.matchStatus || transaction.matchStatus !== 'MATCH')) return false;
+          if (
+            filters.matchStatus === 'MISMATCH' &&
+            (!transaction.matchStatus || transaction.matchStatus !== 'MISMATCH')
+          )
+            return false;
+          if (
+            filters.matchStatus === 'MATCH' &&
+            (!transaction.matchStatus || transaction.matchStatus !== 'MATCH')
+          )
+            return false;
           if (filters.matchStatus === 'ALL') return true;
         }
       }
-  
+
       return true; // Đáp ứng tất cả điều kiện
     });
-  
+
     // Trả về dữ liệu phân trang
     const paginatedData = filteredData.slice(0, limit);
     const newLastDoc = filteredData.length > limit ? filteredData[limit - 1] : null;
-  
+
     return { data: paginatedData, lastDoc: newLastDoc };
   }
 }
