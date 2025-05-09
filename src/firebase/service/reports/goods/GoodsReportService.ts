@@ -20,6 +20,7 @@ import {
   StaffSalesAnalysisReport as EmployeeSalesAnalysisReport,
   StockMovementAnalysisReport,
   StockMovementDetailAnalysisReport,
+  SupplierImportsAnalysisReport,
 } from './type';
 import { Product } from 'firebase/types';
 import { Receipt, ReceiptStatus, ReturnReceipt } from 'firebase/types/receipt';
@@ -28,6 +29,7 @@ import {
   InventoryTransactionStatus,
   InventoryTransactionType,
 } from 'firebase/types/inventory-transactions.ts/index';
+import { ImportOrder, ImportOrderStatus } from 'firebase/types/import-order';
 
 // Utility function to validate and convert dates
 const getValidDate = (
@@ -135,6 +137,7 @@ class ProductAnalysisService {
   ): Promise<{
     receipts: Receipt[];
     returns: ReturnReceipt[];
+    importOrders: ImportOrder[];
     inventoryTransactions: InventoryTransaction[];
     employeeIds: string[];
     customerIds: string[];
@@ -145,6 +148,7 @@ class ProductAnalysisService {
     const inventoryTransactions: InventoryTransaction[] = [];
     const employeeIds: string[] = [];
     const customerIds: string[] = [];
+    const importOrders: ImportOrder[] = []; 
 
     const buildQuery = (path: string, params: { field: string; operator: any; value: any }[]) =>
       query(collection(db, path), ...params.map((q) => where(q.field, q.operator, q.value)));
@@ -201,9 +205,21 @@ class ProductAnalysisService {
       inventoryTransactions.push(inv);
     }
 
+    // Lấy Import Orders từ supply/${branchId}/import
+    const importSnap = await getDocs(
+      buildQuery(`supply/${branchId}/imports`, queryParams)
+    );
+    for (const doc of importSnap.docs) { // Sử dụng importSnap.docs thay vì inventorySnap.docs
+      const importOrder = doc.data() as ImportOrder;
+      importOrder.id = doc.id;
+      importOrder.createdAt = importOrder.createdAt
+      importOrders.push(importOrder);
+    }
+
     return {
       receipts,
       returns,
+      importOrders,
       inventoryTransactions,
       employeeIds,
       customerIds,
@@ -1122,6 +1138,63 @@ class ProductAnalysisService {
     return productCustomerMap;
   }
 
+  private async processSupplierImportsReport(
+    productsMap: Map<string, Product>,
+    importOrders: ImportOrder[]
+  ): Promise<Map<string, SupplierImportsAnalysisReport>> {
+    const productReportMap = new Map<string, SupplierImportsAnalysisReport>();
+    const supplierMap = new Map<string, Set<string>>();
+  
+    // Khởi tạo dữ liệu cho từng sản phẩm
+    for (const productId of productsMap.keys()) {
+      const product = productsMap.get(productId)!;
+      productReportMap.set(productId, {
+        productId,
+        productName: product.name || 'Unknown',
+        sellingPrice: product.sellingPrice || 0,
+        costPrice: product.costPrice || 0,
+        supplierName: '',
+        supplierCount: 0,
+        importedQuantity: 0,
+        importedValue: 0,
+        returnQuantity: 0,
+        returnValue: 0,
+        netRevenue: 0,
+      });
+      supplierMap.set(productId, new Set<string>());
+    }
+  
+    // Xử lý dữ liệu nhập hàng từ importOrders
+    for (const order of importOrders) {
+      for (const item of order.items) {
+        
+        const productData = productReportMap.get(item.productId);
+        if (!productData) continue;
+  
+        if (order.status === ImportOrderStatus.IMPORTED && order.supplierName) {
+          productData.importedQuantity += item.quantity;
+          productData.importedValue += item.quantity * item.unitPrice;
+          supplierMap.get(item.productId)?.add(order.supplierName);
+        } else if (order.status === ImportOrderStatus.RETURN && order.supplierName) {
+          productData.returnQuantity! += item.quantity;
+          productData.returnValue! += item.quantity * item.unitPrice;
+          supplierMap.get(item.productId)?.add(order.supplierName);
+        }
+      }
+    }
+  
+    // Cập nhật thông tin nhà cung cấp và tính toán giá trị nhập ròng
+    productReportMap.forEach((data) => {
+      const suppliers = supplierMap.get(data.productId);
+      data.supplierCount = suppliers?.size || 0;
+      data.supplierName = suppliers?.size === 1 ? Array.from(suppliers)[0] : 'Multiple Suppliers';
+      data.netRevenue = data.importedValue - (data.returnValue || 0);
+    });
+  console.log('productReportMap', productReportMap);
+  
+    return productReportMap;
+  }
+
   async getProductAnalysisReport(
     filters: AnalysisFilters,
     branchId: string
@@ -1131,18 +1204,19 @@ class ProductAnalysisService {
     const page = filters.page || 1;
     const limitPerPage = filters.limit || 50;
     const lastDoc = filters.lastDoc;
-
+  
     const productsMap = await this.getProductsByFilters(filters, branchId);
     if (productsMap.size === 0) return { data: [], lastDoc: null };
     const productIds = filters.productIds || Array.from(productsMap.keys());
-
+  
     let receipts: Receipt[] = [];
     let returns: ReturnReceipt[] = [];
     let inventoryTransactions: InventoryTransaction[] = [];
     let employeeIds: string[] = [];
     let customerIds: string[] = [];
     let customerCountForProduct: Map<string, Set<string>> = new Map();
-
+    let importOrders: ImportOrder[] = [];
+  
     if (filters.concern !== ConcernType.INVENTORY_VALUE) {
       const result = await this.getReceiptsAndInventoryTransactions(filters, productIds, branchId);
       receipts = result.receipts;
@@ -1150,15 +1224,16 @@ class ProductAnalysisService {
       inventoryTransactions = result.inventoryTransactions;
       employeeIds = result.employeeIds;
       customerIds = result.customerIds;
+      importOrders = result.importOrders;
     }
-
+  
     const employeeMap = await this.getEmployeesByIds(employeeIds, branchId);
     const customerMap = await this.getCustomersByIds(customerIds, branchId);
-
+  
     let productReportMap: Map<string, ProductAnalysisReport> | undefined;
     let productEmployeeMap: Map<string, Map<string, EmployeeSalesAnalysisReport>> | undefined;
     let productCustomerMap: Map<string, Map<string, CustomerSalesAnalysisReport>> | undefined;
-
+  
     switch (filters.concern) {
       case ConcernType.SALES:
         productReportMap = this.processSalesReport(productsMap, receipts, returns, customerCountForProduct);
@@ -1189,10 +1264,13 @@ class ProductAnalysisService {
       case ConcernType.CUSTOMER_SALES:
         productCustomerMap = this.processCustomerSalesReport(productsMap, receipts, returns, customerMap);
         break;
+      case ConcernType.SUPPLIER_IMPORTS:
+        productReportMap = await this.processSupplierImportsReport(productsMap, importOrders);
+        break;
       default:
         throw new Error(`Unsupported ConcernType: ${filters.concern}`);
     }
-
+  
     let data: ProductAnalysisReport[] = [];
     switch (filters.concern) {
       case ConcernType.STAFF_SALES:
@@ -1208,12 +1286,12 @@ class ProductAnalysisService {
       default:
         data = Array.from(productReportMap!.values());
     }
-
+  
     const startIndex = (page - 1) * limitPerPage;
     const paginatedData = data.slice(startIndex, startIndex + limitPerPage);
     const newLastDoc =
       data.length > startIndex + limitPerPage ? data[startIndex + limitPerPage - 1] : null;
-
+  
     return { data: paginatedData, lastDoc: newLastDoc };
   }
 }
