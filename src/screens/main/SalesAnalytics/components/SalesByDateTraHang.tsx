@@ -1,165 +1,234 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { ScrollView, ActivityIndicator } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, ScrollView, ActivityIndicator, Pressable, Alert } from 'react-native';
 import { Table } from '@components/common/Table';
-import { Block } from '@components/base/Block';
-import { Text } from '@components/base/Text';
-
-import SalesReportService from '../../../../firebase/service/reports/sale/SalesReportService';
+import SalesReportService from 'firebase/service/reports/sale/SalesReportService';
+import { Picker } from '@react-native-picker/picker';
+import { TimeFilter } from 'firebase/utils/FillterTimer';
+import { calculateDateRange } from 'firebase/utils/DateUtils';
 import { useAppSelector } from '@hooks';
-import { SalesReportConcern } from '../../../../firebase/service/reports/sale/type'; // Import Enum Concern
+import RNHTMLtoPDF from 'react-native-html-to-pdf';
+import Share from 'react-native-share';
 
-interface SalesByDateTraHangProps {
-  onDataChange?: (data: any[]) => void;
-}
+const timeFilterLabels: { [key in TimeFilter]: string } = {
+  [TimeFilter.TODAY]: 'Hôm nay',
+  [TimeFilter.YESTERDAY]: 'Hôm qua',
+  [TimeFilter.LAST_7_DAYS]: '7 ngày qua',
+  [TimeFilter.LAST_30_DAYS]: '30 ngày qua',
+  [TimeFilter.THIS_WEEK]: 'Tuần này',
+  [TimeFilter.LAST_WEEK]: 'Tuần trước',
+  [TimeFilter.THIS_MONTH]: 'Tháng này',
+  [TimeFilter.LAST_MONTH]: 'Tháng trước',
+  [TimeFilter.THIS_MONTH_LUNAR]: 'Tháng này (Lịch âm)',
+  [TimeFilter.LAST_MONTH_LUNAR]: 'Tháng trước (Lịch âm)',
+  [TimeFilter.THIS_QUARTER]: 'Quý này',
+  [TimeFilter.LAST_QUARTER]: 'Quý trước',
+  [TimeFilter.THIS_YEAR]: 'Năm nay',
+  [TimeFilter.LAST_YEAR]: 'Năm trước',
+  [TimeFilter.CUSTOM]: 'Tùy chỉnh',
+};
 
-const SalesByDateTraHang = ({ onDataChange }: SalesByDateTraHangProps) => {
-  const [expandedRow, setExpandedRow] = useState<string | null>(null);
-  const [rawData, setRawData] = useState<any[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
+const SalesByDateGiamGiaHD = () => {
+  const [reports, setReports] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Lấy branchId từ thông tin người dùng trong Redux
+  const [selectedTimeFilter, setSelectedTimeFilter] = useState<TimeFilter>(TimeFilter.TODAY);
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
-  const branchId = user?.branch;
+  const branchId = user?.branch || 'branch10';
 
-  // Hàm tính toán ngày hôm qua
-  const getOneMonthAgo = () => {
-    const oneMonthAgo = new Date();
-    oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1); // Lùi lại một tháng
-    oneMonthAgo.setHours(0, 0, 0, 0); // Đặt thời gian về đầu ngày
-    return oneMonthAgo;
+  const [defaultFilters, setDefaultFilters] = useState({
+    startDate: new Date(),
+    endDate: new Date(),
+    branchId,
+    concern: 'INVOICE_RETURN',
+  });
+
+  const updateDateRange = (timeFilter: TimeFilter) => {
+    const { startDate, endDate } = calculateDateRange(timeFilter);
+    setDefaultFilters((prev) => ({
+      ...prev,
+      startDate,
+      endDate,
+    }));
   };
-  
-  // Tính toán startDate và endDate
-  const startDate = useMemo(() => getOneMonthAgo(), []);  // 1 tháng trước
-  const endDate = useMemo(() => new Date(), []);  // Ngày hôm nay
-  endDate.setHours(23, 59, 59, 999); // Đặt thời gian về cuối ngày hôm nay
 
-  // Hàm gọi API để lấy báo cáo trả hàng
-  const fetchSaleReport = useCallback(async () => {
-    setLoading(true);  // Bắt đầu loading
-    setError(null); // Reset lỗi trước khi fetch
+  const handleTimeFilterChange = (value: TimeFilter) => {
+    setSelectedTimeFilter(value);
+    updateDateRange(value);
+  };
+
+  const fetchReports = async () => {
+    setLoading(true);
+    setError(null);
+    setReports([]);
+
     try {
-      if (branchId) {
-        // Log tham số trước khi gọi API
-        console.log("Fetching data for branchId:", branchId);
-        console.log("Start date:", startDate);
-        console.log("End date:", endDate);
-  
-        // Gọi API để lấy báo cáo trả hàng (INVOICE_RETURN)
-        const filters = {
-          branchId,
-          concern: SalesReportConcern.INVOICE_RETURN,  // Báo cáo trả hàng
-          startDate,
-          endDate,
-        };
-  
-        const data = await SalesReportService.getSalesReport(filters);  // Truyền filters vào
-  
-        // Kiểm tra nếu dữ liệu trả về rỗng hoặc không hợp lệ
-        if (!data || data.length === 0) {
-          setError('Không có dữ liệu báo cáo cho khoảng thời gian này.');
-          console.log('No data returned for the given filters');
-          return;
-        }
-  
-        // Log dữ liệu trả về từ API
-        console.log("Dữ liệu trả về từ API:", data);
-  
-        if (Array.isArray(data)) {
-          setRawData(data);  // Kiểm tra nếu data là mảng hợp lệ
-        } else {
-          setError('Dữ liệu báo cáo không hợp lệ hoặc không phải mảng');
-        }
-      } else {
-        setError('Branch ID không hợp lệ');
-      }
-    } catch (error: any) {
-      console.error("Error fetching sale report: ", error);  // Log lỗi chi tiết
-      setError(`Lỗi khi tải báo cáo trả hàng: ${error.message}`);
+      const result = await SalesReportService.getSalesReport(defaultFilters);
+      setReports(result);
+      console.log('tra hang result', result);
+    } catch (err) {
+      setError('Lỗi khi lấy báo cáo');
     } finally {
-      setLoading(false);  // Kết thúc loading
+      setLoading(false);
     }
-  }, [branchId, startDate, endDate]);  // Đảm bảo fetchSaleReport chỉ thay đổi khi có sự thay đổi trong branchId, startDate, hoặc endDate
-  
-  // Gọi hàm fetchSaleReport khi component mount và branchId thay đổi, chỉ gọi khi các tham số cần thiết sẵn sàng
-  useEffect(() => {
-    if (branchId && startDate && endDate) {
-      fetchSaleReport();  // Gọi hàm khi component mount và branchId đã có
-    }
-  }, [branchId, startDate, endDate, fetchSaleReport]);  // Đảm bảo chỉ gọi khi các tham số thay đổi
-
-  const formatCurrency = (val: number | undefined) => {
-    if (typeof val !== 'number') return '-';
-    return val.toLocaleString('vi-VN');
   };
-
-  const transformData = useMemo(() => {
-    const result: any[] = [];
+  const generateAndSharePDF = async () => {
+    if (reports.length === 0) {
+      Alert.alert('Thông báo', 'Không có dữ liệu để xuất PDF.');
+      return;
+    }
   
-    rawData.forEach((group) => {
-      result.push({ ...group, isGroup: true });
+    const htmlContent = `
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <style>
+            body { font-family: Arial, sans-serif; font-size: 12px; padding: 20px; }
+            h2 { text-align: center; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+            th { background-color: #f0f0f0; }
+          </style>
+        </head>
+        <body>
+          <h2>Báo cáo Bán hàng - Trả hàng</h2>
+          <table>
+            <tr>
+              <th>Ngày</th>
+              <th>Tổng tiền trả lại</th>
+              <th>Số lần trả hàng</th>
+            </tr>
+            ${reports
+              .map(
+                (row) => `
+              <tr>
+                <td>${row.date || '-'}</td>
+                <td>${row.totalReturnAmount?.toLocaleString() || '0'}</td>
+                <td>${row.returnCount?.toString() || '0'}</td>
+              </tr>`
+              )
+              .join('')}
+          </table>
+        </body>
+      </html>
+    `;
   
-      if (expandedRow === group.transactionId) {
-        result.push({
-          ...group,
-          isChild: false,  // Đây là hàng chính chứ không phải con
-        });
-      }
-    });
-
-    // Log dữ liệu sau khi chuyển đổi
-    console.log("Transformed data:", result);
+    try {
+      const file = await RNHTMLtoPDF.convert({
+        html: htmlContent,
+        fileName: `BaoCaoTraHang_${Date.now()}`,
+        base64: false,
+      });
   
-    return result;
-  }, [rawData, expandedRow]);
-
+      await Share.open({
+        title: 'Chia sẻ báo cáo',
+        url: `file://${file.filePath}`,
+        type: 'application/pdf',
+        failOnCancel: false,
+      });
+    } catch (error) {
+      console.error('PDF Export Error:', error);
+      Alert.alert('Lỗi', 'Không thể tạo hoặc chia sẻ PDF.');
+    }
+  };
+  
   const columns = [
     {
       key: 'date',
       title: 'Ngày',
-      render: (val: any, row: any) => (
-        <Text className="text-sm text-center" type={'regular12'}>{new Date(row.date).toLocaleDateString() || '-'}</Text>
+      render: (_: any, row: any) => (
+        <Text className="text-sm text-center text-gray-800">{row.date || '-'}</Text>
       ),
-      width: '30%',
-      style: { backgroundColor: '#f9f9f9', padding: 8, textAlign: 'center' },
-    },
-    {
-      key: 'returnCount',
-      title: 'Số lượng trả hàng',
-      render: (val: any, row: any) => (
-        <Text className="text-sm text-center" type={'regular12'}>{row.returnCount}</Text>
-      ),
-      width: '35%',
-      style: { backgroundColor: '#f9f9f9', padding: 8, textAlign: 'center' },
     },
     {
       key: 'totalReturnAmount',
-      title: 'Tổng số tiền trả hàng',
-      render: (val: any, row: any) => (
-        <Text className="text-sm text-center" type={'regular12'}>{formatCurrency(row.totalReturnAmount)}</Text>
+      title: 'Tổng tiền trả lại',
+      render: (_: any, row: any) => (
+        <Text className="text-sm text-center text-red-600 font-medium">
+          {row.totalReturnAmount?.toLocaleString() || '0'}
+        </Text>
       ),
-      width: '35%',
-      style: { backgroundColor: '#f9f9f9', padding: 8, textAlign: 'center' },
+    },
+    {
+      key: 'returnCount',
+      title: 'Số lần trả hàng',
+      render: (_: any, row: any) => (
+        <Text className="text-sm text-center text-blue-600 font-semibold">
+          {row.returnCount?.toString() || '0'}
+        </Text>
+      ),
     },
   ];
+  
+
+  if (loading) {
+    return (
+      <View className="flex-1 justify-center items-center bg-gray-100">
+        <ActivityIndicator size="large" />
+        <Text className="mt-2 text-gray-600">Đang tải...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View className="flex-1 justify-center items-center bg-gray-100">
+        <Text className="text-red-500 font-medium">{error}</Text>
+      </View>
+    );
+  }
 
   return (
-    <Block className="flex-1 w-full">
-      {loading && <ActivityIndicator size="large" color="#0000ff" />}
-      {error && <Text className="text-center text-red-600">{error}</Text>}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ minWidth: '100%' }}>
-        <Table
-          columns={columns}
-          data={transformData}
-          itemsPerPage={10}
-          containerClassName="w-full"
-          headerRowClassName="bg-gray-100 text-black border-b-2"
-        />
-      </ScrollView>
-    </Block>
+    <ScrollView className="flex-1 bg-gray-50 px-4 py-6">
+      <View className="mb-5 bg-white p-4 rounded-xl shadow-md">
+        <Text className="text-lg font-semibold mb-2 text-gray-800">Bộ lọc thời gian:</Text>
+        <Picker
+          selectedValue={selectedTimeFilter}
+          onValueChange={(itemValue) => handleTimeFilterChange(itemValue as TimeFilter)}
+          className="w-full h-12"
+        >
+          {Object.values(TimeFilter).map((filter) => (
+            <Picker.Item key={filter} label={timeFilterLabels[filter]} value={filter} />
+          ))}
+        </Picker>
+      </View>
+
+      <Pressable
+        onPress={fetchReports}
+        className="bg-blue-600 rounded-xl py-3 px-4 mb-6 shadow-sm"
+      >
+        <Text className="text-white text-center text-base font-semibold">Lấy báo cáo</Text>
+      </Pressable>
+      <Pressable
+          onPress={generateAndSharePDF}
+          className="bg-green-600 rounded-xl py-3 px-4 mb-6 shadow-sm"
+        >
+          <Text className="text-white text-center text-base font-semibold">Xuất PDF</Text>
+      </Pressable>
+      {!loading && !error && (
+        <>
+          {reports.length === 0 ? (
+            <Text className="text-center text-red-500 font-medium py-6">Không có dữ liệu</Text>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ minWidth: 500 }}>
+              <View className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+                <Table
+                  columns={columns}
+                  data={reports}
+                  itemsPerPage={10}
+                  containerClassName="min-w-[500]"
+                  headerRowClassName="bg-gray-100 border-b border-gray-300"
+                  headerCellClassName="text-sm font-semibold px-4 py-4 text-center text-gray-700"
+                  rowClassName="bg-white border-b border-gray-200"
+                  cellClassName="text-sm px-4 py-4 text-center"
+                />
+              </View>
+            </ScrollView>
+          )}
+        </>
+      )}
+    </ScrollView>
   );
 };
 
-export default SalesByDateTraHang;
+export default SalesByDateGiamGiaHD;
