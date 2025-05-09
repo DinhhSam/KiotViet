@@ -7,14 +7,15 @@ import EndOfDayReportThuChi from './components/EndOfDayReportThuChi';
 import EndOfDayReportHangHoa from './components/EndOfDayReportHangHoa';
 import EndOfDayReportTongHop from './components/EndOfDayReportTongHop';
 import EndOfDayReportTemplate from './components/EndOfDayReportTemplate';
-import ExportPDFButton from './components/ExportPDFButton';
 import EndOfDayReportFilter from './components/EndOfDayReportFilter';
 
 const EndOfDayReportScreen = () => {
   const [showFilter, setShowFilter] = useState(false); 
-  const [selectedInterest, setSelectedInterest] = useState('Bán hàng'); 
+  const [selectedInterest, setSelectedInterest] = useState('Bán hàng');
+  const [pendingInterest, setPendingInterest] = useState('Bán hàng');
   const [tableData, setTableData] = useState<any[]>([]);
-  
+  const [filterValues, setFilterValues] = useState<any | null>(null);
+
   const reportInfo = {
     createdAt: '',
     saleDate: '',
@@ -22,17 +23,29 @@ const EndOfDayReportScreen = () => {
     branch: 'THUAN TIN',
   };
 
-  // Hàm render báo cáo dựa trên mối quan tâm đã chọn
+  const handleFilterSubmit = (values: any) => {
+    console.log('📌 Filter applied with:', values);
+    setSelectedInterest(pendingInterest); // <-- Quan trọng
+    setFilterValues(values);
+    setShowFilter(false);
+  };
+  
+
   const renderReportPage = () => {
+    const commonProps = {
+      onDataChange: setTableData,
+      filter: filterValues,
+    };
+
     switch (selectedInterest) {
       case 'Bán hàng':
-        return <EndOfDayReportTable onDataChange={setTableData} />;
+        return <EndOfDayReportTable {...commonProps} />;
       case 'Thu chi':
-        return <EndOfDayReportThuChi onDataChange={setTableData} />;
+        return <EndOfDayReportThuChi {...commonProps} />;
       case 'Hàng hóa':
-        return <EndOfDayReportHangHoa onDataChange={setTableData} />;
+        return <EndOfDayReportHangHoa {...commonProps} />;
       case 'Tổng hợp':
-        return <EndOfDayReportTongHop onDataChange={setTableData} />;
+        return <EndOfDayReportTongHop {...commonProps} />;
       default:
         return null;
     }
@@ -54,29 +67,24 @@ const EndOfDayReportScreen = () => {
       {/* Bộ lọc */}
       {showFilter && (
         <EndOfDayReportFilter
-          visible={showFilter}
-          onClose={() => setShowFilter(false)} 
-          onSubmit={(values) => {
-            console.log('Filter applied with:', values);
-            setSelectedInterest(values.interest);
-            setShowFilter(false); 
-          }}
-        />
+        visible={showFilter}
+        onClose={() => setShowFilter(false)}
+        onSubmit={handleFilterSubmit}
+        interest={pendingInterest}
+        onInterestChange={setPendingInterest}
+      />
+      
       )}
 
       {/* Nội dung */}
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 16 }} showsVerticalScrollIndicator={false} >
         <EndOfDayReportTemplate reportInfo={reportInfo}>
           {renderReportPage()}
         </EndOfDayReportTemplate>
       </ScrollView>
 
-      {/* Nút xuất PDF chỉ xuất dữ liệu của trang hiện tại */}
-      <ExportPDFButton
-        reportInfo={reportInfo}
-        tableData={tableData}  // Truyền dữ liệu của báo cáo hiện tại (dựa trên mối quan tâm)
-        selectedInterest={selectedInterest} // Thêm selectedInterest vào đây
-      />
+      {/* Nút xuất PDF */}
+     
     </Block>
   );
 };
