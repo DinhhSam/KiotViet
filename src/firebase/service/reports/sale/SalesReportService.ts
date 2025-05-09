@@ -112,7 +112,8 @@ class SalesReportService {
     const receiptIds: string[] = [];
 
     for (const receipt of receipts) {
-      receiptIds.push(receipt.id);
+      if (receipt.id) {
+        receiptIds.push(receipt.id);
       const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
       if (!timeMap[date]) {
         timeMap[date] = {
@@ -123,6 +124,7 @@ class SalesReportService {
         };
       }
       timeMap[date].revenue += Math.max(0, receipt.paymentInfo.total || 0);
+      }
     }
 
     // Lấy các hóa đơn RETURNED
@@ -130,7 +132,7 @@ class SalesReportService {
       ...queryParams,
       { field: 'status', operator: '==', value: 'returned' },
     ];
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/returns`, returnQueryParams));
     const returns: Receipt[] = [];
     for (const doc of returnsSnap.docs) {
       const returnData = doc.data() as Receipt;
@@ -138,9 +140,11 @@ class SalesReportService {
     }
 
     for (const returnData of returns) {
-      const date = this.getValidDate(returnData.createdAt?.toString(), returnData.id).toISOString().split('T')[0];
+      if (returnData.id) {
+        const date = this.getValidDate(returnData.createdAt?.toString(), returnData.id).toISOString().split('T')[0];
       if (timeMap[date]) {
         timeMap[date].returnAmount += Math.max(0, returnData.paymentInfo.total || 0);
+      }
       }
     }
 
@@ -168,7 +172,8 @@ class SalesReportService {
     const profitMap: { [key: string]: InvoiceProfitReport } = {};
 
     for (const receipt of receipts) {
-      const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
+      if (receipt.id) {
+        const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
 
       if (!profitMap[date]) {
         profitMap[date] = {
@@ -224,6 +229,7 @@ class SalesReportService {
       }
 
       profitMap[date].grossProfit = profitMap[date].totalRevenue - profitMap[date].totalCOGS;
+      }
     }
 
     return Object.values(profitMap).sort((a, b) => a.date.localeCompare(b.date));
@@ -246,7 +252,8 @@ class SalesReportService {
     const discountMap: { [key: string]: DiscountReport } = {};
 
     for (const receipt of receipts) {
-      const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
+      if (receipt.id) {
+        const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
 
       if (!discountMap[date]) {
         discountMap[date] = {
@@ -260,6 +267,7 @@ class SalesReportService {
       discountMap[date].totalInvoices += 1;
       discountMap[date].totalRevenue += Math.max(0, receipt.paymentInfo.total || 0);
       discountMap[date].totalDiscount += receipt.paymentInfo.discount?.value || 0;
+      }
     }
 
     return Object.values(discountMap).sort((a, b) => a.date.localeCompare(b.date));
@@ -273,7 +281,7 @@ class SalesReportService {
       ...queryParams,
       { field: 'status', operator: '==', value: 'returned' },
     ];
-    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+    const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/returns`, returnQueryParams));
     for (const doc of returnSnap.docs) {
       const returnData = doc.data() as Receipt;
       returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt?.toString(), doc.id) });
@@ -282,7 +290,8 @@ class SalesReportService {
     const returnMap: { [key: string]: InvoiceReturnReport } = {};
 
     for (const returnData of returns) {
-      const date = this.getValidDate(returnData.createdAt?.toString(), returnData.id).toISOString().split('T')[0];
+      if (returnData.id) {
+        const date = this.getValidDate(returnData.createdAt?.toString(), returnData.id).toISOString().split('T')[0];
       if (!returnMap[date]) {
         returnMap[date] = {
           date,
@@ -293,6 +302,7 @@ class SalesReportService {
 
       returnMap[date].returnCount += 1;
       returnMap[date].totalReturnAmount += Math.max(0, returnData.paymentInfo.total || 0);
+      }
     }
 
     return Object.values(returnMap).sort((a, b) => a.date.localeCompare(b.date));
@@ -317,7 +327,8 @@ class SalesReportService {
     const receiptIds: string[] = [];
 
     for (const receipt of receipts) {
-      receiptIds.push(receipt.id);
+      if (receipt.id) {
+        receiptIds.push(receipt.id);
       const employeeId = receipt.staffId || '';
       if (!employeeMap[employeeId]) {
         const employeeSnap = await getDocs(this.buildQuery(`employees/${branchId}/employees`, [
@@ -335,6 +346,7 @@ class SalesReportService {
       }
 
       employeeMap[employeeId].revenue += Math.max(0, receipt.paymentInfo.total || 0);
+      }
     }
 
     // Lấy các hóa đơn RETURNED
@@ -342,7 +354,7 @@ class SalesReportService {
       ...queryParams,
       { field: 'status', operator: '==', value: 'returned' },
     ];
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/returns`, returnQueryParams));
     const returns: Receipt[] = [];
     for (const doc of returnsSnap.docs) {
       const returnData = doc.data() as Receipt;
@@ -391,8 +403,10 @@ class SalesReportService {
       const receiptIds: string[] = [];
 
       for (const receipt of receipts) {
-        receiptIds.push(receipt.id);
-        revenue += Math.max(0, receipt.paymentInfo.total || 0);
+        if (receipt.id) {
+          receiptIds.push(receipt.id);
+          revenue += Math.max(0, receipt.paymentInfo.total || 0);
+        }
       }
 
       let returnAmount = 0;
@@ -401,7 +415,7 @@ class SalesReportService {
         ...queryParams,
         { field: 'status', operator: '==', value: 'returned' },
       ];
-      const returnsSnap = await getDocs(this.buildQuery(`receipts/${branch.id}/receipts`, returnQueryParams));
+      const returnsSnap = await getDocs(this.buildQuery(`receipts/${branch.id}/returns`, returnQueryParams));
       const returns: Receipt[] = [];
       for (const doc of returnsSnap.docs) {
         const returnData = doc.data() as Receipt;

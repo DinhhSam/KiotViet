@@ -9,6 +9,7 @@ export interface ImportOrderItem {
 }
 
 export enum ImportOrderStatus {
+  PENDING = 'pending', // Chờ nhập kho
   IMPORTED = 'imported', // Nhập kho
   RETURN = 'returned', // Hoàn trả
 }
@@ -16,6 +17,7 @@ export enum ImportOrderStatus {
 export interface ImportOrder {
   id?: string; // Mã phiếu nhập (tự động)
   branchId: string; // Mã chi nhánh
+  supplierId?: string; // Mã nhà cung cấp
   supplierName?: string; // Tên nhà cung cấp
   orderCode?: string; // Mã đặt hàng nhập
   items: ImportOrderItem[]; // Danh sách hàng nhập

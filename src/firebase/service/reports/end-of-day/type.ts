@@ -4,18 +4,20 @@ import { TransactionType } from "firebase/enums/transaction";
 export interface SaleReport {
   transactionId: string;
   createdAt: Date;
-  quantity: number;
+  quantity: number; 
   revenue: number; // Doanh thu
   customerPayment: number; // Thu khách
   vat: number;
-  returnAmount: number; // Phiếu trả hàng
+  returnAmount: number; // Phis trả hàng
   netRevenue: number; // Thực thu
+  type: 'RETURN' | 'RECEIPT';
 }
 
 // Báo cáo thu chi
 export interface ReceiptPaymentReport {
-  receiptId: string;
-  source: string; // Nguồn nhập/nhận
+  transactionId: string;
+  source: string;
+  amount: number;
   type: TransactionType; // Thu/Chi
   createdAt: Date;
   voucherId?: string; // Mã chứng từ

@@ -1,67 +1,102 @@
-import React, { useState, useMemo } from 'react';
-import { Block, Table } from '@components';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Block, Table, Text } from '@components';
 import { Container } from '@components/base/Container';
 import ProductHeader from './component/UserHeader';
-import { UserTableColumns } from './component/colums'; 
+import { UserTableColumns } from './component/colums';
 import { CustomerDetail } from './component/renderRowDetail';
-
-const mockData = [
-  {
-    id: 'KH001',
-    customerType: 'Cá nhân',
-    branch: 'Chi nhánh Hà Nội',
-    name: 'Nguyễn Văn A',
-    phone: '0909123456',
-    address: '123 Lý Thường Kiệt, Hà Nội',
-    area: 'Khu vực 1',
-    ward: 'Phường 1',
-    company: 'Công ty TNHH ABC',
-    taxCode: '123456789',
-    identity: '001234567890',
-    dob: '1990-01-01',
-    gender: 'Nam',
-    email: 'vana@example.com',
-    facebook: 'fb.com/vana',
-    group: 'VIP',
-    note: 'Khách lâu năm',
-    createdBy: 'admin',
-    createdAt: '2024-01-01',
-    lastTransaction: '2024-04-15',
-    debt: 2000000,
-    totalSales: 15000000,
-    totalNet: 14000000,
-    status: 'Đang hoạt động',
-  },
-];
-
+import CustomerService from 'firebase/service/customerService';
+import { Customer } from 'firebase/types/customer';
+import { useAppSelector } from '@hooks';
 
 const UserScreen = () => {
-  const [selected, setSelected] = useState([]);
-  const [favorites, setFavorites] = useState([]);
-  const [customers, setCustomers] = useState(mockData);
-
+  const [selected, setSelected] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [sortState, setSortState] = useState({
     id: 'none',
     name: 'none',
     star: 'none',
   });
 
-  const toggleSelect = (id) => {
+  const authState = useAppSelector((state) => state.root?.auth);
+  const user = authState?.user;
+  const branchId = user?.branch;
+
+  const reloadCustomers = async () => {
+    if (!branchId) return;
+    setLoading(true);
+    try {
+      const endDate = new Date();
+      const startDate = new Date();
+      startDate.setFullYear(endDate.getFullYear() - 1);
+  
+      const res = await CustomerService.getCustomers(branchId, startDate, endDate, 1, 100);
+      setCustomers(res.data || []);
+    } catch (err) {
+      console.error('❌ Lỗi khi reload customers:', err);
+      setError('Lỗi khi reload danh sách khách hàng');
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  useEffect(() => {
+    if (!user) {
+      console.log('⏳ Chờ user được load...');
+      return;
+    }
+  
+    if (!branchId) {
+      console.log('❌ Không tìm thấy branchId trong user:', user);
+      setError('Không tìm thấy branchId trong thông tin người dùng');
+      setLoading(false);
+      return;
+    }
+  
+    const fetchCustomers = async () => {
+      console.log('✅ Bắt đầu fetch khách hàng với branchId:', branchId);
+      setLoading(true);
+      try {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setFullYear(endDate.getFullYear() - 1);
+  
+        const res = await CustomerService.getCustomers(branchId, startDate, endDate, 1, 100);
+        setCustomers(res.data || []);
+        setError(null);
+      } catch (err) {
+        console.error('❌ Lỗi khi fetch customers:', err?.message || err);
+        setError('Lỗi khi lấy dữ liệu khách hàng');
+      } finally {
+        setLoading(false);
+      }
+    };
+  
+    fetchCustomers();
+  }, [user, branchId]);
+  
+  const toggleSelect = (id: string) => {
     setSelected((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
     );
   };
 
-  const toggleFavorite = (id) => {
+  const toggleFavorite = (id: string) => {
     setFavorites((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
     );
   };
 
-  const handleSort = (column, mode) => {
+  const handleSort = (
+    column: 'id' | 'name' | 'star',
+    mode: 'none' | 'asc' | 'desc' | 'favoritesFirst'
+  ) => {
     setSortState((prev) => ({
-      ...prev,
-      [column]: mode,
+      id: column === 'id' ? mode : 'none',
+      name: column === 'name' ? mode : 'none',
+      star: column === 'star' ? mode : 'none',
     }));
   };
 
@@ -76,11 +111,16 @@ const UserScreen = () => {
       });
     }
 
-    if (sortState.id === 'asc') updated.sort((a, b) => a.id.localeCompare(b.id));
-    else if (sortState.id === 'desc') updated.sort((a, b) => b.id.localeCompare(a.id));
-
-    if (sortState.name === 'asc') updated.sort((a, b) => a.name.localeCompare(b.name));
-    else if (sortState.name === 'desc') updated.sort((a, b) => b.name.localeCompare(a.name));
+    if (sortState.id === 'asc') {
+      updated.sort((a, b) => (a.id || '').localeCompare(b.id || ''));
+    } else if (sortState.id === 'desc') {
+      updated.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+    }
+    
+    if (sortState.name === 'asc')
+      updated.sort((a, b) => a.fullName?.localeCompare(b.fullName || '') || 0);
+    else if (sortState.name === 'desc')
+      updated.sort((a, b) => b.fullName?.localeCompare(a.fullName || '') || 0);
 
     return updated;
   }, [customers, sortState, favorites]);
@@ -94,6 +134,41 @@ const UserScreen = () => {
     handleSort,
     sortState,
   });
+  if (!user) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14">Đang tải thông tin người dùng...</Text>
+      </Block>
+    );
+  }
+
+  if (error) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14" className="text-red-500">
+          {error}
+        </Text>
+      </Block>
+    );
+  }
+
+  if (loading) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14">Đang tải dữ liệu khách hàng...</Text>
+      </Block>
+    );
+  }
+
+  if (!loading && !error && sortedCustomers.length === 0) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14" className="text-gray-600">
+          Không có khách hàng nào để hiển thị.
+        </Text>
+      </Block>
+    );
+  }
 
   return (
     <Container>
@@ -101,6 +176,8 @@ const UserScreen = () => {
         <ProductHeader
           products={sortedCustomers}
           setProducts={setCustomers}
+          loading={loading}
+          reloadCustomers={reloadCustomers} 
         />
         <Block className="mt-2 flex-1">
           <Table
@@ -112,7 +189,8 @@ const UserScreen = () => {
             rowClassName="border-b border-gray-200 py-2"
             cellClassName="text-[12px] text-gray-800 px-2"
             itemsPerPage={10}
-            renderRowDetail={(row) => <CustomerDetail row={row} />}
+            renderRowDetail={(row) => <CustomerDetail row={row} onCustomerUpdated={reloadCustomers}  />}
+            isLoading={loading}
           />
         </Block>
       </Block>

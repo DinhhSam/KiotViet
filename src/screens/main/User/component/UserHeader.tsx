@@ -1,148 +1,131 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { TextInput, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Alert, TextInput, TouchableOpacity } from 'react-native';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { Image } from '@components/base/Image';
-import { filter, magnify, plus, list } from '@config/images';
+import { filter, magnify, list } from '@config/images';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import ExportExcel from './ExportExcelButton';
 import ImportExcel from './ImportExcel';
 import FilterModal from './FilterModal';
 import AddUserModal from './AddUserModal';
-
-interface Customer {
-  id: string;
-  customerType: string;
-  branch: string;
-  name: string;
-  phone: string;
-  address: string;
-  area: string;
-  ward: string;
-  company: string;
-  taxCode: string;
-  identity: string;
-  dob: string;
-  gender: string;
-  email: string;
-  facebook: string;
-  group: string;
-  note: string;
-  createdBy: string;
-  createdAt: string;
-  lastTransaction: string;
-  debt: number;
-  totalSales: number;
-  totalNet: number;
-  status: string;
-}
-
+import CustomerService from '../../../../firebase/service/customerService';
+import { Customer } from '../../../../firebase/types/customer';  // Import Customer từ module
+import { useAppSelector } from '@hooks';
+import ExportExcelMau from './ExportExcelMau'; 
 interface UserHeaderProps {
-  products: Customer[];
-  setProducts: React.Dispatch<React.SetStateAction<Customer[]>>;
+  products: Customer[];  // Dữ liệu khách hàng
+  setProducts: React.Dispatch<React.SetStateAction<Customer[]>>;  // Hàm cập nhật danh sách khách hàng
+  loading: boolean;  // Trạng thái loading
+  reloadCustomers: () => void;  // Hàm reload lại dữ liệu khách hàng
 }
 
-const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
+
+const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts, loading, reloadCustomers }) => {
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [originalProducts, setOriginalProducts] = useState<Customer[]>(products);
   const [showMenu, setShowMenu] = useState(false);
   const [showFile, setShowFile] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showAddUserModal, setShowAddUserModal] = useState(false);
-  const [searchKeyword, setSearchKeyword] = useState('');
-  const [originalProducts, setOriginalProducts] = useState<Customer[]>(products);
+  const [buttonLayouts, setButtonLayouts] = useState<{ [key: string]: any }>({});
 
-  const [addButtonLayout, setAddButtonLayout] = useState({ x: 0, y: 0, width: 0, height: 0 });
-  const [fileButtonLayout, setFileButtonLayout] = useState({ x: 0, y: 0, width: 0, height: 0 });
-
-  // ✅ Chỉ cập nhật originalProducts khi không đang search
-  useEffect(() => {
-    if (!searchKeyword.trim()) {
-      setOriginalProducts(products);
-    }
-  }, [products, searchKeyword]);
+  const user = useAppSelector((state) => state.root.auth.user);
+  const branchId = user?.branch;
+  const userId = user?.username;
 
   useEffect(() => {
+    console.log('👤 User từ Redux:', user);
+  }, [user]);
+  useEffect(() => {
     if (!searchKeyword.trim()) {
-      setProducts(originalProducts);
+      setProducts(originalProducts); // Nếu không có từ khóa, hiển thị lại toàn bộ danh sách
     } else {
       const keyword = searchKeyword.toLowerCase();
-      const filtered = originalProducts
-        .map((item) => {
-          let score = 0;
-          if (item.name.toLowerCase().includes(keyword)) score += 10;
-          if (item.phone.includes(keyword)) score += 8;
-          if (item.id.toLowerCase().includes(keyword)) score += 6;
-          return { ...item, score };
-        })
-        .filter(item => item.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map(({ score, ...rest }) => rest);
-
-      setProducts(filtered);
+      const filtered = originalProducts.filter(item =>
+        item.fullName && item.fullName.toLowerCase().includes(keyword.toLowerCase()) ||  // Lọc theo tên khách hàng
+        (Array.isArray(item.phone) && item.phone.some((phone) => phone.includes(keyword))) || // Kiểm tra phone là mảng
+        (item.id && item.id.toLowerCase().includes(keyword)) // Kiểm tra item.id có giá trị trước khi gọi toLowerCase()
+      );
+  
+      if (filtered.length === 0) {
+        Alert.alert('Thông báo', 'Không có khách hàng nào để hiển thị.', [
+          { text: 'OK', onPress: () => setProducts(originalProducts) }  // Nếu không có kết quả, hiển thị lại toàn bộ
+        ]);
+      } else {
+        setProducts(filtered);  // Cập nhật lại danh sách khách hàng với kết quả lọc
+      }
     }
-  }, [searchKeyword]);
-
-  const handleApplyFilter = (filters: any) => {
-    const scoredProducts = originalProducts.map(product => {
-      let score = 0;
-      if (filters.name && product.name?.toLowerCase().includes(filters.name.toLowerCase())) score += 10;
-      if (filters.phone && product.phone?.includes(filters.phone)) score += 8;
-      if (filters.address && product.address?.toLowerCase().includes(filters.address.toLowerCase())) score += 7;
-      if (filters.group && product.group === filters.group) score += 5;
-      if (filters.gender && product.gender === filters.gender) score += 5;
-      if (filters.area && product.area?.toLowerCase().includes(filters.area.toLowerCase())) score += 5;
-      if (filters.userCreator && product.createdBy?.toLowerCase().includes(filters.userCreator.toLowerCase())) score += 4;
-      if (filters.totalSales && Number(product.totalSales) >= Number(filters.totalSales)) score += 3;
-      if (filters.currentDebt && Number(product.debt) >= Number(filters.currentDebt)) score += 3;
-
-      const createdAt = new Date(product.createdAt);
-      const dob = new Date(product.dob);
-      const lastTrans = new Date(product.lastTransaction);
-
-      if (filters.createdStartDate && createdAt >= new Date(filters.createdStartDate)) score += 2;
-      if (filters.createdEndDate && createdAt <= new Date(filters.createdEndDate)) score += 2;
-
-      if (filters.birthStartDate && dob >= new Date(filters.birthStartDate)) score += 2;
-      if (filters.birthEndDate && dob <= new Date(filters.birthEndDate)) score += 2;
-
-      if (filters.transStartDate && lastTrans >= new Date(filters.transStartDate)) score += 2;
-      if (filters.transEndDate && lastTrans <= new Date(filters.transEndDate)) score += 2;
-
-      return { ...product, score };
-    });
-
-    const sorted = scoredProducts
-      .sort((a, b) => b.score - a.score)
-      .map(({ score, ...rest }) => rest);
-
-    setProducts(sorted);
+  }, [searchKeyword, originalProducts]);
+  // Hàm để áp dụng bộ lọc và lấy khách hàng có thống kê
+  const handleApplyFilter = async (filters: any) => {
+    if (!branchId || !userId) {
+      console.warn('❗ Thiếu thông tin branchId hoặc userId');
+      return;
+    }
+  
+    const fullFilters = {
+      ...filters,
+      createdBy: filters.createdBy ?? userId,
+    };
+  
+    try {
+      console.log('📤 Filters gửi đi getFilteredCustomersWithStats :', fullFilters);
+      
+      const result = await CustomerService.getFilteredCustomersWithStats(
+        branchId, fullFilters, new Date('2025-01-01'), new Date('2025-12-31'), 1, 100
+      );
+  
+      console.log('✅ Kết quả trả về từ getFilteredCustomersWithStats:', result.data);
+  
+      if (result.data.length === 0) {
+        // fallback: load lại danh sách ban đầu
+        const fallback = await CustomerService.getFilteredCustomersWithStats(
+          branchId, {}, new Date('2025-01-01'), new Date('2025-12-31'), 1, 100
+        );
+        setProducts(fallback.data);
+        setOriginalProducts(fallback.data);
+        
+      } else {
+        setProducts(result.data);
+        setOriginalProducts(result.data);
+      }
+    } catch (error) {
+      console.error('❌ Lỗi khi lấy dữ liệu khách hàng:', error);
+    }
   };
-
-  const onAddButtonLayout = useCallback((event: any) => {
+  
+  const onButtonLayout = useCallback((key: string) => (event: any) => {
     const { x, y, width, height } = event.nativeEvent.layout;
-    setAddButtonLayout({ x, y, width, height });
-  }, []);
-
-  const onFileButtonLayout = useCallback((event: any) => {
-    const { x, y, width, height } = event.nativeEvent.layout;
-    setFileButtonLayout({ x, y, width, height });
+    setButtonLayouts(prev => ({ ...prev, [key]: { x, y, width, height } }));
   }, []);
 
   return (
     <Block className="relative z-50 flex-row items-center bg-gray-100 px-4 py-3 shadow-md rounded-lg">
-      <TouchableOpacity className="mr-3" onPress={() => setShowFilterModal(true)}>
+      <TouchableOpacity
+        className="mr-3"
+        onPress={() => {
+          if (!user || !user.branch) {
+            console.warn('⛔ Không thể mở FilterModal vì thiếu user hoặc branch');
+            return;
+          }
+          setShowFilterModal(true);
+        }}
+      >
         <Image source={filter} className="h-5 w-5" />
       </TouchableOpacity>
 
       <Block className="mr-3 flex-1 flex-row items-center rounded border border-gray-300 bg-white px-3 py-2">
         <Image source={magnify} className="mr-2 h-4 w-4" />
         <TextInput
-          placeholder="Theo mã, tên, điện thoại"
-          placeholderTextColor="#6b7280"
-          className="flex-1 text-sm text-gray-800"
-          value={searchKeyword}
-          onChangeText={setSearchKeyword}
-        />
+            placeholder="Theo mã, tên, điện thoại"
+            placeholderTextColor="#6b7280"
+            className="flex-1 text-sm text-gray-800"
+            value={searchKeyword}
+            onChangeText={setSearchKeyword}
+          />
+
       </Block>
 
       <TouchableOpacity
@@ -152,7 +135,7 @@ const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
           setShowFile(false);
           setShowAddUserModal(true);
         }}
-        onLayout={onAddButtonLayout}
+        onLayout={onButtonLayout('add')}
       >
         <AntDesign name="plus" size={20} color="#fff" />
       </TouchableOpacity>
@@ -163,7 +146,7 @@ const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
           setShowFile(!showFile);
           setShowMenu(false);
         }}
-        onLayout={onFileButtonLayout}
+        onLayout={onButtonLayout('file')}
       >
         <FontAwesome name="file" size={20} color="#fff" />
       </TouchableOpacity>
@@ -172,19 +155,34 @@ const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
         <Block
           className="absolute top-12 w-[150px] rounded-lg bg-white shadow-lg"
           style={{
-            left: addButtonLayout.x,
-            top: fileButtonLayout.y + fileButtonLayout.height + 4,
+            left: buttonLayouts.file?.x ?? 0,
+            top: (buttonLayouts.file?.y ?? 0) + (buttonLayouts.file?.height ?? 0) + 4,
           }}
         >
-          <ImportExcel onImport={() => console.log('Đã import thành công')} setCustomers={(data: Customer[]) => {
-                setProducts(data);
-                setOriginalProducts(data);
-              }} />
-          <ExportExcel products={products} onExport={() => console.log('Đã export thành công')} />
+          <ImportExcel
+            onImport={() => console.log('📥 Đã import thành công')}
+            setCustomers={(data: Customer[]) => {
+              console.log('📋 Dữ liệu sau khi import:', data);
+              setProducts(data);
+              setOriginalProducts(data);
+            }}
+          />
+          <ExportExcel
+            customers={products} 
+            onExport={() => console.log('📤 Đã export thành công')}
+          />
+          <ExportExcelMau/>
         </Block>
       )}
 
-      <FilterModal visible={showFilterModal} onClose={() => setShowFilterModal(false)} onApply={handleApplyFilter} />
+          <FilterModal
+            visible={showFilterModal}
+            onClose={() => setShowFilterModal(false)}
+            onApply={handleApplyFilter}
+            setProducts={setProducts}        // Truyền setProducts
+            originalProducts={originalProducts}  // Truyền originalProducts
+          />
+
 
       <TouchableOpacity className="rounded bg-green-500 px-3 py-2">
         <Image source={list} className="h-5 w-5" />
@@ -194,12 +192,11 @@ const UserHeader: React.FC<UserHeaderProps> = ({ products, setProducts }) => {
         visible={showAddUserModal}
         onClose={() => setShowAddUserModal(false)}
         onAddUser={(newUser) => {
-          setProducts((prev) => {
-            const updated = [...prev, newUser];
-            setOriginalProducts(updated); // cập nhật bản gốc luôn
-            return updated;
-          });
+          console.log('👤 Người dùng mới được thêm:', newUser);
+          setProducts(prev => [...prev, newUser]);
+          setOriginalProducts(prev => [...prev, newUser]);
         }}
+        reloadCustomers={reloadCustomers}  
       />
     </Block>
   );

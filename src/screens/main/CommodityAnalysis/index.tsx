@@ -1,38 +1,87 @@
 import React, { useState } from 'react';
 import { ScrollView } from 'react-native';
-import CommodityAnalysisHeader from './components/CommodityAnalysisHeader';
-import CommodityByProductTable from './components/CommodityByDateTable';
-import CommodityReportTemplate from './components/CommodityReportTemplate';
-import ExportCommodityPDFButton from './components/ExportCommodityPDFButton';
+import { Block } from '@components/base/Block';
+import { Text } from '@components/base/Text';
+import EndOfDayReportTable from './components/CommodityByDateTable'; 
+import CommodityByDateGiaTriKho from './components/CommodityByDateGiaTriKho';
+import CommodityByDateLoiNhuan from './components/CommodityByDateLoiNhuan';
+import CommodityByDateXuatNhapTon from './components/CommodityByDateXuatNhapTon';
+import CommodityByDateXuatNhapTonChiTiet from './components/CommodityByDateXuatNhapTonChiTiet';
+import EndOfDayReportTemplate from './components/CommodityReportTemplate';
+import ExportPDFButton from './components/ExportCommodityPDFButton';
+import EndOfDayReportFilter from './components/CommodityModeFilter';
 
-const CommodityAnalysis = () => {
+const EndOfDayReportScreen = () => {
+  const [showFilter, setShowFilter] = useState(false); 
+  const [selectedInterest, setSelectedInterest] = useState('Bán hàng'); 
   const [tableData, setTableData] = useState<any[]>([]);
-  const [selectedProduct, setSelectedProduct] = useState<any>(null); 
+  
   const reportInfo = {
-    createdAt: '01/05/2025',
-    fromDate: '29/04/2025',
-    toDate: '01/05/2025',
-    branch: 'THUẬN TÍN',
+    createdAt: '',
+    saleDate: '',
+    paymentDate: '',
+    branch: 'THUAN TIN',
+  };
+
+  // Hàm render báo cáo dựa trên mối quan tâm đã chọn
+  const renderReportPage = () => {
+    switch (selectedInterest) {
+      case 'Bán hàng':
+        return <EndOfDayReportTable onDataChange={setTableData} />;
+      case 'Lợi nhuận':
+        return <CommodityByDateLoiNhuan onDataChange={setTableData} />;
+      case 'Giá trị kho':
+        return <CommodityByDateGiaTriKho onDataChange={setTableData} />;
+      case 'Xuất nhập tồn':
+        return <CommodityByDateXuatNhapTon onDataChange={setTableData} />;
+      case 'Xuất nhập tồn chi tiết':
+        return <CommodityByDateXuatNhapTonChiTiet onDataChange={setTableData} />;
+      default:
+        return null;
+    }
   };
 
   return (
-    <ScrollView className="bg-gray-100">
-      <CommodityAnalysisHeader />
+    <Block className="flex-1 bg-white">
+      {/* Header */}
+      <Block className="flex-row items-center justify-between p-4 border-b border-gray-200">
+        <Text className="text-lg font-bold">Báo cáo Cuối Ngày</Text>
+        <Text
+          className="text-primary text-sm"
+          onPress={() => setShowFilter(true)} 
+        >
+          Bộ lọc
+        </Text>
+      </Block>
 
-      <CommodityReportTemplate info={reportInfo}>
-        <CommodityByProductTable
-          onDataChange={(data) => setTableData(data)}
-          onStateChange={({ selectedProduct }) => setSelectedProduct(selectedProduct)}
+      {/* Bộ lọc */}
+      {showFilter && (
+        <EndOfDayReportFilter
+          visible={showFilter}
+          onClose={() => setShowFilter(false)} 
+          onSubmit={(values) => {
+            console.log('Filter applied with:', values);
+            setSelectedInterest(values.interest);
+            setShowFilter(false); 
+          }}
         />
-      </CommodityReportTemplate>
+      )}
 
-      <ExportCommodityPDFButton
-        data={tableData}
+      {/* Nội dung */}
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <EndOfDayReportTemplate reportInfo={reportInfo}>
+          {renderReportPage()}
+        </EndOfDayReportTemplate>
+      </ScrollView>
+
+      {/* Nút xuất PDF chỉ xuất dữ liệu của trang hiện tại */}
+      <ExportPDFButton
         reportInfo={reportInfo}
-        selectedProduct={selectedProduct} 
+        tableData={tableData}  // Truyền dữ liệu của báo cáo hiện tại (dựa trên mối quan tâm)
+        selectedInterest={selectedInterest} // Thêm selectedInterest vào đây
       />
-    </ScrollView>
+    </Block>
   );
 };
 
-export default CommodityAnalysis;
+export default EndOfDayReportScreen;
