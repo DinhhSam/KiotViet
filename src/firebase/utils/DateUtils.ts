@@ -5,11 +5,13 @@ interface DateRange {
   endDate: Date;
 }
 
-export const calculateDateRange = (timeFilter: TimeFilter, currentDate: Date = new Date()): DateRange => {
+export const calculateDateRange = (
+  timeFilter: TimeFilter,
+  currentDate: Date = new Date()
+): DateRange => {
   const startDate = new Date(currentDate);
   const endDate = new Date(currentDate);
 
-  // Đặt múi giờ về UTC để tránh lệch
   startDate.setUTCHours(0, 0, 0, 0);
   endDate.setUTCHours(23, 59, 59, 999);
 
@@ -31,7 +33,7 @@ export const calculateDateRange = (timeFilter: TimeFilter, currentDate: Date = n
       break;
 
     case TimeFilter.THIS_WEEK:
-      const dayOfWeek = startDate.getUTCDay(); // 0 (Chủ nhật) -> 6 (Thứ 7)
+      const dayOfWeek = startDate.getUTCDay();
       const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
       startDate.setUTCDate(startDate.getUTCDate() - daysToMonday);
       endDate.setUTCDate(startDate.getUTCDate() + 6);
@@ -54,7 +56,9 @@ export const calculateDateRange = (timeFilter: TimeFilter, currentDate: Date = n
       startDate.setUTCMonth(startDate.getUTCMonth() - 1);
       startDate.setUTCDate(1);
       endDate.setUTCMonth(endDate.getUTCMonth() - 1);
-      endDate.setUTCDate(new Date(endDate.getUTCFullYear(), endDate.getUTCMonth() + 1, 0).getUTCDate());
+      endDate.setUTCDate(
+        new Date(endDate.getUTCFullYear(), endDate.getUTCMonth() + 1, 0).getUTCDate()
+      );
       break;
 
     case TimeFilter.THIS_QUARTER:
@@ -77,7 +81,7 @@ export const calculateDateRange = (timeFilter: TimeFilter, currentDate: Date = n
       break;
 
     case TimeFilter.THIS_YEAR:
-      startDate.setUTCMonth(0);
+startDate.setUTCMonth(0);
       startDate.setUTCDate(1);
       break;
 
@@ -98,7 +102,9 @@ export const calculateDateRange = (timeFilter: TimeFilter, currentDate: Date = n
         startDate.setUTCMonth(startDate.getUTCMonth() - 1);
         startDate.setUTCDate(1);
         endDate.setUTCMonth(endDate.getUTCMonth() - 1);
-        endDate.setUTCDate(new Date(endDate.getUTCFullYear(), endDate.getUTCMonth() + 1, 0).getUTCDate());
+        endDate.setUTCDate(
+          new Date(endDate.getUTCFullYear(), endDate.getUTCMonth() + 1, 0).getUTCDate()
+        );
       }
       break;
 
