@@ -3,6 +3,7 @@ import { Product } from 'firebase/types';
 import { ChannelSales } from 'firebase/types/channelSales';
 import { Receipt, ReturnReceipt, ReceiptStatus, ReceiptItem } from 'firebase/types/receipt';
 
+import CustomerService from './customerService';
 import COLLECTIONS from '../collectionNames';
 
 class ReceiptService {
@@ -218,7 +219,13 @@ class ReceiptService {
           updatedAt: firestore.FieldValue.serverTimestamp(),
         });
       });
-
+      await CustomerService.updateCustomerPurchases(
+        receiptData.customerId!,
+        receiptData.paymentInfo?.total!,
+        true,
+        receiptData.updatedBy!,
+        receiptData.branchId!
+      );
       return 'Trả đơn hàng thành công';
     } catch (error) {
       console.error('Receipt Service - returnReceipt:', error);

@@ -1,4 +1,3 @@
-import { Timestamp } from 'firebase/firestore';
 import { getCollection, getDocumentById, queryCollectionWithPagination } from 'firebase/service/firestoreService';
 import { Customer, CustomerGroup } from 'firebase/types/customer';
 import { DiscountType, Receipt, ReturnReceipt } from 'firebase/types/receipt';
@@ -13,7 +12,7 @@ import {
 } from './type';
 import { TimeFilter } from 'firebase/utils/FillterTimer';
 import { calculateDateRange } from 'firebase/utils/DateUtils';
-import { FirebaseFirestoreTypes, orderBy } from '@react-native-firebase/firestore';
+import { FirebaseFirestoreTypes, orderBy, Timestamp } from '@react-native-firebase/firestore';
 import { Product } from 'firebase/types';
 
 class CustomerReportService {

@@ -12,6 +12,7 @@ export const calculateDateRange = (timeFilter: TimeFilter, currentDate: Date = n
   switch (timeFilter) {
     case TimeFilter.TODAY:
       startDate.setHours(0, 0, 0, 0);
+      endDate.setHours(23, 59, 59, 999);
       break;
 
     case TimeFilter.YESTERDAY:

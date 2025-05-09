@@ -12,7 +12,10 @@ import { serverTimestamp } from 'firebase/firestore';
 import { AppError } from 'firebase/exceptions/customException';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
 import { uploadFileToCloudinary } from './cloudinary/upload';
-import { Employee, EmployeeFilter } from 'firebase/types/employee';
+import { Employee, EmployeeFilter, fieldMap } from 'firebase/types/employee';
+import * as XLSX from 'xlsx';
+import RNFS from 'react-native-fs';
+import firestore from '@react-native-firebase/firestore';
 
 class EmployeeService {
   // Tạo mã nhân viên tự động
@@ -644,6 +647,48 @@ class EmployeeService {
       throw error;
     }
   }
+  
+  // Import nhân viên từ file Excel
+  async importEmployeesFromExcel(filePath: string, branchId: string): Promise<void> {
+    try {
+      const fileContent = await RNFS.readFile(filePath, 'base64');
+      const workbook = XLSX.read(fileContent, { type: 'base64' });
+  
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rawData = XLSX.utils.sheet_to_json<Record<string, any>>(sheet);
+  
+      for (const row of rawData) {
+        const employee: Partial<Employee> = {
+          id: firestore().collection('employees').doc().id,
+          createdAt: firestore.FieldValue.serverTimestamp(),
+          updatedAt: firestore.FieldValue.serverTimestamp(),
+        };
+  
+        for (const [vnKey, value] of Object.entries(row)) {
+          const enKey = fieldMap[vnKey.trim()];
+          if (!enKey) continue;
+  
+          if (enKey === 'workingBranches' && typeof value === 'string') {
+            employee[enKey] = value.split(',').map((s) => s.trim());
+          } else if (enKey === 'status') {
+            employee[enKey] = value === 'true' || value === 'Đang làm' || value === true;
+          } else {
+            employee[enKey] = value;
+          }
+        }
+  
+        await firestore()
+          .collection('employees')
+          .doc(branchId)
+          .collection('employees')
+          .doc(employee.id!)
+          .set(employee);
+      }
+    } catch (error) {
+      console.error('Lỗi import:', error);
+    }
+  }
+  
 }
 
 export default new EmployeeService();
