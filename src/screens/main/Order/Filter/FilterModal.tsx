@@ -26,7 +26,8 @@ interface Filters {
   selectedSource: string;
   selectedSales: string;
   selectedBrand: string;
-  selectedPaymentMethod: string; // Thêm trường Phương thức thanh toán
+  selectedPaymentMethod: string;
+  selectedPriceList: string;
 }
 
 const FilterModal = ({
@@ -36,9 +37,9 @@ const FilterModal = ({
 }: {
   visible: boolean;
   onClose: () => void;
-  onApplyFilters: (filters: Filters) => void;
+  onApplyFilters: (filters: Partial<Filters>) => void;
 }) => {
-  const [selectedType, setSelectedType] = useState<string>('Hàng hóa');
+  const [selectedType, setSelectedType] = useState<string>('Tất cả');
   const [selectedStock, setSelectedStock] = useState<string>('Tất cả');
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [selectedDirectSale, setSelectedDirectSale] = useState<string>('Tất cả');
@@ -69,12 +70,12 @@ const FilterModal = ({
   // State cho "Người tạo"
   const [selectedSource, setSelectedSource] = useState<string>('Chọn người tạo');
   const [showSourceOptions, setShowSourceOptions] = useState(false);
-  const sourceOptions = ['Thanh Trung', 'ĐẠI LÝ BẢ THƯ'];
+  const sourceOptions = ['NV000003', 'NV000005', 'NV000004'];
 
   // State cho "Người bán"
   const [selectedSales, setSelectedSales] = useState<string>('Chọn người bán');
   const [showSaleOptions, setShowSaleOptions] = useState(false);
-  const saleOptions = ['Thanh Trung', 'ĐẠI LÝ BẢ THƯ'];
+  const saleOptions = ['NV000003', 'NV000005', 'NV000004'];
 
   // State cho "Kênh bán"
   const [selectedBrand, setSelectedBrand] = useState<string>('Chọn kênh bán');
@@ -83,17 +84,17 @@ const FilterModal = ({
 
   // State cho "Phương thức thanh toán"
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(
-    'Chọn phương thức chuyển khoản'
+    'Chọn phương thức thanh toán'
   );
   const [showPaymentMethodOptions, setShowPaymentMethodOptions] = useState(false);
   const paymentMethodOptions = ['Tiền mặt', 'Thẻ', 'Chuyển khoản', 'Ví'];
 
-  // State cho "bảng giá"
-  const [selectedPriceList, setSelectedPriceList] = useState<string>('Chọn bảng giá');
+  // State cho "Nguồn tạo"
+  const [selectedPriceList, setSelectedPriceList] = useState<string>('Chọn nguồn tạo');
   const [showPriceListOptions, setShowPriceListOptions] = useState(false);
-  const PriceListOptions = ['Chọn bảng giá'];
+  const PriceListOptions = ['NV000003', 'NV000005', 'NV000004'];
 
-  const typeOptions = ['Hoàn thành', 'Đã huỷ'];
+  const typeOptions = ['Tất cả', 'Hoàn thành', 'Đã hủy'];
 
   const timeOptions = [
     { label: 'Hôm nay', group: 'Theo ngày' },
@@ -114,7 +115,149 @@ const FilterModal = ({
     { label: 'Toàn thời gian', group: 'Theo năm' },
   ];
 
+  // Hàm tính toán khoảng thời gian dựa trên lựa chọn
+  const calculateDateRange = (preset: string): { from: Date | null; to: Date | null } => {
+    const now = new Date();
+    let from: Date | null = null;
+    let to: Date | null = now;
+
+    switch (preset) {
+      case 'Hôm nay':
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        break;
+      case 'Hôm qua':
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+        to = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+        break;
+      case 'Tuần này':
+        const firstDayOfWeek = now.getDate() - now.getDay();
+        from = new Date(now.getFullYear(), now.getMonth(), firstDayOfWeek);
+        break;
+      case 'Tuần trước':
+        const firstDayOfLastWeek = now.getDate() - now.getDay() - 7;
+        from = new Date(now.getFullYear(), now.getMonth(), firstDayOfLastWeek);
+        to = new Date(now.getFullYear(), now.getMonth(), firstDayOfLastWeek + 6);
+        break;
+      case '7 ngày qua':
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+        break;
+      case 'Tháng này':
+        from = new Date(now.getFullYear(), now.getMonth(), 1);
+        break;
+      case 'Tháng trước':
+        from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        to = new Date(now.getFullYear(), now.getMonth(), 0);
+        break;
+      case '30 ngày qua':
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
+        break;
+      case 'Quý này':
+        const quarter = Math.floor(now.getMonth() / 3);
+        from = new Date(now.getFullYear(), quarter * 3, 1);
+        break;
+      case 'Quý Trước':
+        const lastQuarter = Math.floor(now.getMonth() / 3) - 1;
+        from = new Date(now.getFullYear(), lastQuarter * 3, 1);
+        to = new Date(now.getFullYear(), (lastQuarter + 1) * 3, 0);
+        break;
+      case 'Năm nay':
+        from = new Date(now.getFullYear(), 0, 1);
+        break;
+      case 'Năm trước':
+        from = new Date(now.getFullYear() - 1, 0, 1);
+        to = new Date(now.getFullYear() - 1, 11, 31);
+        break;
+      case 'Toàn thời gian':
+        from = null;
+        to = null;
+        break;
+      default:
+        from = null;
+        to = null;
+    }
+    return { from, to };
+  };
+
   const handleApplyFilters = () => {
+    // Ánh xạ các giá trị từ UI sang định dạng Firestore
+    let status: string | undefined;
+    if (selectedType === 'Hoàn thành') {
+      status = 'paid';
+    } else if (selectedType === 'Đã hủy') {
+      status = 'CANCELLED';
+    } else {
+      status = undefined;
+    }
+
+    let chanelId: string | undefined;
+    switch (selectedBrand) {
+      case 'Bán trực tiếp':
+        chanelId = 'CHANNEL_DIRECT';
+        break;
+      case 'Facebook':
+      case 'Instagram':
+      case 'Khác':
+        chanelId = 'CHANNEL_ONLINE';
+        break;
+      default:
+        chanelId = undefined;
+    }
+
+    let paymentMethod: string | undefined;
+    switch (selectedPaymentMethod) {
+      case 'Tiền mặt':
+        paymentMethod = 'cash';
+        break;
+      case 'Thẻ':
+        paymentMethod = 'card';
+        break;
+      case 'Chuyển khoản':
+        paymentMethod = 'transfer';
+        break;
+      case 'Ví':
+        paymentMethod = 'wallet';
+        break;
+      default:
+        paymentMethod = undefined;
+    }
+
+    // Xử lý khoảng thời gian
+    let finalFromDate: Date | null = createdFromDate;
+    let finalToDate: Date | null = createdToDate;
+    if (selectedCreatedTime === 'Toàn thời gian' && selectedPresetTime !== 'Toàn thời gian') {
+      const { from, to } = calculateDateRange(selectedPresetTime);
+      finalFromDate = from;
+      finalToDate = to;
+    }
+
+    // Gửi bộ lọc lên component cha
+    onApplyFilters({
+      createdFromDate: finalFromDate,
+      createdToDate: finalToDate,
+      selectedType,
+      selectedStock,
+      selectedBrands,
+      selectedDirectSale,
+      selectedCreatedTime,
+      selectedPresetTime,
+      selectedOutOfStockTimeMode,
+      selectedPresetOutOfStockTime,
+      outOfStockFromDate,
+      outOfStockToDate,
+      selectedSalesChannel,
+      selectedDisplayOption,
+      selectedSource,
+      selectedSales,
+      selectedBrand,
+      selectedPaymentMethod,
+      selectedPriceList,
+      status,
+      createdBy: selectedSource === 'Chọn người tạo' ? undefined : selectedSource,
+      staffId: selectedSales === 'Chọn người bán' ? undefined : selectedSales,
+      chanelId,
+      paymentMethod,
+    });
+
     onClose();
   };
 
@@ -306,14 +449,14 @@ const FilterModal = ({
                 </Block>
               </Block>
 
-              {/* người tạo */}
+              {/* Người tạo */}
               <Block className="mb-6">
                 <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
                   Người tạo
                 </Text>
                 <TouchableOpacity
                   onPress={() => setShowSourceOptions(!showSourceOptions)}
-                  className=" flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
+                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
                   <Text type="medium12" className="text-sm text-gray-800">
                     {selectedSource}
                   </Text>
@@ -439,7 +582,7 @@ const FilterModal = ({
                 )}
               </Block>
 
-              {/* bảng gia */}
+              {/* Nguồn tạo */}
               <Block className="mb-6">
                 <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
                   Nguồn tạo

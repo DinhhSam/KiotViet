@@ -1,43 +1,15 @@
-import React, { useState, useMemo } from 'react';
-import { Block, Table } from '@components';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Block, Text } from '@components';
+import { Table } from '@components';
 import { TableColumns } from './components/colums';
 import ProductHeader from './components/ProductHeader';
 import ProductDetail from './components/renderRowDetail';
-
-// Hàm tạo dữ liệu đơn hàng mẫu
-const generateOrders = (count: number) => {
-  const orders = [];
-  for (let i = 100; i <= count; i++) {
-    orders.push({
-      id: `HD2450${i}`,
-      time: `15/03/2025 15:${i < 10 ? '0' + i : i}`,
-      customer: `KH00500${i} - Hoa Long Chu The Sinh`,
-      paymentMethod: 'Bằng giá chung',
-      orderCode: '',
-      status: 'Hoàn thành',
-      branch: 'THANH TRUNG',
-      seller: 'Thanh Trung',
-      creator: 'Thanh Trung',
-      channel: 'Bán trực tiếp',
-      // Thêm các trường mới
-      products: [
-        { id: 'SP125115164', name: 'VUA DIET NHEN EXATIN 15SC 240ML', quantity: 2 },
-        { id: 'SP003984', name: 'AKULAGOLD 260EW 450ML NAKA', quantity: 2 },
-      ],
-      totalQuantity: 4,
-      totalAmount: 550000,
-      discount: 0,
-      amountDue: 550000,
-      amountPaid: 550000,
-    });
-  }
-  return orders;
-};
-
-// Tạo orders ban đầu với 881 đơn hàng (như trong hình)
-let initialOrders = generateOrders(881);
+import ReceiptService from 'firebase/service/receiptService';
+import { useAppSelector } from '@hooks';
 
 export const Order = () => {
+  const authState = useAppSelector((state) => state.root?.auth);
+  const branchId = authState?.user?.branch;
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [sortState, setSortState] = useState({
@@ -46,7 +18,50 @@ export const Order = () => {
     customer: 'none',
     status: 'none',
   });
-  const [orders, setOrders] = useState(initialOrders);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchOrders = async () => {
+      if (!branchId) {
+        setError('Không tìm thấy branchId trong thông tin người dùng');
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const data = await ReceiptService.getAllReceipts(branchId);
+        console.log('Dữ liệu từ getAllReceipts:', JSON.stringify(data, null, 2));
+
+        // Ánh xạ dữ liệu từ BE, giữ nguyên cấu trúc cần thiết
+        const mappedOrders = data.map((receipt) => ({
+          id: receipt.id || 'N/A',
+          time: receipt.createdAt ? new Date(receipt.createdAt.toDate()).toLocaleString() : 'N/A',
+          customer: receipt.customerId || 'Khách hàng không xác định', // Hiển thị customerId
+          status: receipt.status || 'Không xác định',
+          branchId: receipt.branchId || 'Không xác định',
+          staffId: receipt.staffId || 'Không xác định',
+          chanelId: receipt.chanelId || 'Không xác định',
+          paymentInfo: receipt.paymentInfo || {},
+          noted: receipt.noted || '',
+          createdAt: receipt.createdAt,
+          updatedAt: receipt.updatedAt,
+          returnedAt: receipt.returnedAt,
+          items: receipt.items || [], // Truyền nguyên items
+        }));
+
+        setOrders(mappedOrders);
+      } catch (err) {
+        setError('Lỗi khi lấy dữ liệu hóa đơn: ' + (err as Error).message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchOrders();
+  }, [branchId]);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
@@ -74,7 +89,7 @@ export const Order = () => {
     if (sortState.status === 'asc') {
       updatedOrders.sort((a, b) => a.status.localeCompare(b.status));
     } else if (sortState.status === 'desc') {
-      updatedOrders.sort((a, b) => b.status.localeCompare(b.status));
+      updatedOrders.sort((a, b) => b.status.localeCompare(a.status));
     } else if (sortState.status === 'favoritesFirst') {
       updatedOrders.sort((a, b) => {
         const aIsFavorite = favorites.includes(a.id) ? -1 : 1;
@@ -86,7 +101,7 @@ export const Order = () => {
     if (sortState.id === 'asc') {
       updatedOrders.sort((a, b) => a.id.localeCompare(b.id));
     } else if (sortState.id === 'desc') {
-      updatedOrders.sort((a, b) => b.id.localeCompare(b.id));
+      updatedOrders.sort((a, b) => b.id.localeCompare(a.id));
     }
 
     if (sortState.time === 'asc') {
@@ -98,7 +113,7 @@ export const Order = () => {
     if (sortState.customer === 'asc') {
       updatedOrders.sort((a, b) => a.customer.localeCompare(b.customer));
     } else if (sortState.customer === 'desc') {
-      updatedOrders.sort((a, b) => b.customer.localeCompare(b.customer));
+      updatedOrders.sort((a, b) => b.customer.localeCompare(a.customer));
     }
 
     return updatedOrders;
@@ -117,6 +132,34 @@ export const Order = () => {
   const renderRowDetail = (row: any) => {
     return <ProductDetail row={row} />;
   };
+
+  if (loading) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14">Đang tải dữ liệu...</Text>
+      </Block>
+    );
+  }
+
+  if (error) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14" className="text-red-500">
+          {error}
+        </Text>
+      </Block>
+    );
+  }
+
+  if (sortedOrders.length === 0) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14" className="text-gray-600">
+          Không có dữ liệu hóa đơn để hiển thị.
+        </Text>
+      </Block>
+    );
+  }
 
   return (
     <Block className="flex-1 bg-white">

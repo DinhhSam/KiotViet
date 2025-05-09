@@ -1,57 +1,113 @@
-import React, { useState, useMemo } from 'react';
-import { Block } from '@components/base/Block';
+import React, { useState, useEffect, useMemo } from 'react';
 import { TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Feather from '@expo/vector-icons/Feather';
 import { InventoryColumns } from './componets/colums';
 import { Table, Text } from '@components';
+import { Block } from '@components/base/Block';
 import Header from './componets/Header';
+import InventoryService from 'firebase/service/inventoryService';
+import { useAppSelector } from '@hooks';
+import {
+  InventoryTransactionType,
+  InventoryTransaction,
+} from 'firebase/types/inventory-transactions.ts';
 
-// Hàm tạo dữ liệu mẫu
-const generateInventoryData = (count: number) => {
-  const inventories = [];
-  const statuses = ['Đã cân bằng kho', 'Đang xử lý', 'Hủy bỏ'];
-  for (let i = 1; i <= count; i++) {
-    inventories.push({
-      id: `INV${String(i).padStart(3, '0')}`,
-      inventoryCode: `KK${String(i).padStart(3, '0')}`,
-      time: `08/05/2023 15:${String(i % 60).padStart(2, '0')}`,
-      balanceDate: `08/05/2023 15:${String(i % 60).padStart(2, '0')}`,
-      actualQuantity: 100 + i * 10,
-      totalDifference: (i % 2 === 0 ? 1 : -1) * (i * 5),
-      increaseDifference: i % 3 === 0 ? i * 2 : 0,
-      decreaseDifference: i % 3 === 1 ? i * 3 : 0,
-      note: `Ghi chú kiểm kho ${i}`,
-      status: statuses[i % statuses.length],
-      creator: 'Thanh Trung',
-      balancer: 'Thanh Trung',
-      productCode: `SP${String(i).padStart(6, '0')}`,
-      productName: `VỈ LƯỢNG MICROFEL COMPLEX ${i}KG`,
-      stockQuantity: 0,
-      totalDifferenceValue: (i % 2 === 0 ? 1 : -1) * (i * 100000),
-    });
-  }
-  return inventories;
+interface InfoRowProps {
+  label: string;
+  value: any;
+}
+
+const InfoRow = ({ label, value }: InfoRowProps) => {
+  const formatValue = (val: any) => {
+    console.log('Đang định dạng giá trị:', { label, value: val });
+    if (val === null || val === undefined) return '--';
+    if (val instanceof Date) {
+      return val.toLocaleString();
+    }
+    if (typeof val === 'object') {
+      if ('current' in val) {
+        return JSON.stringify(val);
+      }
+      if ('name' in val) {
+        return val.name || '--';
+      }
+      return JSON.stringify(val);
+    }
+    if (typeof val === 'string' && val === '') return '--';
+    if (typeof val === 'number') return val.toLocaleString();
+    return val.toString();
+  };
+
+  return (
+    <Block className="mb-2 flex-row justify-between">
+      <Text type="regular14" className="text-gray-600">
+        {label}
+      </Text>
+      <Text type="regular14" className="text-gray-800">
+        {formatValue(value)}
+      </Text>
+    </Block>
+  );
 };
 
-// Dữ liệu mẫu
-const initialInventoryData = generateInventoryData(1000);
-
 export const CheckInventory = () => {
+  const authState = useAppSelector((state) => state.root?.auth);
+  const branchId = authState?.user?.branch;
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [sortState, setSortState] = useState({
-    inventoryCode: 'none',
-    time: 'none',
-    balanceDate: 'none',
-    actualQuantity: 'none',
-    totalDifference: 'none',
-    increaseDifference: 'none',
-    decreaseDifference: 'none',
+    id: 'none',
+    stockBefore: 'none',
+    stockAfter: 'none',
+    discrepancy: 'none',
     star: 'none',
   });
-  const [inventories, setInventories] = useState(initialInventoryData);
+  const [inventories, setInventories] = useState<InventoryTransaction[]>([]);
+  const [filteredInventories, setFilteredInventories] = useState<InventoryTransaction[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchInventoryData = async () => {
+      if (!branchId) {
+        setError('Không tìm thấy branchId trong thông tin người dùng');
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const { data } = await InventoryService.getStockCheckTransactions(branchId);
+        console.log('Dữ liệu từ getStockCheckTransactions:', data);
+        if (!data || !Array.isArray(data)) {
+          throw new Error('Dữ liệu trả về không hợp lệ');
+        }
+        const processedData = data.map((item) => ({
+          ...item,
+          createdAt: item.createdAt?.toDate ? item.createdAt.toDate() : new Date(),
+          updatedAt: item.updatedAt?.toDate ? item.updatedAt.toDate() : new Date(),
+        }));
+        setInventories(processedData);
+        setFilteredInventories(processedData);
+      } catch (err) {
+        setError('Lỗi khi lấy dữ liệu kiểm kho: ' + (err as Error).message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchInventoryData();
+  }, [branchId]);
+
+  const handleApplyFilters = (filteredData: InventoryTransaction[]) => {
+    if (filteredData && filteredData.length > 0) {
+      setFilteredInventories(filteredData);
+    } else {
+      setFilteredInventories([]); // Đặt thành mảng rỗng để bảng hiển thị trắng
+    }
+  };
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
@@ -62,36 +118,25 @@ export const CheckInventory = () => {
   };
 
   const handleSort = (
-    column:
-      | 'inventoryCode'
-      | 'time'
-      | 'balanceDate'
-      | 'actualQuantity'
-      | 'totalDifference'
-      | 'increaseDifference'
-      | 'decreaseDifference'
-      | 'star',
+    column: 'id' | 'stockBefore' | 'stockAfter' | 'discrepancy' | 'star',
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => {
     setSortState((prev) => ({
-      inventoryCode: column === 'inventoryCode' ? mode : 'none',
-      time: column === 'time' ? mode : 'none',
-      balanceDate: column === 'balanceDate' ? mode : 'none',
-      actualQuantity: column === 'actualQuantity' ? mode : 'none',
-      totalDifference: column === 'totalDifference' ? mode : 'none',
-      increaseDifference: column === 'increaseDifference' ? mode : 'none',
-      decreaseDifference: column === 'decreaseDifference' ? mode : 'none',
+      id: column === 'id' ? mode : 'none',
+      stockBefore: column === 'stockBefore' ? mode : 'none',
+      stockAfter: column === 'stockAfter' ? mode : 'none',
+      discrepancy: column === 'discrepancy' ? mode : 'none',
       star: column === 'star' ? mode : 'none',
     }));
   };
 
   const sortedInventories = useMemo(() => {
-    let updatedInventories = [...inventories];
+    let updatedInventories = [...filteredInventories];
 
     if (sortState.star === 'asc') {
-      updatedInventories.sort((a, b) => a.inventoryCode.localeCompare(b.inventoryCode));
+      updatedInventories.sort((a, b) => a.id.localeCompare(b.id));
     } else if (sortState.star === 'desc') {
-      updatedInventories.sort((a, b) => b.inventoryCode.localeCompare(a.inventoryCode));
+      updatedInventories.sort((a, b) => b.id.localeCompare(a.id));
     } else if (sortState.star === 'favoritesFirst') {
       updatedInventories.sort((a, b) => {
         const aIsFavorite = favorites.includes(a.id) ? -1 : 1;
@@ -100,50 +145,32 @@ export const CheckInventory = () => {
       });
     }
 
-    if (sortState.inventoryCode === 'asc') {
-      updatedInventories.sort((a, b) => a.inventoryCode.localeCompare(b.inventoryCode));
-    } else if (sortState.inventoryCode === 'desc') {
-      updatedInventories.sort((a, b) => b.inventoryCode.localeCompare(a.inventoryCode));
+    if (sortState.id === 'asc') {
+      updatedInventories.sort((a, b) => a.id.localeCompare(b.id));
+    } else if (sortState.id === 'desc') {
+      updatedInventories.sort((a, b) => b.id.localeCompare(a.id));
     }
 
-    if (sortState.time === 'asc') {
-      updatedInventories.sort((a, b) => a.time.localeCompare(b.time));
-    } else if (sortState.time === 'desc') {
-      updatedInventories.sort((a, b) => b.time.localeCompare(a.time));
+    if (sortState.stockBefore === 'asc') {
+      updatedInventories.sort((a, b) => (a.stockBefore || 0) - (b.stockBefore || 0));
+    } else if (sortState.stockBefore === 'desc') {
+      updatedInventories.sort((a, b) => (b.stockBefore || 0) - (a.stockBefore || 0));
     }
 
-    if (sortState.balanceDate === 'asc') {
-      updatedInventories.sort((a, b) => a.balanceDate.localeCompare(b.balanceDate));
-    } else if (sortState.balanceDate === 'desc') {
-      updatedInventories.sort((a, b) => b.balanceDate.localeCompare(a.balanceDate));
+    if (sortState.stockAfter === 'asc') {
+      updatedInventories.sort((a, b) => (a.stockAfter || 0) - (b.stockAfter || 0));
+    } else if (sortState.stockAfter === 'desc') {
+      updatedInventories.sort((a, b) => (b.stockAfter || 0) - (a.stockAfter || 0));
     }
 
-    if (sortState.actualQuantity === 'desc') {
-      updatedInventories.sort((a, b) => b.actualQuantity - a.actualQuantity);
-    } else if (sortState.actualQuantity === 'asc') {
-      updatedInventories.sort((a, b) => a.actualQuantity - b.actualQuantity);
-    }
-
-    if (sortState.totalDifference === 'desc') {
-      updatedInventories.sort((a, b) => b.totalDifference - a.totalDifference);
-    } else if (sortState.totalDifference === 'asc') {
-      updatedInventories.sort((a, b) => a.totalDifference - b.totalDifference);
-    }
-
-    if (sortState.increaseDifference === 'desc') {
-      updatedInventories.sort((a, b) => b.increaseDifference - a.increaseDifference);
-    } else if (sortState.increaseDifference === 'asc') {
-      updatedInventories.sort((a, b) => a.increaseDifference - b.increaseDifference);
-    }
-
-    if (sortState.decreaseDifference === 'desc') {
-      updatedInventories.sort((a, b) => b.decreaseDifference - a.decreaseDifference);
-    } else if (sortState.decreaseDifference === 'asc') {
-      updatedInventories.sort((a, b) => a.decreaseDifference - b.decreaseDifference);
+    if (sortState.discrepancy === 'asc') {
+      updatedInventories.sort((a, b) => (a.discrepancy || 0) - (b.discrepancy || 0));
+    } else if (sortState.discrepancy === 'desc') {
+      updatedInventories.sort((a, b) => (b.discrepancy || 0) - (a.discrepancy || 0));
     }
 
     return updatedInventories;
-  }, [sortState, inventories, favorites]);
+  }, [sortState, filteredInventories, favorites]);
 
   const columns = InventoryColumns({
     inventories: sortedInventories,
@@ -155,7 +182,7 @@ export const CheckInventory = () => {
     sortState,
   });
 
-  const renderRowDetail = (row: any) => {
+  const renderRowDetail = (row: InventoryTransaction | null) => {
     if (!row) {
       return (
         <Block className="p-4">
@@ -166,208 +193,41 @@ export const CheckInventory = () => {
       );
     }
 
-    const handleSave = () => {
-      console.log(`Lưu phiếu kiểm kho: ${row.inventoryCode}`);
-    };
-
-    const handlePrint = () => {
-      console.log(`In phiếu kiểm kho: ${row.inventoryCode}`);
-    };
-
-    const handleCopy = () => {
-      console.log(`Sao chép phiếu kiểm kho: ${row.inventoryCode}`);
-    };
-
-    const handleCancel = () => {
-      console.log(`Hủy bỏ phiếu kiểm kho: ${row.inventoryCode}`);
-    };
+    const handleSave = () => console.log(`Lưu phiếu kiểm kho: ${row.id}`);
+    const handlePrint = () => console.log(`In phiếu kiểm kho: ${row.id}`);
+    const handleCopy = () => console.log(`Sao chép phiếu kiểm kho: ${row.id}`);
+    const handleCancel = () => console.log(`Hủy bỏ phiếu kiểm kho: ${row.id}`);
 
     return (
       <Block className="bg-white">
-        {/* Tiêu đề chính */}
         <Text type="bold12" className="mb-2 text-lg font-bold text-gray-800">
           Chi tiết kiểm kho
         </Text>
 
-        {/* Thông tin */}
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Thông tin
           </Text>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Mã kiểm kho:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {row.inventoryCode || 'N/A'}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Trạng thái:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {row.status || 'N/A'}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Thời gian:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {row.time || 'N/A'}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Người tạo:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {row.creator || 'N/A'}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Ngày cân bằng:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {row.balanceDate || 'N/A'}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Người cân bằng:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {row.balancer || 'N/A'}
-            </Text>
-          </Block>
+          <InfoRow label="Mã kiểm kho" value={row.id} />
+          <InfoRow label="Thời gian tạo" value={row.createdAt} />
+          <InfoRow label="Thời gian cập nhật" value={row.updatedAt} />
+          <InfoRow label="Chi nhánh" value={row.branchId} />
         </Block>
 
-        {/* Mã hàng */}
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Mã hàng
           </Text>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Mã hàng:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {row.productCode || 'N/A'}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Tên hàng:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {row.productName || 'N/A'}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Tồn kho:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {(row.stockQuantity !== undefined && row.stockQuantity !== null
-                ? row.stockQuantity
-                : 0
-              ).toLocaleString()}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-800">
-              Thực tế:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {(row.actualQuantity !== undefined && row.actualQuantity !== null
-                ? row.actualQuantity
-                : 0
-              ).toLocaleString()}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Số lượng lệch:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {(row.totalDifference !== undefined && row.totalDifference !== null
-                ? row.totalDifference
-                : 0
-              ).toLocaleString()}
-            </Text>
-          </Block>
+          <InfoRow label="Tồn trước" value={row.stockBefore} />
+          <InfoRow label="Thực tế" value={row.stockAfter} />
+          <InfoRow label="Chênh lệch" value={row.discrepancy} />
+          <InfoRow label="Chênh lệch tăng" value={(row as any).increaseDiscrepancy} />
+          <InfoRow label="Chênh lệch giảm" value={(row as any).decreaseDiscrepancy} />
+          <InfoRow label="Tổng giá trị thực tế" value={(row as any).totalActual} />
+          <InfoRow label="Lý do" value={row.reason} />
         </Block>
 
-        {/* Số lượng lệch */}
-        <Block className="mb-4">
-          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
-            Số lượng lệch
-          </Text>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Số lượng thực tế:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {(row.actualQuantity !== undefined && row.actualQuantity !== null
-                ? row.actualQuantity
-                : 0
-              ).toLocaleString()}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Số lượng lệch tăng:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {(row.increaseDifference !== undefined && row.increaseDifference !== null
-                ? row.increaseDifference
-                : 0
-              ).toLocaleString()}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Số lượng lệch giảm:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {(row.decreaseDifference !== undefined && row.decreaseDifference !== null
-                ? row.decreaseDifference
-                : 0
-              ).toLocaleString()}
-            </Text>
-          </Block>
-          <Block className="mb-2 flex-row justify-between">
-            <Text type="medium14" className="text-sm text-gray-600">
-              Số lượng chênh lệch:
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {(row.totalDifference !== undefined && row.totalDifference !== null
-                ? row.totalDifference
-                : 0
-              ).toLocaleString()}
-            </Text>
-          </Block>
-        </Block>
-
-        {/* Tổng chênh lệch tiền */}
-        <Block className="mb-4">
-          <Block className="flex-row justify-between">
-            <Text type="bold12" className="text-sm font-bold text-gray-700">
-              Tổng chênh lệch (%):
-            </Text>
-            <Text type="medium14" className="text-sm text-gray-800">
-              {(row.totalDifferenceValue !== undefined && row.totalDifferenceValue !== null
-                ? row.totalDifferenceValue
-                : 0
-              ).toLocaleString()}
-            </Text>
-          </Block>
-        </Block>
-
-        {/* Các nút hành động */}
-        <Block className="flex-row">
+        <Block className="flex-row justify-between">
           <TouchableOpacity
             onPress={handleSave}
             className="flex-row items-center rounded bg-green-500 px-4 py-2">
@@ -405,9 +265,42 @@ export const CheckInventory = () => {
     );
   };
 
+  if (loading) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14">Đang tải dữ liệu...</Text>
+      </Block>
+    );
+  }
+
+  if (error) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14" className="text-red-500">
+          {error}
+        </Text>
+      </Block>
+    );
+  }
+
+  if (inventories.length === 0) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14" className="text-gray-600">
+          Không có dữ liệu kiểm kho để hiển thị.
+        </Text>
+      </Block>
+    );
+  }
+
   return (
     <Block className="flex-1 bg-white">
-      <Header />
+      <Header
+        branchId={branchId || ''}
+        transactionType={InventoryTransactionType.CHECK}
+        onApplyFilters={handleApplyFilters}
+        inventories={inventories}
+      />
       <Table
         columns={columns}
         data={sortedInventories}

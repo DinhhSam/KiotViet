@@ -14,16 +14,19 @@ interface InfoRowProps {
 }
 
 const InfoRow = ({ label, value }: InfoRowProps) => {
-  // Chuyển đổi object thành string nếu cần
   const formatValue = (val: any) => {
+    console.log('Đang định dạng giá trị:', { label, value: val });
     if (val === null || val === undefined) return '--';
     if (typeof val === 'object') {
-      if ('name' in val) return val.name || '--';
-      if ('current' in val || 'minStock' in val || 'maxStock' in val) {
-        return JSON.stringify(val); // Hoặc format cụ thể hơn nếu cần
+      if ('current' in val) {
+        return JSON.stringify(val);
       }
-      return JSON.stringify(val); // Fallback để tránh crash
+      if ('name' in val) {
+        return val.name || '--';
+      }
+      return JSON.stringify(val);
     }
+    if (typeof val === 'string' && val === '') return '--';
     return val.toString();
   };
 
@@ -39,11 +42,37 @@ const InfoRow = ({ label, value }: InfoRowProps) => {
   );
 };
 
-const formatDate = (date?: Timestamp | Date) => {
-  if (!date) return '--';
-  return date instanceof Timestamp
-    ? date.toDate().toLocaleString()
-    : new Date(date).toLocaleString();
+const formatDate = (date?: Timestamp | Date | string | number) => {
+  console.log('Đang định dạng ngày:', date);
+  if (!date || date === '') {
+    console.warn('Ngày không tồn tại:', date);
+    return '--';
+  }
+  try {
+    let dateObj: Date;
+    if (date && typeof date === 'object' && 'seconds' in date && 'nanoseconds' in date) {
+      console.log('Xử lý như Timestamp:', date);
+      dateObj = new Date(date.seconds * 1000 + Math.floor(date.nanoseconds / 1000000));
+    } else if (date instanceof Date) {
+      dateObj = date;
+    } else if (typeof date === 'string' || typeof date === 'number') {
+      console.log('Chuyển chuỗi/số thành Date:', date);
+      dateObj = new Date(date);
+    } else {
+      console.warn('Định dạng ngày không hỗ trợ:', date);
+      return '--';
+    }
+    if (isNaN(dateObj.getTime())) {
+      console.warn('Ngày không hợp lệ sau chuyển đổi:', dateObj);
+      return '--';
+    }
+    const formattedDate = dateObj.toLocaleString();
+    console.log('Ngày đã định dạng:', formattedDate);
+    return formattedDate;
+  } catch (error) {
+    console.error('Lỗi định dạng ngày:', error, 'Giá trị:', date);
+    return '--';
+  }
 };
 
 const ProductDetail = ({ row }: { row: Product }) => {
@@ -54,7 +83,6 @@ const ProductDetail = ({ row }: { row: Product }) => {
   const handleCopy = () => Alert.alert('Sao chép', `Sao chép sản phẩm ${row.id}`);
   const handleCancel = () => Alert.alert('Hủy bỏ', `Hủy bỏ sản phẩm ${row.id}`);
 
-  // Log dữ liệu row để kiểm tra
   console.log('Dữ liệu sản phẩm row:', row);
 
   return (
@@ -63,20 +91,19 @@ const ProductDetail = ({ row }: { row: Product }) => {
         <Text type="bold16" className="mb-4">
           Chi tiết sản phẩm
         </Text>
-
         <InfoRow label="Mã sản phẩm" value={row.id} />
         <InfoRow label="Tên sản phẩm" value={row.name} />
         <InfoRow label="Loại sản phẩm" value={row.type} />
-        <InfoRow label="Nhóm hàng" value={row.group?.name} />
-        <InfoRow label="Thương hiệu" value={row.brand?.name} />
-        <InfoRow label="Vị trí" value={row.location?.name} />
+        <InfoRow label="Nhóm hàng" value={row.category} />
+        <InfoRow label="Thương hiệu" value={row.brand} />
+        <InfoRow label="Vị trí" value={row.locate} />
         <InfoRow label="Giá vốn" value={row.costPrice?.toLocaleString()} />
         <InfoRow label="Giá bán" value={row.sellingPrice?.toLocaleString()} />
         <InfoRow
           label="Hoa hồng"
           value={
-            row.commissionType && row.commissionValue
-              ? `${row.commissionValue}${row.commissionType === 'percentage' ? '%' : ''}`
+            row.commission?.value && row.commission?.type
+              ? `${row.commission.value}${row.commission.type === 'percentage' ? '%' : ''}`
               : '--'
           }
         />
@@ -84,33 +111,13 @@ const ProductDetail = ({ row }: { row: Product }) => {
         <InfoRow label="Tồn kho tối thiểu" value={row.inventory?.minStock} />
         <InfoRow label="Tồn kho tối đa" value={row.inventory?.maxStock} />
         <InfoRow label="Trọng lượng" value={row.weight} />
-        <InfoRow label="Mô tả" value={row.description} />
+        <InfoRow label="Mô tả: " value={row.notes?.description} />
+        <InfoRow label="Ghi chú hóa đơn: " value={row.notes?.invoiceNote} />
         <InfoRow label="Bán trực tiếp" value={row.isDirectSales ? 'Có' : 'Không'} />
         <InfoRow label="Trạng thái" value={row.isActive ? 'Hoạt động' : 'Không hoạt động'} />
         <InfoRow label="Ngày tạo" value={formatDate(row.createdAt)} />
         <InfoRow label="Ngày cập nhật" value={formatDate(row.updatedAt)} />
-
-        {/* Nếu là combo, show thêm danh sách itemDetails */}
-        {row.itemDetails?.length > 0 && (
-          <>
-            <Text type="bold16" className="mb-2 mt-4">
-              Danh sách sản phẩm con
-            </Text>
-            {row.itemDetails.map((it, idx) => (
-              <Block key={idx} className="mb-1 flex-row justify-between">
-                <Text type="regular14" className="text-gray-800">
-                  {it.id}
-                </Text>
-                <Text type="regular14" className="text-gray-800">
-                  {it.quantity}
-                </Text>
-              </Block>
-            ))}
-          </>
-        )}
       </Block>
-
-      {/* Các nút hành động */}
       <Block className="px-4 pb-4">
         <TouchableOpacity
           onPress={handleUpdate}

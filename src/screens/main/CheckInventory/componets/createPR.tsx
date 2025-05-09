@@ -7,6 +7,11 @@ import routes from '@navigation/routes';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import { Block, Table, Text } from '@components';
 import { DrawerParamList } from '@navigation/Stack';
+import InventoryService from 'firebase/service/inventoryService';
+import {
+  InventoryTransactionDraft,
+  InventoryTransactionStatus,
+} from 'firebase/types/inventory-transactions.ts';
 
 // Hàm định dạng thời gian hiện tại thành DD/MM/YYYY HH:mm
 const formatCurrentDateTime = () => {
@@ -31,6 +36,11 @@ export const CreatePRScreen = () => {
 
   const [excelData, setExcelData] = useState<any[]>([]);
   const [isFileSelected, setIsFileSelected] = useState(false);
+  const [staffId] = useState('staff123'); // Giả định staffId, có thể lấy từ auth
+  const [note, setNote] = useState('');
+
+  // Các cột bắt buộc từ BE
+  const requiredColumns = ['Mã hàng', 'Số lượng', 'Tồn kho', 'Thực tế'];
 
   const handlePickFile = async () => {
     try {
@@ -57,7 +67,45 @@ export const CreatePRScreen = () => {
       const worksheet = workbook.Sheets[sheetName];
       const jsonData = XLSX.utils.sheet_to_json(worksheet);
 
-      // Cập nhật dữ liệu và trạng thái
+      // Kiểm tra các cột bắt buộc
+      if (jsonData.length === 0) {
+        Alert.alert('Lỗi', 'File Excel không có dữ liệu.');
+        return;
+      }
+
+      const firstRow = jsonData[0];
+      const missingColumns = requiredColumns.filter((col) => !(col in firstRow));
+
+      if (missingColumns.length > 0) {
+        Alert.alert('Lỗi', `File Excel không hợp lệ. Thiếu các cột: ${missingColumns.join(', ')}.`);
+        return;
+      }
+
+      // Kiểm tra dữ liệu hợp lệ
+      let hasInvalidData = false;
+      for (const row of jsonData) {
+        if (!row['Mã hàng'] || row['Mã hàng'].trim() === '') {
+          hasInvalidData = true;
+          break;
+        }
+        const quantity = Number(row['Số lượng']);
+        const stockBefore = Number(row['Tồn kho']);
+        const stockAfter = Number(row['Thực tế']);
+        if (isNaN(quantity) || quantity < 0 || isNaN(stockBefore) || isNaN(stockAfter)) {
+          hasInvalidData = true;
+          break;
+        }
+      }
+
+      if (hasInvalidData) {
+        Alert.alert(
+          'Lỗi',
+          'Dữ liệu trong file Excel không hợp lệ. Vui lòng kiểm tra lại các trường Mã hàng, Số lượng, Tồn kho, Thực tế.'
+        );
+        return;
+      }
+
+      // Nếu dữ liệu hợp lệ, cập nhật state
       setExcelData(jsonData);
       setIsFileSelected(true);
       Alert.alert('Thành công', 'Đã tải dữ liệu từ file Excel.');
@@ -67,7 +115,59 @@ export const CreatePRScreen = () => {
     }
   };
 
-  // Định nghĩa các cột cho Table dựa trên dữ liệu Excel
+  // Chuẩn bị dữ liệu cho InventoryTransactionDraft
+  const prepareDraftData = async () => {
+    const drafts: InventoryTransactionDraft[] = [];
+    const branchId = 'branch10'; // Giả định branchId
+
+    for (const row of excelData) {
+      try {
+        const product = await InventoryService.getProduct(row['Mã hàng'], branchId);
+        drafts.push({
+          productId: row['Mã hàng'] || '',
+          quantity: Number(row['Số lượng']) || 0,
+          unitCost: product.costPrice || 0, // Lấy từ BE qua getProduct
+          stockBefore: Number(row['Tồn kho']) || 0,
+          stockAfter: Number(row['Thực tế']) || 0,
+          reason: note || '',
+        });
+      } catch (error) {
+        console.error(`Lỗi lấy product cho mã ${row['Mã hàng']}:`, error);
+        Alert.alert('Lỗi', `Không thể lấy thông tin sản phẩm cho mã ${row['Mã hàng']}.`);
+        return []; // Dừng và trả về mảng rỗng nếu có lỗi
+      }
+    }
+    return drafts;
+  };
+
+  // Xử lý lưu dữ liệu khi nhấn "Hoàn thành"
+  const handleComplete = async () => {
+    if (excelData.length === 0) {
+      Alert.alert('Lỗi', 'Vui lòng chọn file Excel trước khi hoàn thành.');
+      return;
+    }
+
+    const drafts = await prepareDraftData();
+    if (drafts.length === 0) return; // Không tiếp tục nếu prepareDraftData thất bại
+
+    const branchId = 'branch10'; // Giả định branchId, có thể lấy từ state/auth
+
+    try {
+      const codePrefix = await InventoryService.createStockCheck(
+        branchId,
+        staffId,
+        drafts,
+        InventoryTransactionStatus.DRAFT
+      );
+      Alert.alert('Thành công', `Đã tạo phiếu kiểm kho với mã: ${codePrefix}`);
+      navigateTo(routes.CHECK_INVENTORY);
+    } catch (error) {
+      console.error('Error saving to Firebase:', error);
+      Alert.alert('Lỗi', 'Không thể lưu dữ liệu: ' + error.message);
+    }
+  };
+
+  // Định nghĩa các cột cho Table
   const columns = [
     {
       key: 'index',
@@ -85,11 +185,192 @@ export const CreatePRScreen = () => {
       render: (val) => <Text>{val || '---'}</Text>,
     },
     {
-      key: 'Số lượng',
-      title: 'Số lượng',
-      render: (val) => <Text>{val || 0}</Text>,
+      key: 'Tồn trước',
+      title: 'Tồn trước',
+      render: (val) => <Text>{Number(val) || 0}</Text>,
+    },
+    {
+      key: 'Thực tế',
+      title: 'Thực tế',
+      render: (val) => <Text>{Number(val) || 0}</Text>,
+    },
+    {
+      key: 'Chênh lệch',
+      title: 'Chênh lệch',
+      render: (row) => {
+        const stockBefore = Number(row['Tồn kho']) || 0;
+        const stockAfter = Number(row['Thực tế']) || 0;
+        return <Text>{(stockAfter - stockBefore).toLocaleString()}</Text>;
+      },
     },
   ];
+
+  const renderRowDetail = (row: any) => {
+    if (!row) {
+      return (
+        <Block className="p-4">
+          <Text type="medium14" className="text-sm text-red-500">
+            Không tìm thấy dữ liệu cho dòng này.
+          </Text>
+        </Block>
+      );
+    }
+
+    const handleSave = () => console.log(`Lưu phiếu kiểm kho: ${row['Mã hàng']}`);
+    const handlePrint = () => console.log(`In phiếu kiểm kho: ${row['Mã hàng']}`);
+    const handleCopy = () => console.log(`Sao chép phiếu kiểm kho: ${row['Mã hàng']}`);
+    const handleCancel = () => console.log(`Hủy bỏ phiếu kiểm kho: ${row['Mã hàng']}`);
+
+    return (
+      <Block className="bg-white">
+        <Text type="bold12" className="mb-2 text-lg font-bold text-gray-800">
+          Chi tiết kiểm kho
+        </Text>
+
+        <Block className="mb-4">
+          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+            Thông tin
+          </Text>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Mã kiểm kho:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {row['Mã hàng'] || 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Thời gian tạo:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {formatCurrentDateTime()}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Chi nhánh:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              branch10
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Lý do:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {note || 'N/A'}
+            </Text>
+          </Block>
+        </Block>
+
+        <Block className="mb-4">
+          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+            Mã hàng
+          </Text>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Tồn trước:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {(Number(row['Tồn kho']) || 0).toLocaleString()}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Thực tế:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {(Number(row['Thực tế']) || 0).toLocaleString()}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Chênh lệch:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {((Number(row['Thực tế']) || 0) - (Number(row['Tồn kho']) || 0)).toLocaleString()}
+            </Text>
+          </Block>
+        </Block>
+
+        <Block className="mb-4">
+          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+            Số lượng lệch
+          </Text>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Lệch tăng:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {Math.max(
+                0,
+                (Number(row['Thực tế']) || 0) - (Number(row['Tồn kho']) || 0)
+              ).toLocaleString()}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Lệch giảm:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {Math.max(
+                0,
+                (Number(row['Tồn kho']) || 0) - (Number(row['Thực tế']) || 0)
+              ).toLocaleString()}
+            </Text>
+          </Block>
+        </Block>
+
+        <Block className="mb-4">
+          <Block className="flex-row justify-between">
+            <Text type="bold12" className="text-sm font-bold text-gray-700">
+              Tổng giá trị thực tế:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {(Number(row['Thực tế']) || 0).toLocaleString()} VNĐ
+            </Text>
+          </Block>
+        </Block>
+
+        <Block className="flex-row justify-between">
+          <TouchableOpacity
+            onPress={handleSave}
+            className="flex-row items-center rounded bg-green-500 px-4 py-2">
+            <MaterialIcons name="save" size={20} color="white" style={{ marginRight: 8 }} />
+            <Text type="medium14" className="text-sm text-white">
+              Lưu
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handlePrint}
+            className="flex-row items-center rounded bg-gray-500 px-4 py-2">
+            <AntDesign name="printer" size={20} color="white" style={{ marginRight: 8 }} />
+            <Text type="medium14" className="text-sm text-white">
+              In
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleCopy}
+            className="flex-row items-center rounded bg-green-500 px-4 py-2">
+            <Feather name="copy" size={20} color="white" style={{ marginRight: 8 }} />
+            <Text type="medium14" className="text-sm text-white">
+              Sao chép
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleCancel}
+            className="flex-row items-center rounded bg-red-500 px-4 py-2">
+            <Feather name="trash-2" size={20} color="white" style={{ marginRight: 8 }} />
+            <Text type="medium14" className="text-sm text-white">
+              Hủy bỏ
+            </Text>
+          </TouchableOpacity>
+        </Block>
+      </Block>
+    );
+  };
 
   return (
     <Block className="flex-1 bg-gray-100">
@@ -141,7 +422,7 @@ export const CreatePRScreen = () => {
       </Block>
 
       <ScrollView className="flex-1">
-        {/* Hiển thị dữ liệu từ file Excel trong Table hoặc header mặc định */}
+        {/* Hiển thị dữ liệu từ file Excel trong Table */}
         {excelData.length > 0 ? (
           <Block className="flex-1">
             <Table
@@ -153,6 +434,7 @@ export const CreatePRScreen = () => {
               rowClassName="border-b border-gray-200 py-2"
               cellClassName="text-xs text-gray-800 px-2"
               itemsPerPage={15}
+              renderRowDetail={renderRowDetail}
             />
           </Block>
         ) : isFileSelected ? null : (
@@ -251,6 +533,8 @@ export const CreatePRScreen = () => {
               multiline
               className="border-b border-blue-200 py-1 text-sm text-gray-800"
               style={{ padding: 0 }}
+              value={note}
+              onChangeText={setNote}
             />
           </Block>
         </Block>
@@ -274,7 +558,9 @@ export const CreatePRScreen = () => {
               Lưu tạm
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity className="ml-2 flex-1 items-center rounded-xl bg-green-600 py-3">
+          <TouchableOpacity
+            className="ml-2 flex-1 items-center rounded-xl bg-green-600 py-3"
+            onPress={handleComplete}>
             <Text type="bold14" className="font-semibold text-white">
               Hoàn thành
             </Text>
