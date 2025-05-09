@@ -1,4 +1,4 @@
-import firestore from '@react-native-firebase/firestore';
+import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
 import { Product } from 'firebase/types';
 import { ChannelSales } from 'firebase/types/channelSales';
 import { Receipt, ReturnReceipt, ReceiptStatus, ReceiptItem } from 'firebase/types/receipt';
@@ -201,36 +201,6 @@ class ReceiptService {
           });
         }
 
-        // Cập nhật hoá đơn gốc
-        const receiptRef = firestore()
-          .collection(COLLECTIONS.RECEIPTS)
-          .doc(receiptData.branchId)
-          .collection(COLLECTIONS.RECEIPTS)
-          .doc(receiptData.receiptId);
-
-        const updatedItems = currentReceipt.items
-          .map((item) => {
-            const returnItem = (receiptData.items as ReceiptItem[]).find(
-              (ri) => ri.productId === item.productId
-            );
-            if (returnItem) {
-              return {
-                ...item,
-                quantity: item.quantity - returnItem.quantity,
-              };
-            }
-            return item;
-          })
-          .filter((item) => item.quantity > 0);
-
-        // Cập nhật hoá đơn gốc
-        transaction.update(receiptRef, {
-          items: updatedItems,
-          status: updatedItems.length === 0 ? ReceiptStatus.RETURNED : ReceiptStatus.PAID,
-          returnedAt: firestore.FieldValue.serverTimestamp(),
-          updatedAt: firestore.FieldValue.serverTimestamp(),
-        });
-
         // Tạo hoá đơn trả hàng mới
         const returnRef = firestore()
           .collection(COLLECTIONS.RECEIPTS)
@@ -305,6 +275,65 @@ class ReceiptService {
     } catch (error) {
       console.error('Receipt Service - createChannelSales:', error);
       throw new Error('Lỗi khi tạo kênh bán hàng: ' + (error as Error).message);
+    }
+  }
+
+  async filterByUI(
+    branchId: string,
+    filters: {
+      timeRange?: { from: Date; to: Date };
+      status?: string[];
+      paymentMethod?: string[];
+      creator?: string[];
+      seller?: string[];
+      salesChannel?: string[];
+    }
+  ): Promise<Receipt[]> {
+    try {
+      const collectionRef = firestore()
+        .collection(COLLECTIONS.RECEIPTS)
+        .doc(branchId)
+        .collection(COLLECTIONS.RECEIPTS);
+
+      let query: FirebaseFirestoreTypes.Query = collectionRef;
+
+      if (filters.timeRange) {
+        query = query.where('createdAt', '>=', filters.timeRange.from);
+        query = query.where('createdAt', '<=', filters.timeRange.to);
+      }
+
+      if (filters.status && filters.status.length > 0) {
+        query = query.where('status', 'in', filters.status);
+      }
+
+      if (filters.paymentMethod) {
+        query = query.where('paymentMethod', '==', filters.paymentMethod);
+      }
+
+      if (filters.creator) {
+        query = query.where('creator', '==', filters.creator);
+      }
+
+      if (filters.seller) {
+        query = query.where('seller', '==', filters.seller);
+      }
+
+      if (filters.salesChannel) {
+        query = query.where('salesChannel', '==', filters.salesChannel);
+      }
+
+      const snapshot = await query.get();
+      const receipts: Receipt[] = [];
+      snapshot.forEach((doc) => {
+        if (doc.exists) {
+          receipts.push(doc.data() as Receipt);
+        }
+      });
+
+      return receipts;
+    } catch (error) {
+      console.error('Lỗi khi lọc hoá đơn:', error);
+      throw new Error('Lỗi khi lọc hoá đơn: ' + (error as Error).message);
     }
   }
 }
