@@ -77,7 +77,7 @@ const EndOfDayReportScreen = () => {
       )}
 
       {/* Nội dung */}
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 16 }} showsVerticalScrollIndicator={false} >
         <EndOfDayReportTemplate reportInfo={reportInfo}>
           {renderReportPage()}
         </EndOfDayReportTemplate>

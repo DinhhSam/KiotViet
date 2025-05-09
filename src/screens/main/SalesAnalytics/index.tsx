@@ -8,34 +8,34 @@ import SalesByDateGiamGiaHD from './components/SalesByDateGiamGiaHD';
 import SalesByDateTraHang from './components/SalesByDateTraHang';
 import SalesByDateNhanVien from './components/SalesByDateNhanVien';
 import EndOfDayReportTemplate from './components/SalesReportTemplate';
-import ExportPDFButton from './components/ExportSalesPDFButton';
 import EndOfDayReportFilter from './components/SaleModeFilter';
-
+import { useAppSelector } from '@hooks';
 const EndOfDayReportScreen = () => {
   const [showFilter, setShowFilter] = useState(false); 
   const [selectedInterest, setSelectedInterest] = useState('Thời gian'); 
-  const [tableData, setTableData] = useState<any[]>([]);
-  
+  const authState = useAppSelector((state) => state.root?.auth);
+  const user = authState?.user;
+  const branchId = user?.branch || 'branch10';
   const reportInfo = {
     createdAt: '',
     saleDate: '',
     paymentDate: '',
-    branch: 'THUAN TIN',
+    branch: branchId,
   };
 
   // Hàm render báo cáo dựa trên mối quan tâm đã chọn
   const renderReportPage = () => {
     switch (selectedInterest) {
       case 'Thời gian':
-        return <EndOfDayReportTable onDataChange={setTableData} />;
+        return <EndOfDayReportTable  />;
       case 'Lợi nhuận':
-        return <SalesByDateLoiNhuan onDataChange={setTableData} />;
+        return <SalesByDateLoiNhuan  />;
       case 'Giảm giá HĐ':
-        return <SalesByDateGiamGiaHD onDataChange={setTableData} />;
+        return <SalesByDateGiamGiaHD />;
       case 'Trả hàng':
-        return <SalesByDateTraHang onDataChange={setTableData} />;
+        return <SalesByDateTraHang />;
       case 'Nhân viên':
-        return <SalesByDateNhanVien onDataChange={setTableData} />;
+        return <SalesByDateNhanVien  />;
       default:
         return null;
     }
@@ -68,18 +68,12 @@ const EndOfDayReportScreen = () => {
       )}
 
       {/* Nội dung */}
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 16 }} showsVerticalScrollIndicator={false}>
         <EndOfDayReportTemplate reportInfo={reportInfo}>
           {renderReportPage()}
         </EndOfDayReportTemplate>
       </ScrollView>
 
-      {/* Nút xuất PDF chỉ xuất dữ liệu của trang hiện tại */}
-      <ExportPDFButton
-        reportInfo={reportInfo}
-        tableData={tableData}  // Truyền dữ liệu của báo cáo hiện tại (dựa trên mối quan tâm)
-        selectedInterest={selectedInterest} // Thêm selectedInterest vào đây
-      />
     </Block>
   );
 };

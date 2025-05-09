@@ -57,6 +57,7 @@ const EndOfDayReportTable = ({ onDataChange }: EndOfDayReportTableProps) => {
       setLoading(true);
       const filters = { ...getDefaultFilters(), concern };
       const data = await EndOfDayReportService.getEndOfDayReport(filters);
+      console.log('Fetched data:', data);
       setRawData(data);
       setError(null);
     } catch (err) {
@@ -99,121 +100,147 @@ const EndOfDayReportTable = ({ onDataChange }: EndOfDayReportTableProps) => {
       netRevenue: item?.netRevenue ?? 0,
     }));
 
-  const columns = [
-    {
-      key: 'transactionId',
-      title: 'Mã giao dịch',
-      render: (_: any, row: any) => (
-        <Text className="text-sm font-semibold text-left text-blue-600 hover:text-blue-800 transition-all">{row.transactionId}</Text>
-      ),
-      width: 250,
-    },
-    {
-      key: 'createdAt',
-      title: 'Thời gian',
-      render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{new Date(row.createdAt).toLocaleString() || '-'}</Text>
-      ),
-    },
-    {
-      key: 'quantity',
-      title: 'Số lượng',
-      render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{row.quantity ?? '-'}</Text>
-      ),
-    },
-    {
-      key: 'revenue',
-      title: 'Doanh thu',
-      render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{formatCurrency(row.revenue)}</Text>
-      ),
-    },
-    {
-      key: 'customerPayment',
-      title: 'Thu khác',
-      render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{formatCurrency(row.customerPayment)}</Text>
-      ),
-    },
-    {
-      key: 'returnAmount',
-      title: 'Số tiền trả lại',
-      render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{formatCurrency(row.returnAmount)}</Text>
-      ),
-    },
-    {
-      key: 'vat',
-      title: 'Thuế VAT',
-      render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{formatCurrency(row.vat)}</Text>
-      ),
-    },
-    {
-      key: 'netRevenue',
-      title: 'Doanh thu thực',
-      render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{formatCurrency(row.netRevenue)}</Text>
-      ),
-    },
-  ];
+    const columns = [
+      {
+        key: 'transactionId',
+        title: 'Mã giao dịch',
+        render: (_: any, row: any) => (
+          <Text className="text-sm font-semibold text-left text-blue-600 hover:text-blue-800 transition-all">
+            {row.transactionId || '-'}
+          </Text>
+        ),
+        width: 250,
+      },
+      {
+        key: 'type',
+        title: 'Loại',
+        render: (_: any, row: any) => (
+          <Text className={`text-sm text-center ${row.type === 'RETURN' ? 'text-red-600' : 'text-green-600'}`}>
+            {row.type === 'RETURN' ? 'Trả hàng' : 'Bán hàng'}
+          </Text>
+        ),
+      },
+      {
+        key: 'createdAt',
+        title: 'Thời gian',
+        render: (_: any, row: any) => (
+          <Text className="text-sm text-center">
+            {row.createdAt ? new Date(row.createdAt).toLocaleString() : '-'}
+          </Text>
+        ),
+      },
+      {
+        key: 'quantity',
+        title: 'Số lượng',
+        render: (_: any, row: any) => (
+          <Text className="text-sm text-center">{row.quantity ?? '-'}</Text>
+        ),
+      },
+      {
+        key: 'revenue',
+        title: 'Doanh thu',
+        render: (_: any, row: any) => (
+          <Text className="text-sm text-center">
+            {formatCurrency(Number(row.revenue) || 0)}
+          </Text>
+        ),
+      },
+      {
+        key: 'customerPayment',
+        title: 'Thu khác',
+        render: (_: any, row: any) => (
+          <Text className="text-sm text-center">
+            {formatCurrency(Number(row.customerPayment) || 0)}
+          </Text>
+        ),
+      },
+      {
+        key: 'returnAmount',
+        title: 'Số tiền trả lại',
+        render: (_: any, row: any) => (
+          <Text className="text-sm text-center text-red-500">
+            {formatCurrency(Number(row.returnAmount) || 0)}
+          </Text>
+        ),
+      },
+      {
+        key: 'vat',
+        title: 'Thuế VAT',
+        render: (_: any, row: any) => (
+          <Text className="text-sm text-center">
+            {formatCurrency(Number(row.vat) || 0)}
+          </Text>
+        ),
+      },
+      {
+        key: 'netRevenue',
+        title: 'Doanh thu thực',
+        render: (_: any, row: any) => (
+          <Text className="text-sm text-center font-medium">
+            {formatCurrency(Number(row.netRevenue) || 0)}
+          </Text>
+        ),
+      },
+    ];
+    
 
-  const generatePDF = async () => {
-    const htmlContent = `
-      <h1>Báo cáo cuối ngày - Bán hàng</h1>
-      <table border="1" cellspacing="0" cellpadding="5">
-        <thead>
-          <tr>
-            <th>Mã giao dịch</th>
-            <th>Thời gian</th>
-            <th>Số lượng</th>
-            <th>Doanh thu</th>
-            <th>Thanh toán khách hàng</th>
-            <th>Số tiền trả lại</th>
-            <th>Thuế VAT</th>
-            <th>Doanh thu thực</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${transformData
-            .map(
-              (item) => `
-            <tr>
-              <td>${item.transactionId}</td>
-              <td>${new Date(item.createdAt).toLocaleString()}</td>
-              <td>${item.quantity}</td>
-              <td>${formatCurrency(item.revenue)}</td>
-              <td>${formatCurrency(item.customerPayment)}</td>
-              <td>${formatCurrency(item.returnAmount)}</td>
-              <td>${formatCurrency(item.vat)}</td>
-              <td>${formatCurrency(item.netRevenue)}</td>
-            </tr>`
-            )
-            .join('')}
-        </tbody>
-      </table>
-    `;
-
-    const options = {
-      html: htmlContent,
-      fileName: 'EndOfDayReport',
-      directory: 'Documents',
+    const generatePDF = async () => {
+      const htmlContent = `
+        <h1 style="text-align: center;">Báo cáo cuối ngày - Bán hàng</h1>
+        <table border="1" cellspacing="0" cellpadding="5" style="width: 100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: 12px;">
+          <thead>
+            <tr style="background-color: #f0f0f0;">
+              <th>Loại</th>
+              <th>Mã giao dịch</th>
+              <th>Thời gian</th>
+              <th>Số lượng</th>
+              <th>Doanh thu</th>
+              <th>Thu khác</th>
+              <th>Trả lại</th>
+              <th>VAT</th>
+              <th>Doanh thu thực</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${transformData
+              .map(
+                (item) => `
+              <tr>
+                <td style="text-align: center;">${item.type === 'RETURN' ? 'Trả hàng' : 'Bán hàng'}</td>
+                <td style="text-align: center;">${item.transactionId}</td>
+                <td style="text-align: center;">${new Date(item.createdAt).toLocaleString()}</td>
+                <td style="text-align: center;">${item.quantity ?? 0}</td>
+                <td style="text-align: right;">${formatCurrency(Number(item.revenue) || 0)}</td>
+                <td style="text-align: right;">${formatCurrency(Number(item.customerPayment) || 0)}</td>
+                <td style="text-align: right;">${formatCurrency(Number(item.returnAmount) || 0)}</td>
+                <td style="text-align: right;">${formatCurrency(Number(item.vat) || 0)}</td>
+                <td style="text-align: right; font-weight: bold;">${formatCurrency(Number(item.netRevenue) || 0)}</td>
+              </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
+    
+      const options = {
+        html: htmlContent,
+        fileName: 'BaoCaoCuoiNgay',
+        directory: 'Documents',
+      };
+    
+      try {
+        const file = await RNHTMLtoPDF.convert(options);
+    
+        await Share.open({
+          title: 'Báo cáo cuối ngày',
+          url: `file://${file.filePath}`,
+          type: 'application/pdf',
+        });
+      } catch (err) {
+        console.error('Lỗi khi chia sẻ PDF:', err);
+      }
     };
-
-    const file = await RNHTMLtoPDF.convert(options);
-
-    // Chia sẻ file PDF
-    const shareOptions = {
-      title: 'Báo cáo cuối ngày',
-      url: `file://${file.filePath}`,
-      type: 'application/pdf',
-    };
-
-    Share.open(shareOptions)
-      .then((res) => console.log('Shared successfully:', res))
-      .catch((err) => console.log('Error sharing:', err));
-  };
+    
 
   return (
     <Block className="flex-1 w-full p-8 bg-gray-50">
