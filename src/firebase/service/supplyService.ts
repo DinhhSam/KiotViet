@@ -1,4 +1,4 @@
-import firestore from '@react-native-firebase/firestore';
+import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
 import { ImportOrder, ImportOrderStatus } from 'firebase/types/import-order';
 import { Supplier } from 'firebase/types/supplier';
 
@@ -129,14 +129,45 @@ class SupplierService {
   }
 
   // Search suppliers by name or code
-  async searchSuppliers(searchText: string): Promise<Supplier[]> {
+  async searchSuppliers(
+    branchId: string,
+    searchText: string,
+    status?: string,
+    totalPurchaseFrom?: number,
+    totalPurchaseTo?: number,
+    currentDebtFrom?: number,
+    currentDebtTo?: number
+  ): Promise<Supplier[]> {
     try {
       const suppliers: Supplier[] = [];
-      const snapshot = await firestore()
+      let query = firestore()
+        .collection(COLLECTIONS.SUPPLIERS)
+        .doc(branchId)
         .collection(COLLECTIONS.SUPPLIERS)
         .where('name', '>=', searchText)
-        .where('name', '<=', searchText + '\uf8ff')
-        .get();
+        .where('name', '<=', searchText + '\uf8ff');
+
+      if (status) {
+        query = query.where('status', '==', status);
+      }
+
+      if (totalPurchaseFrom !== undefined) {
+        query = query.where('totalPurchase', '>=', totalPurchaseFrom);
+      }
+
+      if (totalPurchaseTo !== undefined) {
+        query = query.where('totalPurchase', '<=', totalPurchaseTo);
+      }
+
+      if (currentDebtFrom !== undefined) {
+        query = query.where('currentDebt', '>=', currentDebtFrom);
+      }
+
+      if (currentDebtTo !== undefined) {
+        query = query.where('currentDebt', '<=', currentDebtTo);
+      }
+
+      const snapshot = await query.get();
 
       snapshot.forEach((doc) => {
         if (doc.exists) {
@@ -327,6 +358,62 @@ class SupplierService {
     } catch (error) {
       console.error('Supplier service - getAllReturn:', error);
       throw new Error('Lỗi khi lấy danh sách đơn trả hàng: ' + (error as Error).message);
+    }
+  }
+
+  async filterOrder(
+    branchId: string,
+    status: ImportOrderStatus[],
+    startDate?: Date,
+    endDate?: Date,
+    createdBy?: string[],
+    importedBy?: string[]
+  ): Promise<ImportOrder[]> {
+    try {
+      const orders: ImportOrder[] = [];
+      let query = firestore()
+        .collection(COLLECTIONS.SUPPLY)
+        .doc(branchId)
+        .collection(
+          COLLECTIONS.IMPORTS
+        ) as FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>;
+
+      // Lọc theo trạng thái
+      if (status && status.length > 0) {
+        query = query.where('status', 'in', status);
+      }
+
+      // Lọc theo thời gian tạo
+      if (startDate) {
+        query = query.where('createdAt', '>=', startDate);
+      }
+
+      if (endDate) {
+        query = query.where('createdAt', '<=', endDate);
+      }
+
+      // Lọc theo người tạo
+      if (createdBy && createdBy.length > 0) {
+        query = query.where('createdBy', 'in', createdBy);
+      }
+
+      // Lọc theo người nhập
+      if (importedBy && importedBy.length > 0) {
+        query = query.where('importedBy', 'in', importedBy);
+      }
+
+      const snapshot = await query.get();
+
+      snapshot.forEach((doc) => {
+        if (doc.exists) {
+          orders.push(doc.data() as ImportOrder);
+        }
+      });
+
+      return orders;
+    } catch (error) {
+      console.error('Supplier service - filterOrder:', error);
+      throw new Error('Lỗi khi lọc đơn hàng: ' + (error as Error).message);
     }
   }
 }

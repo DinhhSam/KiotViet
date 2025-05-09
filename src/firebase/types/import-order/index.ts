@@ -9,6 +9,7 @@ export interface ImportOrderItem {
 }
 
 export enum ImportOrderStatus {
+  PENDING = 'pending', // Chờ nhập kho
   IMPORTED = 'imported', // Nhập kho
   RETURN = 'returned', // Hoàn trả
 }
