@@ -20,11 +20,22 @@ interface InfoRowProps {
 }
 
 const InfoRow = ({ label, value }: InfoRowProps) => {
+  const formatDateTime = (date: Date) => {
+    const pad = (num: number) => num.toString().padStart(2, '0');
+    const day = pad(date.getDate());
+    const month = pad(date.getMonth() + 1);
+    const year = date.getFullYear();
+    const hours = pad(date.getHours());
+    const minutes = pad(date.getMinutes());
+    const seconds = pad(date.getSeconds());
+    return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;
+  };
+
   const formatValue = (val: any) => {
     console.log('Đang định dạng giá trị:', { label, value: val });
     if (val === null || val === undefined) return '--';
     if (val instanceof Date) {
-      return val.toLocaleString();
+      return formatDateTime(val);
     }
     if (typeof val === 'object') {
       if ('current' in val) {
@@ -63,6 +74,11 @@ export const CheckInventory = () => {
     stockAfter: 'none',
     discrepancy: 'none',
     star: 'none',
+    createdAt: 'none',
+    updatedAt: 'none',
+    increaseDiscrepancy: 'none',
+    decreaseDiscrepancy: 'none',
+    totalActual: 'none',
   });
   const [inventories, setInventories] = useState<InventoryTransaction[]>([]);
   const [filteredInventories, setFilteredInventories] = useState<InventoryTransaction[]>([]);
@@ -86,8 +102,8 @@ export const CheckInventory = () => {
         }
         const processedData = data.map((item) => ({
           ...item,
-          createdAt: item.createdAt?.toDate ? item.createdAt.toDate() : new Date(),
-          updatedAt: item.updatedAt?.toDate ? item.updatedAt.toDate() : new Date(),
+          createdAt: item.createdAt?.toDate ? item.createdAt.toDate() : new Date(item.createdAt),
+          updatedAt: item.updatedAt?.toDate ? item.updatedAt.toDate() : new Date(item.updatedAt),
         }));
         setInventories(processedData);
         setFilteredInventories(processedData);
@@ -103,9 +119,12 @@ export const CheckInventory = () => {
 
   const handleApplyFilters = (filteredData: InventoryTransaction[]) => {
     if (filteredData && filteredData.length > 0) {
-      setFilteredInventories(filteredData);
+      console.log('Dữ liệu áp dụng vào bảng:', filteredData);
+      // Tạo một bản sao mới để đảm bảo React nhận diện thay đổi
+      setFilteredInventories([...filteredData]);
     } else {
-      setFilteredInventories([]); // Đặt thành mảng rỗng để bảng hiển thị trắng
+      console.log('Không có dữ liệu lọc, trả về dữ liệu gốc:', inventories);
+      setFilteredInventories([...inventories]);
     }
   };
 
@@ -118,7 +137,17 @@ export const CheckInventory = () => {
   };
 
   const handleSort = (
-    column: 'id' | 'stockBefore' | 'stockAfter' | 'discrepancy' | 'star',
+    column:
+      | 'id'
+      | 'stockBefore'
+      | 'stockAfter'
+      | 'discrepancy'
+      | 'star'
+      | 'createdAt'
+      | 'updatedAt'
+      | 'increaseDiscrepancy'
+      | 'decreaseDiscrepancy'
+      | 'totalActual',
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => {
     setSortState((prev) => ({
@@ -127,10 +156,16 @@ export const CheckInventory = () => {
       stockAfter: column === 'stockAfter' ? mode : 'none',
       discrepancy: column === 'discrepancy' ? mode : 'none',
       star: column === 'star' ? mode : 'none',
+      createdAt: column === 'createdAt' ? mode : 'none',
+      updatedAt: column === 'updatedAt' ? mode : 'none',
+      increaseDiscrepancy: column === 'increaseDiscrepancy' ? mode : 'none',
+      decreaseDiscrepancy: column === 'decreaseDiscrepancy' ? mode : 'none',
+      totalActual: column === 'totalActual' ? mode : 'none',
     }));
   };
 
   const sortedInventories = useMemo(() => {
+    console.log('filteredInventories trước khi sắp xếp:', filteredInventories);
     let updatedInventories = [...filteredInventories];
 
     if (sortState.star === 'asc') {
@@ -151,6 +186,18 @@ export const CheckInventory = () => {
       updatedInventories.sort((a, b) => b.id.localeCompare(a.id));
     }
 
+    if (sortState.createdAt === 'asc') {
+      updatedInventories.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    } else if (sortState.createdAt === 'desc') {
+      updatedInventories.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    }
+
+    if (sortState.updatedAt === 'asc') {
+      updatedInventories.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
+    } else if (sortState.updatedAt === 'desc') {
+      updatedInventories.sort((a, b) => b.updatedAt.getTime() - a.createdAt.getTime());
+    }
+
     if (sortState.stockBefore === 'asc') {
       updatedInventories.sort((a, b) => (a.stockBefore || 0) - (b.stockBefore || 0));
     } else if (sortState.stockBefore === 'desc') {
@@ -169,6 +216,33 @@ export const CheckInventory = () => {
       updatedInventories.sort((a, b) => (b.discrepancy || 0) - (a.discrepancy || 0));
     }
 
+    if (sortState.increaseDiscrepancy === 'asc') {
+      updatedInventories.sort(
+        (a, b) => (a.increaseDiscrepancy || 0) - (b.increaseDiscrepancy || 0)
+      );
+    } else if (sortState.increaseDiscrepancy === 'desc') {
+      updatedInventories.sort(
+        (a, b) => (b.increaseDiscrepancy || 0) - (a.increaseDiscrepancy || 0)
+      );
+    }
+
+    if (sortState.decreaseDiscrepancy === 'asc') {
+      updatedInventories.sort(
+        (a, b) => (a.decreaseDiscrepancy || 0) - (b.decreaseDiscrepancy || 0)
+      );
+    } else if (sortState.decreaseDiscrepancy === 'desc') {
+      updatedInventories.sort(
+        (a, b) => (b.decreaseDiscrepancy || 0) - (a.decreaseDiscrepancy || 0)
+      );
+    }
+
+    if (sortState.totalActual === 'asc') {
+      updatedInventories.sort((a, b) => (a.totalActual || 0) - (b.totalActual || 0));
+    } else if (sortState.totalActual === 'desc') {
+      updatedInventories.sort((a, b) => (b.totalActual || 0) - (a.totalActual || 0));
+    }
+
+    console.log('Dữ liệu cuối cùng hiển thị trên bảng:', updatedInventories);
     return updatedInventories;
   }, [sortState, filteredInventories, favorites]);
 
@@ -206,25 +280,33 @@ export const CheckInventory = () => {
 
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
-            Thông tin
+            Thông tin chung
           </Text>
-          <InfoRow label="Mã kiểm kho" value={row.id} />
+          <InfoRow label="Mã giao dịch" value={row.id} />
           <InfoRow label="Thời gian tạo" value={row.createdAt} />
           <InfoRow label="Thời gian cập nhật" value={row.updatedAt} />
           <InfoRow label="Chi nhánh" value={row.branchId} />
+          <InfoRow label="Tổng giá trị thực tế" value={row.totalActual} />
         </Block>
 
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
-            Mã hàng
+            Thông tin kiểm kho
           </Text>
           <InfoRow label="Tồn trước" value={row.stockBefore} />
           <InfoRow label="Thực tế" value={row.stockAfter} />
           <InfoRow label="Chênh lệch" value={row.discrepancy} />
-          <InfoRow label="Chênh lệch tăng" value={(row as any).increaseDiscrepancy} />
-          <InfoRow label="Chênh lệch giảm" value={(row as any).decreaseDiscrepancy} />
-          <InfoRow label="Tổng giá trị thực tế" value={(row as any).totalActual} />
+          <InfoRow label="Chênh lệch tăng" value={row.increaseDiscrepancy} />
+          <InfoRow label="Chênh lệch giảm" value={row.decreaseDiscrepancy} />
           <InfoRow label="Lý do" value={row.reason} />
+        </Block>
+
+        <Block className="mb-4">
+          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+            Thông tin bổ sung
+          </Text>
+          <InfoRow label="Trạng thái" value={row.status} />
+          <InfoRow label="Nhân viên" value={row.staffId} />
         </Block>
 
         <Block className="flex-row justify-between">

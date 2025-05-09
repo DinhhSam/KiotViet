@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Alert } from 'react-native'; // Thêm Alert từ react-native
 import { Block, Text } from '@components';
 import { Table } from '@components';
 import { TableColumns } from './components/colums';
@@ -19,8 +20,38 @@ export const Order = () => {
     status: 'none',
   });
   const [orders, setOrders] = useState<any[]>([]);
+  const [originalOrders, setOriginalOrders] = useState<any[]>([]); // Lưu trữ danh sách gốc
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<
+    Partial<{
+      createdFromDate: Date | null;
+      createdToDate: Date | null;
+      selectedType: string;
+      selectedStock: string;
+      selectedBrands: string[];
+      selectedDirectSale: string;
+      selectedCreatedTime: string;
+      selectedPresetTime: string;
+      selectedOutOfStockTimeMode: string;
+      selectedPresetOutOfStockTime: string;
+      outOfStockFromDate: Date | null;
+      outOfStockToDate: Date | null;
+      selectedSalesChannel: string;
+      selectedDisplayOption: string;
+      selectedSource: string;
+      selectedSales: string;
+      selectedBrand: string;
+      selectedPaymentMethod: string;
+      selectedPriceList: string;
+      status: string | undefined;
+      createdBy: string | undefined;
+      staffId: string | undefined;
+      chanelId: string | undefined;
+      paymentMethod: string | undefined;
+      searchQuery: string;
+    }>
+  >({});
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -35,11 +66,10 @@ export const Order = () => {
         const data = await ReceiptService.getAllReceipts(branchId);
         console.log('Dữ liệu từ getAllReceipts:', JSON.stringify(data, null, 2));
 
-        // Ánh xạ dữ liệu từ BE, giữ nguyên cấu trúc cần thiết
         const mappedOrders = data.map((receipt) => ({
           id: receipt.id || 'N/A',
           time: receipt.createdAt ? new Date(receipt.createdAt.toDate()).toLocaleString() : 'N/A',
-          customer: receipt.customerId || 'Khách hàng không xác định', // Hiển thị customerId
+          customer: receipt.customerId || 'Khách hàng không xác định',
           status: receipt.status || 'Không xác định',
           branchId: receipt.branchId || 'Không xác định',
           staffId: receipt.staffId || 'Không xác định',
@@ -49,10 +79,11 @@ export const Order = () => {
           createdAt: receipt.createdAt,
           updatedAt: receipt.updatedAt,
           returnedAt: receipt.returnedAt,
-          items: receipt.items || [], // Truyền nguyên items
+          items: receipt.items || [],
         }));
 
         setOrders(mappedOrders);
+        setOriginalOrders(mappedOrders); // Lưu trữ danh sách gốc
       } catch (err) {
         setError('Lỗi khi lấy dữ liệu hóa đơn: ' + (err as Error).message);
       } finally {
@@ -83,8 +114,69 @@ export const Order = () => {
     }));
   };
 
+  const applyFilters = (newFilters: Partial<typeof filters>) => {
+    setFilters((prev) => ({ ...prev, ...newFilters }));
+  };
+
+  const filteredOrders = useMemo(() => {
+    let updatedOrders = [...orders];
+
+    // Lọc theo searchQuery (từ ProductHeader)
+    if (filters.searchQuery) {
+      updatedOrders = updatedOrders.filter((order) =>
+        order.id.toLowerCase().includes(filters.searchQuery!.toLowerCase())
+      );
+    }
+
+    // Lọc theo status
+    if (filters.status) {
+      updatedOrders = updatedOrders.filter((order) => order.status === filters.status);
+    }
+
+    // Lọc theo createdAt
+    if (filters.createdFromDate && filters.createdToDate) {
+      updatedOrders = updatedOrders.filter((order) => {
+        const orderDate = order.createdAt ? new Date(order.createdAt.toDate()) : null;
+        return (
+          orderDate && orderDate >= filters.createdFromDate! && orderDate <= filters.createdToDate!
+        );
+      });
+    } else if (filters.createdFromDate) {
+      updatedOrders = updatedOrders.filter((order) => {
+        const orderDate = order.createdAt ? new Date(order.createdAt.toDate()) : null;
+        return orderDate && orderDate >= filters.createdFromDate!;
+      });
+    } else if (filters.createdToDate) {
+      updatedOrders = updatedOrders.filter((order) => {
+        const orderDate = order.createdAt ? new Date(order.createdAt.toDate()) : null;
+        return orderDate && orderDate <= filters.createdToDate!;
+      });
+    }
+
+    // Lọc theo staffId (Người bán)
+    if (filters.staffId) {
+      updatedOrders = updatedOrders.filter((order) => order.staffId === filters.staffId);
+    }
+
+    // Lọc theo chanelId (Kênh bán)
+    if (filters.chanelId) {
+      updatedOrders = updatedOrders.filter((order) => order.chanelId === filters.chanelId);
+    }
+
+    // Lọc theo paymentMethod
+    if (filters.paymentMethod) {
+      updatedOrders = updatedOrders.filter(
+        (order) => order.paymentInfo?.paymentMethod === filters.paymentMethod
+      );
+    }
+
+    return updatedOrders;
+  }, [orders, filters]);
+
   const sortedOrders = useMemo(() => {
-    let updatedOrders = [...orders].filter((item) => item !== undefined && item.id !== undefined);
+    let updatedOrders = [...filteredOrders].filter(
+      (item) => item !== undefined && item.id !== undefined
+    );
 
     if (sortState.status === 'asc') {
       updatedOrders.sort((a, b) => a.status.localeCompare(b.status));
@@ -117,10 +209,25 @@ export const Order = () => {
     }
 
     return updatedOrders;
-  }, [sortState, favorites, orders]);
+  }, [sortState, favorites, filteredOrders]);
+
+  // Dữ liệu hiển thị trên giao diện
+  const displayOrders = useMemo(() => {
+    if (sortedOrders.length === 0 && Object.keys(filters).length > 0) {
+      // Hiển thị alert nếu không tìm thấy dữ liệu sau khi lọc
+      Alert.alert(
+        'Không tìm thấy dữ liệu',
+        'Không có hóa đơn nào khớp với bộ lọc của bạn. Vui lòng thử lại với điều kiện khác.',
+        [{ text: 'OK', onPress: () => {} }]
+      );
+      // Trả về danh sách gốc nếu không tìm thấy dữ liệu
+      return originalOrders;
+    }
+    return sortedOrders;
+  }, [sortedOrders, originalOrders, filters]);
 
   const columns = TableColumns({
-    orders: sortedOrders,
+    orders: displayOrders,
     selected,
     favorites,
     toggleSelect,
@@ -151,23 +258,17 @@ export const Order = () => {
     );
   }
 
-  if (sortedOrders.length === 0) {
-    return (
-      <Block className="flex-1 items-center justify-center">
-        <Text type="medium14" className="text-gray-600">
-          Không có dữ liệu hóa đơn để hiển thị.
-        </Text>
-      </Block>
-    );
-  }
-
   return (
     <Block className="flex-1 bg-white">
       <Block className="mt-2 flex-1">
-        <ProductHeader products={sortedOrders} setProducts={setOrders} />
+        <ProductHeader
+          products={displayOrders}
+          setProducts={setOrders}
+          applyFilters={applyFilters}
+        />
         <Table
           columns={columns}
-          data={sortedOrders}
+          data={displayOrders}
           containerClassName="px-2"
           headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
           headerCellClassName="text-xs font-bold text-gray-700 px-2"

@@ -8,36 +8,26 @@ import { Platform } from 'react-native';
 import {
   InventoryTransactionType,
   InventoryTransaction,
+  InventoryTransactionStatus,
 } from 'firebase/types/inventory-transactions.ts';
-
-type StockCheckTransaction = {
-  id: string;
-  createdAt: Date;
-  updatedAt: Date;
-  stockBefore: number;
-  stockAfter: number;
-  discrepancy: number;
-  reason: string;
-  totalActual: number;
-  branchId: string;
-  increaseDiscrepancy: number;
-  decreaseDiscrepancy: number;
-};
+import InventoryService from 'firebase/service/inventoryService';
+import { TimeFilter } from 'firebase/utils/FillterTimer';
+import { calculateDateRange } from 'firebase/utils/DateUtils';
 
 type Props = {
   visible: boolean;
   onClose: (filters?: {
     branchId: string;
     type: InventoryTransactionType;
-    filters: StockCheckTransaction[];
+    filters: InventoryTransaction[];
   }) => void;
   branchId: string;
   transactionType: InventoryTransactionType;
-  inventories: StockCheckTransaction[];
+  inventories: InventoryTransaction[];
 };
 
 const FilterModal = ({ visible, onClose, branchId, transactionType, inventories }: Props) => {
-  const [originalInventories] = useState<StockCheckTransaction[]>(inventories);
+  const [originalInventories] = useState<InventoryTransaction[]>(inventories);
   const [selectedCreatedTime, setSelectedCreatedTime] = useState('Toàn thời gian');
   const [showTimeOptions, setShowTimeOptions] = useState(false);
   const [selectedPresetTime, setSelectedPresetTime] = useState<string>('Toàn thời gian');
@@ -45,11 +35,13 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
   const [createdFromDate, setCreatedFromDate] = useState<Date | null>(null);
   const [showCreatedToDate, setShowCreatedToDate] = useState(false);
   const [createdToDate, setCreatedToDate] = useState<Date | null>(null);
-  const [reasonFilter, setReasonFilter] = useState<string>('');
-  const [totalActualFrom, setTotalActualFrom] = useState<string>('');
-  const [totalActualTo, setTotalActualTo] = useState<string>('');
-  const [discrepancyFrom, setDiscrepancyFrom] = useState<string>('');
-  const [discrepancyTo, setDiscrepancyTo] = useState<string>('');
+  const [statusFilters, setStatusFilters] = useState({
+    [InventoryTransactionStatus.DRAFT]: true,
+    [InventoryTransactionStatus.BALANCED]: true,
+    [InventoryTransactionStatus.COMPLETED]: true,
+    [InventoryTransactionStatus.CANCELLED]: false,
+  });
+  const [creatorFilter, setCreatorFilter] = useState<string>('');
 
   const timeOptions = [
     { label: 'Hôm nay', group: 'Theo ngày' },
@@ -66,167 +58,167 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
     { label: 'Năm trước', group: 'Theo năm' },
   ];
 
-  const getDateRange = (preset: string) => {
-    const now = new Date();
+  const normalizeString = (str: string): string => {
+    if (!str) return '';
+    return str
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase();
+  };
+
+  const mapPresetToTimeFilter = (preset: string): TimeFilter => {
     switch (preset) {
       case 'Hôm nay':
-        return {
-          startDate: new Date(now.setHours(0, 0, 0, 0)),
-          endDate: new Date(now.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.TODAY;
       case 'Hôm qua':
-        const yesterday = new Date(now);
-        yesterday.setDate(now.getDate() - 1);
-        return {
-          startDate: new Date(yesterday.setHours(0, 0, 0, 0)),
-          endDate: new Date(yesterday.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.YESTERDAY;
       case 'Tuần này':
-        const startOfWeek = new Date(now.setDate(now.getDate() - now.getDay()));
-        return {
-          startDate: new Date(startOfWeek.setHours(0, 0, 0, 0)),
-          endDate: new Date(now.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.THIS_WEEK;
       case 'Tuần trước':
-        const lastWeek = new Date(now.setDate(now.getDate() - now.getDay() - 7));
-        const endOfLastWeek = new Date(now.setDate(now.getDate() - now.getDay() - 1));
-        return {
-          startDate: new Date(lastWeek.setHours(0, 0, 0, 0)),
-          endDate: new Date(endOfLastWeek.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.LAST_WEEK;
       case '7 ngày qua':
-        const sevenDaysAgo = new Date(now);
-        sevenDaysAgo.setDate(now.getDate() - 7);
-        return {
-          startDate: new Date(sevenDaysAgo.setHours(0, 0, 0, 0)),
-          endDate: new Date(now.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.LAST_7_DAYS;
       case 'Tháng này':
-        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-        return {
-          startDate: new Date(startOfMonth.setHours(0, 0, 0, 0)),
-          endDate: new Date(now.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.THIS_MONTH;
       case 'Tháng trước':
-        const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-        const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
-        return {
-          startDate: new Date(lastMonth.setHours(0, 0, 0, 0)),
-          endDate: new Date(endOfLastMonth.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.LAST_MONTH;
       case '30 ngày qua':
-        const thirtyDaysAgo = new Date(now);
-        thirtyDaysAgo.setDate(now.getDate() - 30);
-        return {
-          startDate: new Date(thirtyDaysAgo.setHours(0, 0, 0, 0)),
-          endDate: new Date(now.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.LAST_30_DAYS;
       case 'Quý này':
-        const currentQuarter = Math.floor(now.getMonth() / 3);
-        const startOfQuarter = new Date(now.getFullYear(), currentQuarter * 3, 1);
-        return {
-          startDate: new Date(startOfQuarter.setHours(0, 0, 0, 0)),
-          endDate: new Date(now.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.THIS_QUARTER;
       case 'Quý Trước':
-        const lastQuarter = Math.floor(now.getMonth() / 3) - 1;
-        const startOfLastQuarter = new Date(now.getFullYear(), lastQuarter * 3, 1);
-        const endOfLastQuarter = new Date(now.getFullYear(), lastQuarter * 3 + 3, 0);
-        return {
-          startDate: new Date(startOfLastQuarter.setHours(0, 0, 0, 0)),
-          endDate: new Date(endOfLastQuarter.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.LAST_QUARTER;
       case 'Năm nay':
-        return {
-          startDate: new Date(now.getFullYear(), 0, 1),
-          endDate: new Date(now.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.THIS_YEAR;
       case 'Năm trước':
-        const lastYear = new Date(now.getFullYear() - 1, 0, 1);
-        const endOfLastYear = new Date(now.getFullYear() - 1, 11, 31);
-        return {
-          startDate: new Date(lastYear.setHours(0, 0, 0, 0)),
-          endDate: new Date(endOfLastYear.setHours(23, 59, 59, 999)),
-        };
+        return TimeFilter.LAST_YEAR;
       default:
-        return { startDate: null, endDate: null };
+        return TimeFilter.CUSTOM;
     }
   };
 
-  const handleApplyFilter = () => {
-    let filteredData: StockCheckTransaction[] = [...inventories];
+  const handleApplyFilter = async () => {
+    try {
+      console.log('Bắt đầu áp dụng bộ lọc...');
+      console.log('Tham số đầu vào:', { branchId, transactionType });
 
-    // Lọc theo thời gian
-    if (selectedCreatedTime === 'Toàn thời gian' && selectedPresetTime !== 'Toàn thời gian') {
-      const { startDate, endDate } = getDateRange(selectedPresetTime);
-      if (startDate && endDate) {
-        filteredData = filteredData.filter((transaction) => {
-          const transactionDate = transaction.createdAt || new Date();
-          return transactionDate >= startDate && transactionDate <= endDate;
+      let startDate: Date = new Date(0);
+      let endDate: Date = new Date();
+
+      if (selectedCreatedTime === 'Toàn thời gian' && selectedPresetTime !== 'Toàn thời gian') {
+        const timeFilter = mapPresetToTimeFilter(selectedPresetTime);
+        const { startDate: presetStart, endDate: presetEnd } = calculateDateRange(timeFilter);
+        startDate = presetStart;
+        endDate = presetEnd;
+        console.log('Thời gian từ preset:', { startDate, endDate });
+      } else if (selectedCreatedTime === 'Lựa chọn khác') {
+        if (createdFromDate && createdToDate) {
+          startDate = new Date(createdFromDate.setHours(0, 0, 0, 0));
+          endDate = new Date(createdToDate.setHours(23, 59, 59, 999));
+          console.log('Thời gian tùy chỉnh:', { startDate, endDate });
+        } else {
+          console.log('Không có ngày tùy chỉnh, sử dụng mặc định');
+        }
+      }
+
+      const filterParams: {
+        statuses?: InventoryTransactionStatus[];
+        startDate?: Date;
+        endDate?: Date;
+      } = {};
+
+      const statusesToFilter: InventoryTransactionStatus[] = [];
+      if (statusFilters[InventoryTransactionStatus.DRAFT])
+        statusesToFilter.push(InventoryTransactionStatus.DRAFT);
+      if (statusFilters[InventoryTransactionStatus.BALANCED])
+        statusesToFilter.push(InventoryTransactionStatus.BALANCED);
+      if (statusFilters[InventoryTransactionStatus.COMPLETED])
+        statusesToFilter.push(InventoryTransactionStatus.COMPLETED);
+      if (statusFilters[InventoryTransactionStatus.CANCELLED])
+        statusesToFilter.push(InventoryTransactionStatus.CANCELLED);
+      console.log('Trạng thái được chọn:', statusesToFilter);
+      if (statusesToFilter.length > 0) {
+        filterParams.statuses = statusesToFilter;
+      }
+
+      if (
+        startDate.getTime() !== new Date(0).getTime() ||
+        endDate.getTime() !== new Date().getTime()
+      ) {
+        filterParams.startDate = startDate;
+        filterParams.endDate = endDate;
+      }
+
+      let filteredInventories = originalInventories;
+
+      // Lọc cục bộ dựa trên originalInventories
+      if (filterParams.statuses && filterParams.statuses.length > 0) {
+        filteredInventories = filteredInventories.filter((item) =>
+          filterParams.statuses!.includes(item.status as InventoryTransactionStatus)
+        );
+      }
+
+      if (filterParams.startDate && filterParams.endDate) {
+        filteredInventories = filteredInventories.filter((item) => {
+          const createdAt = new Date(item.createdAt);
+          return createdAt >= filterParams.startDate! && createdAt <= filterParams.endDate!;
         });
       }
-    } else if (selectedCreatedTime === 'Lựa chọn khác' && createdFromDate && createdToDate) {
-      filteredData = filteredData.filter((transaction) => {
-        const transactionDate = transaction.createdAt || new Date();
-        return transactionDate >= createdFromDate && transactionDate <= createdToDate;
-      });
-    }
 
-    // Lọc theo lý do
-    if (reasonFilter.trim()) {
-      filteredData = filteredData.filter((transaction) =>
-        transaction.reason.toLowerCase().includes(reasonFilter.toLowerCase())
-      );
-    }
+      if (creatorFilter.trim()) {
+        const normalizedCreatorFilter = normalizeString(creatorFilter.trim());
+        console.log('Người tạo (sau chuẩn hóa):', normalizedCreatorFilter);
+        filteredInventories = filteredInventories.filter((item) =>
+          item.staffId ? normalizeString(item.staffId).includes(normalizedCreatorFilter) : false
+        );
+        console.log('Dữ liệu sau khi lọc theo người tạo:', filteredInventories);
+      }
 
-    // Lọc theo tổng giá trị thực tế
-    const totalActualFromNum = totalActualFrom ? parseFloat(totalActualFrom) : null;
-    const totalActualToNum = totalActualTo ? parseFloat(totalActualTo) : null;
-    if (totalActualFromNum !== null || totalActualToNum !== null) {
-      filteredData = filteredData.filter((transaction) => {
-        const value = transaction.totalActual || 0;
-        const fromCondition = totalActualFromNum !== null ? value >= totalActualFromNum : true;
-        const toCondition = totalActualToNum !== null ? value <= totalActualToNum : true;
-        return fromCondition && toCondition;
-      });
-    }
+      if (filteredInventories.length === 0) {
+        console.log('Không có giao dịch nào khớp với bộ lọc');
+        Alert.alert(
+          'Không tìm thấy kết quả',
+          'Không có giao dịch nào khớp với bộ lọc bạn đã chọn.',
+          [{ text: 'OK', onPress: () => console.log('Người dùng nhấn OK, modal vẫn hiển thị') }]
+        );
+        return;
+      }
 
-    // Lọc theo chênh lệch
-    const discrepancyFromNum = discrepancyFrom ? parseFloat(discrepancyFrom) : null;
-    const discrepancyToNum = discrepancyTo ? parseFloat(discrepancyTo) : null;
-    if (discrepancyFromNum !== null || discrepancyToNum !== null) {
-      filteredData = filteredData.filter((transaction) => {
-        const value = transaction.discrepancy || 0;
-        const fromCondition = discrepancyFromNum !== null ? value >= discrepancyFromNum : true;
-        const toCondition = discrepancyToNum !== null ? value <= discrepancyToNum : true;
-        return fromCondition && toCondition;
-      });
-    }
-
-    // Kiểm tra và áp dụng bộ lọc
-    if (filteredData.length === 0) {
-      Alert.alert('Không tìm thấy kết quả', 'Không có giao dịch nào khớp với bộ lọc bạn đã chọn.', [
+      console.log('Dữ liệu đã lọc cục bộ:', filteredInventories);
+      onClose({ branchId, type: transactionType, filters: filteredInventories });
+    } catch (error) {
+      console.error('Lỗi trong handleApplyFilter:', error);
+      console.log('Dữ liệu gốc khi lỗi:', originalInventories);
+      Alert.alert('Lỗi', 'Đã có lỗi xảy ra khi lọc dữ liệu: ' + (error as Error).message, [
         {
           text: 'OK',
-          onPress: () => onClose({ branchId, type: transactionType, filters: originalInventories }),
+          onPress: () => console.log('Người dùng nhấn OK sau lỗi, modal vẫn hiển thị'),
         },
       ]);
-    } else {
-      onClose({ branchId, type: transactionType, filters: filteredData });
     }
   };
 
   const handleResetFilters = () => {
+    console.log('Đặt lại bộ lọc...');
     setSelectedCreatedTime('Toàn thời gian');
     setSelectedPresetTime('Toàn thời gian');
     setCreatedFromDate(null);
     setCreatedToDate(null);
-    setReasonFilter('');
-    setTotalActualFrom('');
-    setTotalActualTo('');
-    setDiscrepancyFrom('');
-    setDiscrepancyTo('');
-    onClose({ branchId, type: transactionType, filters: originalInventories });
+    setStatusFilters({
+      [InventoryTransactionStatus.DRAFT]: true,
+      [InventoryTransactionStatus.BALANCED]: true,
+      [InventoryTransactionStatus.COMPLETED]: true,
+      [InventoryTransactionStatus.CANCELLED]: false,
+    });
+    setCreatorFilter('');
+    console.log('Dữ liệu trả về khi đặt lại:', originalInventories);
+    onClose({
+      branchId,
+      type: transactionType,
+      filters: originalInventories,
+    });
   };
 
   return (
@@ -241,7 +233,6 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
           </Block>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            {/* Thời gian tạo */}
             <Block className="mb-6">
               <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
                 Thời gian tạo
@@ -313,7 +304,9 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
                     style={{ marginRight: 8 }}
                   />
                   <Text type="medium12" className="text-sm text-gray-800">
-                    Lựa chọn khác
+                    {createdFromDate && createdToDate
+                      ? `${createdFromDate.toLocaleDateString()} - ${createdToDate.toLocaleDateString()}`
+                      : 'Lựa chọn khác'}
                   </Text>
                 </Block>
                 <AntDesign name="calendar" size={16} color="#9ca3af" />
@@ -342,7 +335,7 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
               )}
               {showCreatedFromDate && (
                 <DateTimePicker
-                  value={createdFromDate || new Date()}
+                  value={createdFromDate || new Date('2015-05-09')}
                   mode="date"
                   display={Platform.OS === 'ios' ? 'inline' : 'default'}
                   onChange={(event, date) => {
@@ -353,7 +346,7 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
               )}
               {showCreatedToDate && (
                 <DateTimePicker
-                  value={createdToDate || new Date()}
+                  value={createdToDate || new Date('2025-05-09')}
                   mode="date"
                   display={Platform.OS === 'ios' ? 'inline' : 'default'}
                   onChange={(event, date) => {
@@ -364,72 +357,120 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
               )}
             </Block>
 
-            {/* Lọc theo lý do */}
             <Block className="mb-6">
               <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
-                Lý do
+                Trạng thái
+              </Text>
+              <TouchableOpacity
+                onPress={() =>
+                  setStatusFilters({
+                    ...statusFilters,
+                    [InventoryTransactionStatus.DRAFT]:
+                      !statusFilters[InventoryTransactionStatus.DRAFT],
+                  })
+                }
+                className="flex-row items-center border-b border-gray-200 px-2 py-3">
+                <Ionicons
+                  name={
+                    statusFilters[InventoryTransactionStatus.DRAFT] ? 'checkbox' : 'square-outline'
+                  }
+                  size={18}
+                  color={statusFilters[InventoryTransactionStatus.DRAFT] ? '#3b82f6' : '#9ca3af'}
+                  style={{ marginRight: 8 }}
+                />
+                <Text type="medium12" className="text-sm text-gray-800">
+                  Phiếu tạm
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() =>
+                  setStatusFilters({
+                    ...statusFilters,
+                    [InventoryTransactionStatus.BALANCED]:
+                      !statusFilters[InventoryTransactionStatus.BALANCED],
+                  })
+                }
+                className="flex-row items-center border-b border-gray-200 px-2 py-3">
+                <Ionicons
+                  name={
+                    statusFilters[InventoryTransactionStatus.BALANCED]
+                      ? 'checkbox'
+                      : 'square-outline'
+                  }
+                  size={18}
+                  color={statusFilters[InventoryTransactionStatus.BALANCED] ? '#3b82f6' : '#9ca3af'}
+                  style={{ marginRight: 8 }}
+                />
+                <Text type="medium12" className="text-sm text-gray-800">
+                  Đã cân bằng kho
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() =>
+                  setStatusFilters({
+                    ...statusFilters,
+                    [InventoryTransactionStatus.COMPLETED]:
+                      !statusFilters[InventoryTransactionStatus.COMPLETED],
+                  })
+                }
+                className="flex-row items-center border-b border-gray-200 px-2 py-3">
+                <Ionicons
+                  name={
+                    statusFilters[InventoryTransactionStatus.COMPLETED]
+                      ? 'checkbox'
+                      : 'square-outline'
+                  }
+                  size={18}
+                  color={
+                    statusFilters[InventoryTransactionStatus.COMPLETED] ? '#3b82f6' : '#9ca3af'
+                  }
+                  style={{ marginRight: 8 }}
+                />
+                <Text type="medium12" className="text-sm text-gray-800">
+                  Hoàn thành
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() =>
+                  setStatusFilters({
+                    ...statusFilters,
+                    [InventoryTransactionStatus.CANCELLED]:
+                      !statusFilters[InventoryTransactionStatus.CANCELLED],
+                  })
+                }
+                className="flex-row items-center border-b border-gray-200 px-2 py-3">
+                <Ionicons
+                  name={
+                    statusFilters[InventoryTransactionStatus.CANCELLED]
+                      ? 'checkbox'
+                      : 'square-outline'
+                  }
+                  size={18}
+                  color={
+                    statusFilters[InventoryTransactionStatus.CANCELLED] ? '#3b82f6' : '#9ca3af'
+                  }
+                  style={{ marginRight: 8 }}
+                />
+                <Text type="medium12" className="text-sm text-gray-800">
+                  Đã hủy
+                </Text>
+              </TouchableOpacity>
+            </Block>
+
+            <Block className="mb-6">
+              <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
+                Người tạo
               </Text>
               <TextInput
-                value={reasonFilter}
-                onChangeText={setReasonFilter}
-                placeholder="Nhập lý do (ví dụ: Lý do 2)"
+                value={creatorFilter}
+                onChangeText={setCreatorFilter}
+                placeholder="Nhập mã hoặc tên người tạo"
                 placeholderTextColor="#9ca3af"
                 className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
               />
             </Block>
-
-            {/* Lọc theo tổng giá trị thực tế */}
-            <Block className="mb-6">
-              <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
-                Tổng giá trị thực tế
-              </Text>
-              <Block className="flex-row space-x-2">
-                <TextInput
-                  value={totalActualFrom}
-                  onChangeText={setTotalActualFrom}
-                  placeholder="Từ"
-                  placeholderTextColor="#9ca3af"
-                  keyboardType="numeric"
-                  className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
-                />
-                <TextInput
-                  value={totalActualTo}
-                  onChangeText={setTotalActualTo}
-                  placeholder="Đến"
-                  placeholderTextColor="#9ca3af"
-                  keyboardType="numeric"
-                  className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
-                />
-              </Block>
-            </Block>
-
-            {/* Lọc theo chênh lệch */}
-            <Block className="mb-6">
-              <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
-                Chênh lệch
-              </Text>
-              <Block className="flex-row space-x-2">
-                <TextInput
-                  value={discrepancyFrom}
-                  onChangeText={setDiscrepancyFrom}
-                  placeholder="Từ"
-                  placeholderTextColor="#9ca3af"
-                  keyboardType="numeric"
-                  className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
-                />
-                <TextInput
-                  value={discrepancyTo}
-                  onChangeText={setDiscrepancyTo}
-                  placeholder="Đến"
-                  placeholderTextColor="#9ca3af"
-                  keyboardType="numeric"
-                  className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
-                />
-              </Block>
-            </Block>
           </ScrollView>
 
-          {/* Nút điều khiển */}
           <Block className="mt-4 flex-row justify-between">
             <TouchableOpacity
               onPress={handleResetFilters}

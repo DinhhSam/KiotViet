@@ -17,7 +17,17 @@ type InventoryColumnsProps = {
   toggleSelect: (id: string) => void;
   toggleFavorite: (id: string) => void;
   handleSort: (
-    column: 'id' | 'stockBefore' | 'stockAfter' | 'discrepancy' | 'star',
+    column:
+      | 'id'
+      | 'stockBefore'
+      | 'stockAfter'
+      | 'discrepancy'
+      | 'star'
+      | 'createdAt'
+      | 'updatedAt'
+      | 'increaseDiscrepancy'
+      | 'decreaseDiscrepancy'
+      | 'totalActual',
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => void;
   sortState: {
@@ -26,6 +36,11 @@ type InventoryColumnsProps = {
     stockAfter: 'asc' | 'desc' | 'none';
     discrepancy: 'asc' | 'desc' | 'none';
     star: 'asc' | 'desc' | 'favoritesFirst' | 'none';
+    createdAt: 'asc' | 'desc' | 'none';
+    updatedAt: 'asc' | 'desc' | 'none';
+    increaseDiscrepancy: 'asc' | 'desc' | 'none';
+    decreaseDiscrepancy: 'asc' | 'desc' | 'none';
+    totalActual: 'asc' | 'desc' | 'none';
   };
 };
 
@@ -152,6 +167,7 @@ export const InventoryColumns = ({
         </Text>
       ),
     },
+
     {
       key: 'stockBefore',
       title: (
@@ -171,7 +187,53 @@ export const InventoryColumns = ({
       ),
       render: (_: any, row: any) => (
         <Text type="medium12" className="text-xs text-gray-800">
-          {(row.stockBefore || 0).toLocaleString()}
+          {row.stockBefore || 'N/A'}
+        </Text>
+      ),
+    },
+    {
+      key: 'stockAfter',
+      title: (
+        <TouchableOpacity onPress={handleStockAfterSort} className="flex-row items-center">
+          <Text type="medium14" className="text-xs font-bold text-gray-700">
+            Thực tế
+          </Text>
+          {sortState.stockAfter !== 'none' && (
+            <AntDesign
+              name={sortState.stockAfter === 'asc' ? 'arrowup' : 'arrowdown'}
+              size={16}
+              color="#000"
+              style={{ marginLeft: 4 }}
+            />
+          )}
+        </TouchableOpacity>
+      ),
+      render: (_: any, row: any) => (
+        <Text type="medium12" className="text-xs text-gray-800">
+          {row.stockAfter || 'N/A'}
+        </Text>
+      ),
+    },
+    {
+      key: 'discrepancy',
+      title: (
+        <TouchableOpacity onPress={handleDiscrepancySort} className="flex-row items-center">
+          <Text type="medium14" className="text-xs font-bold text-gray-700">
+            Chênh lệch
+          </Text>
+          {sortState.discrepancy !== 'none' && (
+            <AntDesign
+              name={sortState.discrepancy === 'asc' ? 'arrowup' : 'arrowdown'}
+              size={16}
+              color="#000"
+              style={{ marginLeft: 4 }}
+            />
+          )}
+        </TouchableOpacity>
+      ),
+      render: (_: any, row: any) => (
+        <Text type="medium12" className="text-xs text-gray-800">
+          {row.discrepancy || 'N/A'}
         </Text>
       ),
     },

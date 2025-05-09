@@ -15,12 +15,13 @@ import { DrawerParamList } from '@navigation/Stack';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import routes from '@navigation/routes';
 
-const ProductHeader = ({ products, setProducts }: any) => {
+const ProductHeader = ({ products, setProducts, applyFilters }: any) => {
   const [showMenu, setShowMenu] = useState(false);
   const [showFile, setShowFile] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [isMenuVisible, setIsMenuVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [menuItems, setMenuItems] = useState([
     { label: 'Mã hoá đơn', checked: true },
@@ -63,13 +64,15 @@ const ProductHeader = ({ products, setProducts }: any) => {
       prevItems.map((item, i) => (i === index ? { ...item, checked: !item.checked } : item))
     );
   };
+
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    applyFilters({ searchQuery: query });
+  };
+
   return (
     <Block className="relative z-50 flex-row items-center bg-gray-100 px-4 py-3">
-      <TouchableOpacity
-        className="mr-3"
-        onPress={() => {
-          setShowFilterModal(true);
-        }}>
+      <TouchableOpacity className="mr-3" onPress={() => setShowFilterModal(true)}>
         <Image source={filter} className="h-5 w-5" />
       </TouchableOpacity>
       <Block className="mr-3 flex-1 flex-row items-center rounded border border-gray-300 bg-white px-3 py-2">
@@ -78,6 +81,8 @@ const ProductHeader = ({ products, setProducts }: any) => {
           placeholder="Theo mã, tên hàng"
           placeholderTextColor="#6b7280"
           className="flex-1 text-sm text-gray-800"
+          value={searchQuery}
+          onChangeText={handleSearch}
         />
       </Block>
       <Block className="relative mr-2">
@@ -93,9 +98,7 @@ const ProductHeader = ({ products, setProducts }: any) => {
           <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
             <TouchableOpacity
               className="border-b border-gray-200 px-4 py-3"
-              onPress={() => {
-                navigateTo(routes.PAYMENT);
-              }}>
+              onPress={() => navigateTo(routes.PAYMENT)}>
               <Text className="text-sm text-gray-800" type={'regular14'}>
                 Thêm hoá đơn
               </Text>
@@ -152,7 +155,7 @@ const ProductHeader = ({ products, setProducts }: any) => {
                     onValueChange={() => toggleMenuItem(index)}
                     label={item.label}
                     labelClassName="text-sm text-gray-700"
-                    showLabel={false} // Ẩn label của CheckBox vì đã có Text bên cạnh
+                    showLabel={false}
                   />
                   <Text type="medium14" className="ml-2 text-sm text-gray-700">
                     {item.label}
@@ -169,7 +172,7 @@ const ProductHeader = ({ products, setProducts }: any) => {
                     onValueChange={() => toggleMenuItem(index + 12)}
                     label={item.label}
                     labelClassName="text-sm text-gray-700"
-                    showLabel={false} // Ẩn label của CheckBox vì đã có Text bên cạnh
+                    showLabel={false}
                   />
                   <Text type="medium14" className="ml-2 text-sm text-gray-700">
                     {item.label}
@@ -180,7 +183,11 @@ const ProductHeader = ({ products, setProducts }: any) => {
           </Block>
         </Block>
       )}
-      <FilterModal visible={showFilterModal} onClose={() => setShowFilterModal(false)} />
+      <FilterModal
+        visible={showFilterModal}
+        onClose={() => setShowFilterModal(false)}
+        onApplyFilters={applyFilters}
+      />
     </Block>
   );
 };

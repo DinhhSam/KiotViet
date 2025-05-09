@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, TextInput, TouchableOpacity, ScrollView } from 'react-native';
+import { Modal, TouchableOpacity, ScrollView } from 'react-native';
 import { Block, Text } from '@components';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,25 +9,13 @@ import { Platform } from 'react-native';
 
 // Định nghĩa kiểu cho các bộ lọc
 interface Filters {
-  selectedType: string;
-  selectedStock: string;
-  selectedBrands: string[];
-  selectedDirectSale: string;
-  selectedCreatedTime: string;
-  selectedPresetTime: string;
   createdFromDate: Date | null;
   createdToDate: Date | null;
-  selectedOutOfStockTimeMode: string;
-  selectedPresetOutOfStockTime: string;
-  outOfStockFromDate: Date | null;
-  outOfStockToDate: Date | null;
-  selectedSalesChannel: string;
-  selectedDisplayOption: string;
-  selectedSource: string;
-  selectedSales: string;
-  selectedBrand: string;
-  selectedPaymentMethod: string;
-  selectedPriceList: string;
+  status: string | undefined;
+  createdBy: string | undefined;
+  staffId: string | undefined;
+  chanelId: string | undefined;
+  paymentMethod: string | undefined;
 }
 
 const FilterModal = ({
@@ -39,12 +27,6 @@ const FilterModal = ({
   onClose: () => void;
   onApplyFilters: (filters: Partial<Filters>) => void;
 }) => {
-  const [selectedType, setSelectedType] = useState<string>('Tất cả');
-  const [selectedStock, setSelectedStock] = useState<string>('Tất cả');
-  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
-  const [selectedDirectSale, setSelectedDirectSale] = useState<string>('Tất cả');
-  const [brandModalVisible, setBrandModalVisible] = useState(false);
-
   // State cho "Thời gian tạo"
   const [showCreatedFromDate, setShowCreatedFromDate] = useState(false);
   const [showCreatedToDate, setShowCreatedToDate] = useState(false);
@@ -54,18 +36,9 @@ const FilterModal = ({
   const [selectedPresetTime, setSelectedPresetTime] = useState<string>('Toàn thời gian');
   const [showTimeOptions, setShowTimeOptions] = useState(false);
 
-  // State cho "Ngày dự kiến hết hàng"
-  const [selectedOutOfStockTimeMode, setSelectedOutOfStockTimeMode] = useState('Toàn thời gian');
-  const [selectedPresetOutOfStockTime, setSelectedPresetOutOfStockTime] =
-    useState<string>('Toàn thời gian');
-  const [outOfStockFromDate, setOutOfStockFromDate] = useState<Date | null>(null);
-  const [outOfStockToDate, setOutOfStockToDate] = useState<Date | null>(null);
-
-  // State cho "Liên kết kênh bán"
-  const [selectedSalesChannel, setSelectedSalesChannel] = useState<string>('Tất cả');
-
-  // State cho "Lựa chọn hiện thị" (dạng radio)
-  const [selectedDisplayOption, setSelectedDisplayOption] = useState<string>('Tất cả');
+  // State cho "Trạng thái"
+  const [selectedType, setSelectedType] = useState<string>('Tất cả');
+  const typeOptions = ['Tất cả', 'Chờ xử lý', 'Hoàn thành', 'Đã trả hàng'];
 
   // State cho "Người tạo"
   const [selectedSource, setSelectedSource] = useState<string>('Chọn người tạo');
@@ -80,21 +53,14 @@ const FilterModal = ({
   // State cho "Kênh bán"
   const [selectedBrand, setSelectedBrand] = useState<string>('Chọn kênh bán');
   const [showBrandOptions, setShowBrandOptions] = useState(false);
-  const brandOptions = ['Bán trực tiếp', 'Facebook', 'Instagram', 'Khác'];
+  const brandOptions = ['Bán trực tiếp', 'Online'];
 
   // State cho "Phương thức thanh toán"
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(
     'Chọn phương thức thanh toán'
   );
   const [showPaymentMethodOptions, setShowPaymentMethodOptions] = useState(false);
-  const paymentMethodOptions = ['Tiền mặt', 'Thẻ', 'Chuyển khoản', 'Ví'];
-
-  // State cho "Nguồn tạo"
-  const [selectedPriceList, setSelectedPriceList] = useState<string>('Chọn nguồn tạo');
-  const [showPriceListOptions, setShowPriceListOptions] = useState(false);
-  const PriceListOptions = ['NV000003', 'NV000005', 'NV000004'];
-
-  const typeOptions = ['Tất cả', 'Hoàn thành', 'Đã hủy'];
+  const paymentMethodOptions = ['Tiền mặt', 'Thẻ', 'Chuyển khoản', 'Ví điện tử'];
 
   const timeOptions = [
     { label: 'Hôm nay', group: 'Theo ngày' },
@@ -104,14 +70,11 @@ const FilterModal = ({
     { label: '7 ngày qua', group: 'Theo tuần' },
     { label: 'Tháng này', group: 'Theo tháng' },
     { label: 'Tháng trước', group: 'Theo tháng' },
-    { label: 'Tháng này (âm lịch)', group: 'Theo tháng' },
     { label: '30 ngày qua', group: 'Theo tháng' },
     { label: 'Quý này', group: 'Theo quý' },
     { label: 'Quý Trước', group: 'Theo quý' },
     { label: 'Năm nay', group: 'Theo năm' },
     { label: 'Năm trước', group: 'Theo năm' },
-    { label: 'Năm này (âm lịch)', group: 'Theo năm' },
-    { label: 'Năm trước (âm lịch)', group: 'Theo năm' },
     { label: 'Toàn thời gian', group: 'Theo năm' },
   ];
 
@@ -181,12 +144,18 @@ const FilterModal = ({
   const handleApplyFilters = () => {
     // Ánh xạ các giá trị từ UI sang định dạng Firestore
     let status: string | undefined;
-    if (selectedType === 'Hoàn thành') {
-      status = 'paid';
-    } else if (selectedType === 'Đã hủy') {
-      status = 'CANCELLED';
-    } else {
-      status = undefined;
+    switch (selectedType) {
+      case 'Chờ xử lý':
+        status = 'pending';
+        break;
+      case 'Hoàn thành':
+        status = 'paid';
+        break;
+      case 'Đã trả hàng':
+        status = 'returned';
+        break;
+      default:
+        status = undefined;
     }
 
     let chanelId: string | undefined;
@@ -194,9 +163,7 @@ const FilterModal = ({
       case 'Bán trực tiếp':
         chanelId = 'CHANNEL_DIRECT';
         break;
-      case 'Facebook':
-      case 'Instagram':
-      case 'Khác':
+      case 'Online':
         chanelId = 'CHANNEL_ONLINE';
         break;
       default:
@@ -214,8 +181,8 @@ const FilterModal = ({
       case 'Chuyển khoản':
         paymentMethod = 'transfer';
         break;
-      case 'Ví':
-        paymentMethod = 'wallet';
+      case 'Ví điện tử':
+        paymentMethod = 'e-wallet';
         break;
       default:
         paymentMethod = undefined;
@@ -234,23 +201,6 @@ const FilterModal = ({
     onApplyFilters({
       createdFromDate: finalFromDate,
       createdToDate: finalToDate,
-      selectedType,
-      selectedStock,
-      selectedBrands,
-      selectedDirectSale,
-      selectedCreatedTime,
-      selectedPresetTime,
-      selectedOutOfStockTimeMode,
-      selectedPresetOutOfStockTime,
-      outOfStockFromDate,
-      outOfStockToDate,
-      selectedSalesChannel,
-      selectedDisplayOption,
-      selectedSource,
-      selectedSales,
-      selectedBrand,
-      selectedPaymentMethod,
-      selectedPriceList,
       status,
       createdBy: selectedSource === 'Chọn người tạo' ? undefined : selectedSource,
       staffId: selectedSales === 'Chọn người bán' ? undefined : selectedSales,
@@ -268,13 +218,7 @@ const FilterModal = ({
         return (
           <FontAwesome6 name="nfc-directional" size={16} color="black" style={{ marginRight: 8 }} />
         );
-      case 'Facebook':
-        return (
-          <AntDesign name="facebook-square" size={16} color="#4b5563" style={{ marginRight: 8 }} />
-        );
-      case 'Instagram':
-        return <AntDesign name="instagram" size={16} color="#4b5563" style={{ marginRight: 8 }} />;
-      case 'Khác':
+      case 'Online':
         return (
           <AntDesign name="shoppingcart" size={16} color="#4b5563" style={{ marginRight: 8 }} />
         );
@@ -290,7 +234,7 @@ const FilterModal = ({
           <Block className="h-[85%] w-11/12 max-w-[400px] rounded-2xl bg-white p-4">
             <Block className="mb-4 flex-row items-center justify-between">
               <Text type="bold20" className="text-xl font-bold text-gray-800">
-                Hàng hóa
+                Bộ lọc hóa đơn
               </Text>
               <TouchableOpacity onPress={onClose}>
                 <AntDesign name="close" size={24} color="black" />
@@ -300,7 +244,7 @@ const FilterModal = ({
             <ScrollView showsVerticalScrollIndicator={false}>
               <Block className="mb-6">
                 <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
-                  Thời gian
+                  Thời gian tạo
                 </Text>
                 <TouchableOpacity
                   onPress={() => {
@@ -575,42 +519,6 @@ const FilterModal = ({
                         className="py-1">
                         <Text type="medium12" className="text-blue-600">
                           {method}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </Block>
-                )}
-              </Block>
-
-              {/* Nguồn tạo */}
-              <Block className="mb-6">
-                <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
-                  Nguồn tạo
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setShowPriceListOptions(!showPriceListOptions)}
-                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                  <Text type="medium12" className="text-sm text-gray-800">
-                    {selectedPriceList}
-                  </Text>
-                  <AntDesign
-                    name={showPriceListOptions ? 'up' : 'down'}
-                    size={16}
-                    color="#9ca3af"
-                  />
-                </TouchableOpacity>
-                {showPriceListOptions && (
-                  <Block className="mt-2 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
-                    {PriceListOptions.map((source) => (
-                      <TouchableOpacity
-                        key={source}
-                        onPress={() => {
-                          setSelectedPriceList(source);
-                          setShowPriceListOptions(false);
-                        }}
-                        className="py-1">
-                        <Text type="medium12" className="text-blue-600">
-                          {source}
                         </Text>
                       </TouchableOpacity>
                     ))}

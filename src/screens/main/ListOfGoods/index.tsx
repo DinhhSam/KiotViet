@@ -37,7 +37,7 @@ export const ListOfGoods = () => {
   const [selectedCreatedTime, setSelectedCreatedTime] = useState('Toàn thời gian');
   const [selectedLocation, setSelectedLocation] = useState<string>('Tất cả');
   const [selectedDisplayOption, setSelectedDisplayOption] = useState<string>('Tất cả');
-  const [searchName, setSearchName] = useState<string>(''); // Thêm state cho tên sản phẩm
+  const [searchName, setSearchName] = useState<string>('');
 
   const productHeaderRef = useRef<{
     resetFilters: () => void;
@@ -115,7 +115,7 @@ export const ListOfGoods = () => {
     setCreatedToDate(null);
     setSelectedLocation('Tất cả');
     setSelectedDisplayOption('Tất cả');
-    setSearchName(''); // Reset tên sản phẩm
+    setSearchName('');
     setProducts(originalProducts);
   };
 
@@ -126,43 +126,19 @@ export const ListOfGoods = () => {
     }
     setLoading(true);
     try {
-      // Chỉ áp dụng một bộ lọc phạm vi tại một thời điểm
-      let filterOptions: InventoryFilterOptions = { ...options };
-
-      // Nếu có bộ lọc tên, ưu tiên bộ lọc tên và bỏ các bộ lọc phạm vi khác
-      if (options.name) {
-        filterOptions = {
-          name: options.name,
-          productType: options.productType,
-          brandId: options.brandId,
-          locationId: options.locationId,
-          directSales: options.directSales,
-          isActive: options.isActive,
-        };
-      }
-      // Nếu không có bộ lọc tên, nhưng có bộ lọc tồn kho, ưu tiên bộ lọc tồn kho
-      else if (options.stockStatus && options.stockStatus !== 'all') {
-        filterOptions = {
-          stockStatus: options.stockStatus,
-          customStockRange: options.customStockRange,
-          productType: options.productType,
-          brandId: options.brandId,
-          locationId: options.locationId,
-          directSales: options.directSales,
-          isActive: options.isActive,
-        };
-      }
-      // Nếu không có bộ lọc tên và tồn kho, nhưng có bộ lọc thời gian, ưu tiên bộ lọc thời gian
-      else if (options.createdAt && options.createdAt.type === 'custom') {
-        filterOptions = {
-          createdAt: options.createdAt,
-          productType: options.productType,
-          brandId: options.brandId,
-          locationId: options.locationId,
-          directSales: options.directSales,
-          isActive: options.isActive,
-        };
-      }
+      // Áp dụng tất cả các bộ lọc cùng lúc
+      const filterOptions: InventoryFilterOptions = {
+        name: options.name || undefined,
+        stockStatus: options.stockStatus,
+        customStockRange: options.customStockRange,
+        expectedOutOfStock: options.expectedOutOfStock,
+        createdAt: options.createdAt,
+        brandId: options.brandId,
+        locationId: options.locationId,
+        productType: options.productType,
+        directSales: options.directSales,
+        isActive: options.isActive,
+      };
 
       const filteredProducts = await productService.filterProductsByUIOptions(
         branchId,
@@ -204,6 +180,53 @@ export const ListOfGoods = () => {
     setProducts(originalProducts);
   };
 
+  const handleDeleteProduct = async (productId: string) => {
+    if (!branchId) {
+      setError('Không tìm thấy branchId trong thông tin người dùng');
+      return;
+    }
+    Alert.alert('Xác nhận xóa', 'Bạn có chắc chắn muốn xóa sản phẩm này không?', [
+      {
+        text: 'Hủy',
+        style: 'cancel',
+      },
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await productService.deleteProduct(branchId, productId);
+            setProducts(products.filter((product) => product.id !== productId));
+            setOriginalProducts(originalProducts.filter((product) => product.id !== productId));
+            Alert.alert('Thành công', 'Sản phẩm đã được xóa.');
+          } catch (error) {
+            console.error('Lỗi khi xóa sản phẩm:', error);
+            Alert.alert('Lỗi', 'Không thể xóa sản phẩm. Vui lòng thử lại.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleUpdateProduct = async (productId: string, updatedData: Partial<Product>) => {
+    if (!branchId) {
+      setError('Không tìm thấy branchId trong thông tin người dùng');
+      return;
+    }
+    try {
+      await productService.updateProduct(productId, updatedData);
+      const updatedProducts = products.map((product) =>
+        product.id === productId ? { ...product, ...updatedData } : product
+      );
+      setProducts(updatedProducts);
+      setOriginalProducts(updatedProducts);
+      Alert.alert('Thành công', 'Sản phẩm đã được cập nhật.');
+    } catch (error) {
+      console.error('Lỗi khi cập nhật sản phẩm:', error);
+      Alert.alert('Lỗi', 'Không thể cập nhật sản phẩm. Vui lòng thử lại.');
+    }
+  };
+
   const sortedProducts = useMemo(() => {
     let updatedProducts = [...products];
     if (sortState.star === 'asc') updatedProducts.sort((a, b) => (a.star || 0) - (b.star || 0));
@@ -240,7 +263,13 @@ export const ListOfGoods = () => {
     sortState,
   });
 
-  const renderRowDetail = (row: Product) => <ProductDetail row={row} />;
+  const renderRowDetail = (row: Product) => (
+    <ProductDetail
+      row={row}
+      onDelete={() => handleDeleteProduct(row.id || '')}
+      onUpdate={(updatedData: Partial<Product>) => handleUpdateProduct(row.id || '', updatedData)}
+    />
+  );
 
   if (!branchId) {
     return (

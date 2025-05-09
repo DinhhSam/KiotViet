@@ -209,16 +209,16 @@ const FilterModal = forwardRef(
         productType: typeFilter,
         stockStatus: stockFilter,
         customStockRange: customStockRange,
+        createdAt: timeFilter,
         brandId: selectedBrand || undefined,
         directSales: directSalesFilter,
-        createdAt: timeFilter,
         isActive:
           selectedDisplayOption === 'Hàng đang kinh doanh'
             ? true
             : selectedDisplayOption === 'Hàng ngừng kinh doanh'
               ? false
               : undefined,
-        locationId: selectedLocation !== 'Tất cả' ? selectedLocation : undefined, // Đổi từ locate thành locationId
+        locationId: selectedLocation !== 'Tất cả' ? selectedLocation : undefined,
       };
 
       onApplyFilters(inventoryFilterOptions);
@@ -258,7 +258,7 @@ const FilterModal = forwardRef(
             <Block className="h-[85%] w-11/12 max-w-[400px] rounded-2xl bg-white p-4">
               <Block className="mb-4 flex-row items-center justify-between">
                 <Text type="bold20" className="text-xl font-bold text-gray-800">
-                  Hàng hóa
+                  Bộ lọc sản phẩm
                 </Text>
                 <TouchableOpacity onPress={onClose}>
                   <AntDesign name="close" size={24} color="black" />
@@ -516,7 +516,7 @@ const FilterModal = forwardRef(
                   onPress={handleApplyFilters}
                   className="h-10 flex-1 items-center justify-center rounded-md bg-green-500">
                   <Text type="bold18" className="text-white">
-                    Đồng ý
+                    Áp dụng
                   </Text>
                 </TouchableOpacity>
               </Block>

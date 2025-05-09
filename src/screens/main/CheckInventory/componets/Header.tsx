@@ -58,10 +58,10 @@ const Header = ({ branchId, transactionType, onApplyFilters, inventories }: Head
   }) => {
     setIsFilterModalVisible(false);
     if (result && result.filters && result.filters.length > 0) {
-      console.log('Applying filtered data from modal:', result.filters);
+      console.log('Dữ liệu từ FilterModal:', result.filters);
       onApplyFilters(result.filters);
     } else {
-      console.log('No filters applied, resetting to original inventories');
+      console.log('Không có bộ lọc từ FilterModal, trả về dữ liệu gốc:', inventories);
       onApplyFilters(inventories);
     }
   };
@@ -73,7 +73,7 @@ const Header = ({ branchId, transactionType, onApplyFilters, inventories }: Head
 
     timeoutRef.current = setTimeout(() => {
       if (!value.trim()) {
-        console.log('No search query, resetting to all inventories');
+        console.log('Không có từ khóa tìm kiếm, trả về toàn bộ dữ liệu:', inventories);
         onApplyFilters(inventories);
         return;
       }
@@ -82,8 +82,8 @@ const Header = ({ branchId, transactionType, onApplyFilters, inventories }: Head
           .filter(Boolean)
           .some((field) => field?.toLowerCase().includes(value.toLowerCase()))
       );
-      console.log('Filtered search data:', filteredData);
-      onApplyFilters(filteredData);
+      console.log('Dữ liệu sau khi tìm kiếm:', filteredData);
+      onApplyFilters(filteredData.length > 0 ? filteredData : inventories);
     }, 300);
   };
 
