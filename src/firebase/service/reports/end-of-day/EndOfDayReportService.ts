@@ -169,7 +169,6 @@ class EndOfDayReportService {
         totalRevenue += item.totalPrice || 0;
       }
   
-      const paymentInfo = receipt.paymentInfo || {};
       const vat = 0;
       const customerPayment = 0;
   
@@ -181,7 +180,7 @@ class EndOfDayReportService {
         customerPayment,
         vat,
         returnAmount: 0,
-        netRevenue: totalRevenue - discount - (paymentInfo?.discount?.value || 0), // Có thể là total = revenue - discount + vat + phụ phí
+        netRevenue: totalRevenue - discount - vat || 0, // Có thể là total = revenue - discount + vat + phụ phí
         type: 'RECEIPT', // => Giao dịch bán hàng
       });
     }
