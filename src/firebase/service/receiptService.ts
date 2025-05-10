@@ -299,7 +299,7 @@ class ReceiptService {
     }
   ): Promise<Receipt[]> {
     try {
-      let receipts: Receipt[] = [];
+      const receipts: Receipt[] = [];
 
       // Xác định collection dựa trên status
       if (filters.status?.includes('returned')) {
@@ -507,6 +507,49 @@ class ReceiptService {
       return `Đã import thành công ${validatedReceipts.length} hoá đơn`;
     } catch (error: any) {
       throw new Error('Lỗi khi import file Excel: ' + error.message);
+    }
+  }
+
+  async payReceipt(receipt: Receipt): Promise<string> {
+    try {
+      if (!receipt || !receipt.id || !receipt.branchId) {
+        throw new Error('Thông tin hoá đơn không hợp lệ');
+      }
+
+      const receiptRef = firestore()
+        .collection(COLLECTIONS.RECEIPTS)
+        .doc(receipt.branchId)
+        .collection(COLLECTIONS.RECEIPTS)
+        .doc().id;
+      const receiptDate = {
+        id: receiptRef,
+        ...receipt,
+        status: ReceiptStatus.PAID,
+        updatedAt: firestore.FieldValue.serverTimestamp(),
+        createby: receipt.createdBy,
+      };
+      await firestore()
+        .collection(COLLECTIONS.RECEIPTS)
+        .doc(receipt.branchId)
+        .collection(COLLECTIONS.RECEIPTS)
+        .doc(receiptRef)
+        .set(receiptDate);
+
+      // Nếu có customerId, cập nhật thông tin mua hàng của khách
+      if (receipt.customerId && receipt.paymentInfo?.total) {
+        await CustomerService.updateCustomerPurchases(
+          receipt.customerId,
+          receipt.paymentInfo.total,
+          false,
+          receipt.updatedBy || '',
+          receipt.branchId
+        );
+      }
+
+      return 'Thanh toán hoá đơn thành công';
+    } catch (error) {
+      console.error('Receipt Service - payReceipt:', error);
+      throw new Error('Lỗi khi thanh toán hoá đơn: ' + (error as Error).message);
     }
   }
 }
