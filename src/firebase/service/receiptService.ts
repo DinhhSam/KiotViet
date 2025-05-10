@@ -1,7 +1,9 @@
 import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import * as FileSystem from 'expo-file-system';
 import { Product } from 'firebase/types';
 import { ChannelSales } from 'firebase/types/channelSales';
 import { Receipt, ReturnReceipt, ReceiptStatus, ReceiptItem } from 'firebase/types/receipt';
+import * as XLSX from 'xlsx';
 
 import CustomerService from './customerService';
 import COLLECTIONS from '../collectionNames';
@@ -297,50 +299,214 @@ class ReceiptService {
     }
   ): Promise<Receipt[]> {
     try {
-      const collectionRef = firestore()
-        .collection(COLLECTIONS.RECEIPTS)
-        .doc(branchId)
-        .collection(COLLECTIONS.RECEIPTS);
+      let receipts: Receipt[] = [];
 
-      let query: FirebaseFirestoreTypes.Query = collectionRef;
+      // Xác định collection dựa trên status
+      if (filters.status?.includes('returned')) {
+        // Nếu có status returned, truy vấn từ collection RETURNS
+        const returnsRef = firestore()
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(branchId)
+          .collection(COLLECTIONS.RETURNS);
 
-      if (filters.timeRange) {
-        query = query.where('createdAt', '>=', filters.timeRange.from);
-        query = query.where('createdAt', '<=', filters.timeRange.to);
-      }
+        let returnsQuery: FirebaseFirestoreTypes.Query = returnsRef;
 
-      if (filters.status && filters.status.length > 0) {
-        query = query.where('status', 'in', filters.status);
-      }
-
-      if (filters.paymentMethod) {
-        query = query.where('paymentMethod', '==', filters.paymentMethod);
-      }
-
-      if (filters.creator) {
-        query = query.where('creator', '==', filters.creator);
-      }
-
-      if (filters.seller) {
-        query = query.where('seller', '==', filters.seller);
-      }
-
-      if (filters.salesChannel) {
-        query = query.where('salesChannel', '==', filters.salesChannel);
-      }
-
-      const snapshot = await query.get();
-      const receipts: Receipt[] = [];
-      snapshot.forEach((doc) => {
-        if (doc.exists) {
-          receipts.push(doc.data() as Receipt);
+        if (filters.timeRange) {
+          returnsQuery = returnsQuery.where('createdAt', '>=', filters.timeRange.from);
+          returnsQuery = returnsQuery.where('createdAt', '<=', filters.timeRange.to);
         }
-      });
+
+        if (filters.paymentMethod) {
+          returnsQuery = returnsQuery.where('paymentMethod', '==', filters.paymentMethod);
+        }
+
+        if (filters.creator) {
+          returnsQuery = returnsQuery.where('creator', '==', filters.creator);
+        }
+
+        if (filters.seller) {
+          returnsQuery = returnsQuery.where('seller', '==', filters.seller);
+        }
+
+        if (filters.salesChannel) {
+          returnsQuery = returnsQuery.where('salesChannel', '==', filters.salesChannel);
+        }
+
+        const returnsSnapshot = await returnsQuery.get();
+        returnsSnapshot.forEach((doc) => {
+          if (doc.exists) {
+            receipts.push(doc.data() as Receipt);
+          }
+        });
+      }
+
+      // Truy vấn từ collection RECEIPTS cho các status khác
+      const receiptStatuses = filters.status?.filter((status) => status !== 'returned') || [];
+      if (!filters.status || receiptStatuses.length > 0) {
+        const receiptsRef = firestore()
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(branchId)
+          .collection(COLLECTIONS.RECEIPTS);
+
+        let receiptsQuery: FirebaseFirestoreTypes.Query = receiptsRef;
+
+        if (filters.timeRange) {
+          receiptsQuery = receiptsQuery.where('createdAt', '>=', filters.timeRange.from);
+          receiptsQuery = receiptsQuery.where('createdAt', '<=', filters.timeRange.to);
+        }
+
+        if (receiptStatuses.length > 0) {
+          receiptsQuery = receiptsQuery.where('status', 'in', receiptStatuses);
+        }
+
+        if (filters.paymentMethod) {
+          receiptsQuery = receiptsQuery.where('paymentMethod', '==', filters.paymentMethod);
+        }
+
+        if (filters.creator) {
+          receiptsQuery = receiptsQuery.where('creator', '==', filters.creator);
+        }
+
+        if (filters.seller) {
+          receiptsQuery = receiptsQuery.where('seller', '==', filters.seller);
+        }
+
+        if (filters.salesChannel) {
+          receiptsQuery = receiptsQuery.where('salesChannel', '==', filters.salesChannel);
+        }
+
+        const receiptsSnapshot = await receiptsQuery.get();
+        receiptsSnapshot.forEach((doc) => {
+          if (doc.exists) {
+            receipts.push(doc.data() as Receipt);
+          }
+        });
+      }
 
       return receipts;
     } catch (error) {
       console.error('Lỗi khi lọc hoá đơn:', error);
       throw new Error('Lỗi khi lọc hoá đơn: ' + (error as Error).message);
+    }
+  }
+
+  async importExcel(branchId: string, fileUri: string): Promise<string> {
+    try {
+      if (!branchId) throw new Error('branchId không được để trống');
+      if (!fileUri) throw new Error('File Excel không được để trống');
+
+      const base64Data = await FileSystem.readAsStringAsync(fileUri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+
+      const workbook = XLSX.read(base64Data, { type: 'base64' });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const receipts = XLSX.utils.sheet_to_json(firstSheet);
+
+      // Nhóm các dòng dữ liệu theo mã hoá đơn
+      const groupedReceipts = receipts.reduce(
+        (acc: any, receipt: any) => {
+          const invoiceId = receipt['Mã hóa đơn'];
+          if (!invoiceId) {
+            console.warn('Bỏ qua dòng dữ liệu không có Mã hóa đơn:', receipt);
+            return acc;
+          }
+          if (!acc[invoiceId]) {
+            acc[invoiceId] = [];
+          }
+          acc[invoiceId].push(receipt);
+          return acc;
+        },
+        {} as Record<string, any[]>
+      );
+
+      const validatedReceipts = Object.keys(groupedReceipts).map((invoiceId) => {
+        const receiptGroup = groupedReceipts[invoiceId];
+        const firstReceipt = receiptGroup[0];
+
+        // Chỉ kiểm tra các trường bắt buộc ở cấp độ hoá đơn
+        const receiptLevelFields = ['Mã hóa đơn'];
+        receiptLevelFields.forEach((field) => {
+          if (!firstReceipt[field]) {
+            throw new Error(`Dữ liệu hoá đơn không hợp lệ: Trường ${field} là bắt buộc`);
+          }
+        });
+
+        // Kiểm tra các trường bắt buộc cho mỗi mục sản phẩm
+        receiptGroup.forEach((item: any) => {
+          const itemFields = ['Mã hàng', 'Số lượng', 'Đơn giá'];
+          itemFields.forEach((field) => {
+            if (item[field] === undefined || item[field] === null) {
+              throw new Error(
+                `Dữ liệu hoá đơn không hợp lệ: Trường ${field} là bắt buộc cho mỗi sản phẩm`
+              );
+            }
+          });
+        });
+
+        return {
+          id: firstReceipt['Mã hóa đơn'],
+          branchId,
+          customerId: firstReceipt['Mã khách hàng'] || null,
+          items: receiptGroup.map((receipt: any) => ({
+            productId: receipt['Mã hàng'],
+            productName: receipt['Tên hàng'] || null,
+            quantity: Number(receipt['Số lượng']),
+            totalPrice:
+              receipt['Đơn giá'] && receipt['Số lượng']
+                ? Number(receipt['Đơn giá']) * Number(receipt['Số lượng'])
+                : null,
+            notes: receipt['Ghi chú'] || null,
+            discount: {
+              type:
+                typeof receipt['Giảm giá'] === 'string' && receipt['Giảm giá']?.includes('%')
+                  ? 'percent'
+                  : 'VND',
+              value: receipt['Giảm giá'] ? Number(receipt['Giảm giá']) : 0,
+            },
+          })),
+          paymentInfo: {
+            discount: {
+              type:
+                typeof firstReceipt['Giảm giá hoá đơn'] === 'string' &&
+                firstReceipt['Giảm giá hoá đơn']?.includes('%')
+                  ? 'percent'
+                  : 'VND',
+              value: Number(firstReceipt['Giảm giá hóa đơn']) || 0,
+            },
+            total: Number(firstReceipt['Tổng tiền']) || 0,
+            paymentMethod: firstReceipt['Phương thức thanh toán'] || null,
+          },
+          noted: firstReceipt['Ghi chú'] || null,
+          createdAt: firstReceipt['Thời gian']
+            ? typeof firstReceipt['Thời gian'] === 'number'
+              ? new Date((firstReceipt['Thời gian'] - 25569) * 86400 * 1000)
+              : new Date(firstReceipt['Thời gian'].toString().split('/').reverse().join('-'))
+            : new Date(),
+          updatedAt: firestore.FieldValue.serverTimestamp(),
+          createdBy: firstReceipt['Người bán'] || null,
+          updatedBy: firstReceipt['Người cập nhật'] || null,
+          chanelId: firstReceipt['Mã kênh bán'] || null,
+          chanelName: firstReceipt['Kênh bán'] || null,
+          status: ReceiptStatus.PAID,
+        };
+      });
+
+      const batch = firestore().batch();
+      validatedReceipts.forEach((receipt) => {
+        const receiptRef = firestore()
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(branchId)
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(receipt.id);
+        batch.set(receiptRef, receipt);
+      });
+
+      await batch.commit();
+
+      return `Đã import thành công ${validatedReceipts.length} hoá đơn`;
+    } catch (error: any) {
+      throw new Error('Lỗi khi import file Excel: ' + error.message);
     }
   }
 }
