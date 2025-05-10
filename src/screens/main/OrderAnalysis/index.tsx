@@ -7,16 +7,24 @@ import EndOfDayReportTemplate from './components/OrderReportTemplate';
 import ExportPDFButton from './components/ExportOrderPDFButton';
 import EndOfDayReportFilter from './components/OrderModeFilter';
 import OrderByDateGiaoDich from './components/OrderByDateGiaoDich';
+import { useAppSelector } from '@hooks'; // Đảm bảo bạn đã có hook để lấy thông tin từ Redux
+
 const EndOfDayReportScreen = () => {
   const [showFilter, setShowFilter] = useState(false); 
   const [selectedInterest, setSelectedInterest] = useState('Hàng hoá'); 
   const [tableData, setTableData] = useState<any[]>([]);
   
+  // Lấy thông tin người dùng từ Redux
+  const authState = useAppSelector((state) => state.root?.auth);
+  const user = authState?.user;
+  const branchId = user?.branch || 'THUAN TIN';  // Nếu không có chi nhánh, mặc định là 'THUAN TIN'
+
+  // Cập nhật reportInfo với thông tin lấy từ authState
   const reportInfo = {
     createdAt: '',
     saleDate: '',
     paymentDate: '',
-    branch: 'THUAN TIN',
+    branch: branchId, // Sử dụng chi nhánh từ authState
   };
 
   // Hàm render báo cáo dựa trên mối quan tâm đã chọn
@@ -63,13 +71,6 @@ const EndOfDayReportScreen = () => {
           {renderReportPage()}
         </EndOfDayReportTemplate>
       </ScrollView>
-
-      {/* Nút xuất PDF chỉ xuất dữ liệu của trang hiện tại */}
-      <ExportPDFButton
-        reportInfo={reportInfo}
-        tableData={tableData}  // Truyền dữ liệu của báo cáo hiện tại (dựa trên mối quan tâm)
-        selectedInterest={selectedInterest} // Thêm selectedInterest vào đây
-      />
     </Block>
   );
 };

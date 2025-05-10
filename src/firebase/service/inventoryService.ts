@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import { setDocument, queryCollection, updateDocument, addDocument } from './firestoreService';
 import { Product } from 'firebase/types';
-import { InventoryTransaction, InventoryTransactionDraft, InventoryTransactionStatus, InventoryTransactionType } from 'firebase/types/inventory-transactions.ts';
+import { ExcelRow, InventoryTransaction, InventoryTransactionDraft, InventoryTransactionStatus, InventoryTransactionType } from 'firebase/types/inventory-transactions.ts';
 
 class InventoryService {
   private async generateTransactionCode(type: InventoryTransactionType, itemIndex: number, branchId: string): Promise<string> {
@@ -585,6 +585,91 @@ class InventoryService {
     const newLastDoc = filteredData.length > limit ? filteredData[limit - 1] : null;
 
     return { data: paginatedData, lastDoc: newLastDoc };
+  }
+
+  async importFromExcel(
+    file: File,
+    sourceBranchId: string,
+    destinationBranchId: string,
+    staffId: string,
+    type: InventoryTransactionType,
+    status: InventoryTransactionStatus = InventoryTransactionStatus.DRAFT
+  ): Promise<string> {
+    try {
+      // Đọc file Excel
+      const arrayBuffer = await file.arrayBuffer();
+      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const jsonData: ExcelRow[] = XLSX.utils.sheet_to_json(sheet);
+
+      if (!jsonData || jsonData.length === 0) {
+        throw new Error('File Excel trống hoặc không hợp lệ.');
+      }
+
+      const items: InventoryTransactionDraft[] = [];
+
+      // Phân tích dữ liệu Excel và xử lý từng dòng
+      for (const row of jsonData) {
+        const productId = row['Mã hàng'] || row['MaHang'] || row['ProductId'];
+        const quantity = Number(row['Số lượng'] || row['SoLuong'] || row['Quantity']) || 0;
+
+        if (!productId || quantity <= 0) {
+          continue;
+        }
+
+        let product: Product;
+        try {
+          product = await this.getProduct(productId, sourceBranchId);
+        } catch (error) {
+          continue;
+        }
+
+        const item: InventoryTransactionDraft = {
+          productId,
+          quantity,
+          unitCost: product.costPrice,
+        };
+
+        if (type === InventoryTransactionType.CHECK) {
+          item.stockBefore = Number(row['Tồn kho'] || row['TonKho'] || row['StockBefore']) || undefined;
+          item.stockAfter = Number(row['Thực tế'] || row['ThucTe'] || row['StockAfter']) || undefined;
+          item.reason = row['Lý do'] || row['LyDo'] || row['Reason'] || undefined;
+        } else if (type === InventoryTransactionType.DESTROY) {
+          item.reason = row['Lý do'] || row['LyDo'] || row['Reason'] || undefined;
+        }
+
+        items.push(item);
+      }
+
+      if (items.length === 0) {
+        throw new Error('Không có dữ liệu hợp lệ để import sau khi kiểm tra sản phẩm.');
+      }
+
+      if (type === InventoryTransactionType.TRANSFER && sourceBranchId === destinationBranchId) {
+        throw new Error('Chi nhánh nguồn và chi nhánh đích phải khác nhau.');
+      }
+
+      let result: string;
+      switch (type) {
+        case InventoryTransactionType.TRANSFER:
+          result = await this.createTransfer(sourceBranchId, destinationBranchId, staffId, items, status);
+          break;
+        case InventoryTransactionType.CHECK:
+          result = await this.createStockCheck(sourceBranchId, staffId, items, status);
+          break;
+        case InventoryTransactionType.DESTROY:
+          result = await this.createDestroy(sourceBranchId, staffId, items, status);
+          break;
+        default:
+          throw new Error(`Loại giao dịch ${type} không được hỗ trợ.`);
+      }
+
+      return `Đã import thành công ${items.length} giao dịch với mã: ${result}`;
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Lỗi không xác định';
+      throw new Error(`Lỗi khi import từ Excel: ${errorMessage}`);
+    }
   }
 }
 

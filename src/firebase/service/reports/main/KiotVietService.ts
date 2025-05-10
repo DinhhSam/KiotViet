@@ -1,5 +1,4 @@
-import { collection, getDocs, query, where, FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
-import { FieldValue } from 'firebase/firestore';
+import { collection, getDocs, query, where, FirebaseFirestoreTypes, FieldValue, Timestamp } from '@react-native-firebase/firestore';
 import { db } from 'firebase/config/firebase';
 import { SalesData, TopCustomer, TopProduct } from './type';
 import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
@@ -7,8 +6,6 @@ import { Product } from 'firebase/types';
 import { Customer } from 'firebase/types/customer';
 
 class KiotVietService {
-  // Thêm branchId làm tham số mặc định, có thể truyền vào từ bên ngoài
-  private branchId: string = 'defaultBranch'; // Giá trị mặc định, có thể thay đổi khi gọi service
 
   // Xây dựng truy vấn Firestore
   private buildQuery(path: string, queryParams: { field: string; operator: any; value: any }[]) {
@@ -22,33 +19,21 @@ class KiotVietService {
   }
 
   // Chuẩn hóa ngày tháng
-  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | Date | string | FieldValue | undefined, docId: string): Date {
+  private getValidDate = (
+    value: FirebaseFirestoreTypes.Timestamp | Date | string | undefined,
+    docId: string
+  ): Date => {
     let createdAt: Date;
-    if (value instanceof FirebaseFirestoreTypes.Timestamp) {
-      createdAt = value.toDate();
-    } else if (value instanceof Date) {
-      createdAt = value;
-    } else if (typeof value === 'string') {
-      createdAt = new Date(value);
-    } else if (value instanceof FieldValue) {
-      console.warn(`FieldValue encountered for document ${docId}, using current date as fallback`);
-      createdAt = new Date();
-    } else {
-      console.warn(`Invalid createdAt for document ${docId}: ${value}`);
-      createdAt = new Date();
-    }
-
-    if (isNaN(createdAt.getTime())) {
-      console.warn(`Invalid Date for document ${docId}, using current date as fallback`);
-      createdAt = new Date();
-    }
-
-    return createdAt;
-  }
+    if (value instanceof Timestamp) createdAt = value.toDate();
+    else if (value instanceof Date) createdAt = value;
+    else if (typeof value === 'string') createdAt = new Date(value);
+    else createdAt = new Date();
+    return isNaN(createdAt.getTime()) ? new Date() : createdAt;
+  };
 
   // Lấy dữ liệu bán hàng theo ngày
-  async getSalesData(startDate: Date, endDate: Date, branchId?: string): Promise<SalesData[]> {
-    const currentBranchId = branchId || this.branchId;
+  async getSalesData(startDate: Date, endDate: Date, branchId: string): Promise<SalesData[]> {
+    const currentBranchId = branchId
     const queryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
@@ -85,14 +70,14 @@ class KiotVietService {
     // Tính tổng tiền bán và trả hàng theo ngày
     for (const receipt of receipts) {
       if (receipt.status !== ReceiptStatus.PAID) continue;
-      const dateStr = this.getValidDate(receipt.createdAt, receipt.id ?? '').toISOString().split('T')[0];
+      const dateStr = this.getValidDate(receipt.createdAt?.toString(), receipt.id ?? '').toISOString().split('T')[0];
       if (salesData[dateStr]) {
         salesData[dateStr].grossSales += receipt.paymentInfo.total || 0;
       }
     }
     for (const returnItem of returns) {
       if (returnItem.status !== ReceiptStatus.RETURNED) continue;
-      const dateStr = this.getValidDate(returnItem.createdAt, returnItem.id ?? '').toISOString().split('T')[0];
+      const dateStr = this.getValidDate(returnItem.createdAt?.toString(), returnItem.id ?? '').toISOString().split('T')[0];
       if (salesData[dateStr]) {
         salesData[dateStr].returns += returnItem.paymentInfo.total || 0;
       }
@@ -107,8 +92,8 @@ class KiotVietService {
   }
 
   // Lấy dữ liệu doanh thu theo giờ (cho một ngày cụ thể)
-  async getHourlySales(date: string, branchId?: string): Promise<number[]> {
-    const currentBranchId = branchId || this.branchId;
+  async getHourlySales(date: string, branchId: string): Promise<number[]> {
+    const currentBranchId = branchId
     const startDate = new Date(date);
     const endDate = new Date(date);
     endDate.setHours(23, 59, 59, 999);
@@ -136,12 +121,12 @@ class KiotVietService {
     const hourlyData: number[] = Array(24).fill(0);
     for (const receipt of receipts) {
       if (receipt.status !== ReceiptStatus.PAID) continue;
-      const hour = this.getValidDate(receipt.createdAt, receipt.id ?? '').getHours();
+      const hour = this.getValidDate(receipt.createdAt?.toString(), receipt.id ?? '').getHours();
       hourlyData[hour] += receipt.paymentInfo.total || 0;
     }
     for (const returnItem of returns) {
       if (returnItem.status !== ReceiptStatus.RETURNED) continue;
-      const hour = this.getValidDate(returnItem.createdAt, returnItem.id ?? '').getHours();
+      const hour = this.getValidDate(returnItem.createdAt?.toString(), returnItem.id ?? '').getHours();
       hourlyData[hour] -= returnItem.paymentInfo.total || 0;
     }
 
@@ -149,8 +134,8 @@ class KiotVietService {
   }
 
   // Lấy dữ liệu doanh thu theo thứ (trong khoảng thời gian)
-  async getWeeklySales(startDate: Date, endDate: Date, branchId?: string): Promise<number[]> {
-    const currentBranchId = branchId || this.branchId;
+  async getWeeklySales(startDate: Date, endDate: Date, branchId: string): Promise<number[]> {
+    const currentBranchId = branchId
     const queryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
@@ -174,12 +159,12 @@ class KiotVietService {
     const weeklyData: number[] = Array(7).fill(0); // 0: Chủ nhật, 1: Thứ 2, ..., 6: Thứ 7
     for (const receipt of receipts) {
       if (receipt.status !== ReceiptStatus.PAID) continue;
-      const day = this.getValidDate(receipt.createdAt, receipt.id ?? '').getDay();
+      const day = this.getValidDate(receipt.createdAt?.toString(), receipt.id ?? '').getDay();
       weeklyData[day] += receipt.paymentInfo.total || 0;
     }
     for (const returnItem of returns) {
       if (returnItem.status !== ReceiptStatus.RETURNED) continue;
-      const day = this.getValidDate(returnItem.createdAt, returnItem.id ?? '').getDay();
+      const day = this.getValidDate(returnItem.createdAt?.toString(), returnItem.id ?? '').getDay();
       weeklyData[day] -= returnItem.paymentInfo.total || 0;
     }
 
@@ -187,8 +172,8 @@ class KiotVietService {
   }
 
   // Lấy top 10 sản phẩm bán chạy theo số lượng
-  async getTopProductsByQuantity(startDate: Date, endDate: Date, branchId?: string): Promise<TopProduct[]> {
-    const currentBranchId = branchId || this.branchId;
+  async getTopProductsByQuantity(startDate: Date, endDate: Date, branchId: string): Promise<TopProduct[]> {
+    const currentBranchId = branchId
     const queryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
@@ -235,8 +220,8 @@ class KiotVietService {
   }
 
   // Lấy top 10 sản phẩm bán chạy theo doanh thu thuần
-  async getTopProductsByRevenue(startDate: Date, endDate: Date, branchId?: string): Promise<TopProduct[]> {
-    const currentBranchId = branchId || this.branchId;
+  async getTopProductsByRevenue(startDate: Date, endDate: Date, branchId: string): Promise<TopProduct[]> {
+    const currentBranchId = branchId
     const queryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
@@ -299,8 +284,8 @@ class KiotVietService {
   }
 
   // Lấy top 10 khách hàng mua nhiều nhất
-  async getTopCustomers(startDate: Date, endDate: Date, branchId?: string): Promise<TopCustomer[]> {
-    const currentBranchId = branchId || this.branchId;
+  async getTopCustomers(startDate: Date, endDate: Date, branchId: string): Promise<TopCustomer[]> {
+    const currentBranchId = branchId
     const queryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
