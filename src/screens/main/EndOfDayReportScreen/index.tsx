@@ -8,6 +8,7 @@ import EndOfDayReportHangHoa from './components/EndOfDayReportHangHoa';
 import EndOfDayReportTongHop from './components/EndOfDayReportTongHop';
 import EndOfDayReportTemplate from './components/EndOfDayReportTemplate';
 import EndOfDayReportFilter from './components/EndOfDayReportFilter';
+import { useAppSelector } from '@hooks'; // Đảm bảo bạn đã có hook để lấy thông tin từ Redux
 
 const EndOfDayReportScreen = () => {
   const [showFilter, setShowFilter] = useState(false); 
@@ -16,11 +17,16 @@ const EndOfDayReportScreen = () => {
   const [tableData, setTableData] = useState<any[]>([]);
   const [filterValues, setFilterValues] = useState<any | null>(null);
 
+  // Lấy thông tin người dùng từ Redux
+  const authState = useAppSelector((state) => state.root?.auth);
+  const user = authState?.user;
+  const branchId = user?.branch || 'THUAN TIN';  // Nếu không có chi nhánh, mặc định là 'THUAN TIN'
+
   const reportInfo = {
     createdAt: '',
     saleDate: '',
     paymentDate: '',
-    branch: 'THUAN TIN',
+    branch: branchId, // Sử dụng chi nhánh từ authState
   };
 
   const handleFilterSubmit = (values: any) => {
@@ -29,7 +35,6 @@ const EndOfDayReportScreen = () => {
     setFilterValues(values);
     setShowFilter(false);
   };
-  
 
   const renderReportPage = () => {
     const commonProps = {
@@ -67,24 +72,22 @@ const EndOfDayReportScreen = () => {
       {/* Bộ lọc */}
       {showFilter && (
         <EndOfDayReportFilter
-        visible={showFilter}
-        onClose={() => setShowFilter(false)}
-        onSubmit={handleFilterSubmit}
-        interest={pendingInterest}
-        onInterestChange={setPendingInterest}
-      />
-      
+          visible={showFilter}
+          onClose={() => setShowFilter(false)}
+          onSubmit={handleFilterSubmit}
+          interest={pendingInterest}
+          onInterestChange={setPendingInterest}
+        />
       )}
 
       {/* Nội dung */}
-      <ScrollView contentContainerStyle={{ padding: 16 }} showsVerticalScrollIndicator={false} >
+      <ScrollView contentContainerStyle={{ padding: 16 }} showsVerticalScrollIndicator={false}>
         <EndOfDayReportTemplate reportInfo={reportInfo}>
           {renderReportPage()}
         </EndOfDayReportTemplate>
       </ScrollView>
 
       {/* Nút xuất PDF */}
-     
     </Block>
   );
 };
