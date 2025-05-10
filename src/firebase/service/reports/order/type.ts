@@ -1,7 +1,7 @@
 // Enum cho các mối quan tâm của báo cáo
 export enum OrderReportConcern {
-  ORDER_LIST = 'ORDER_LIST',
-  ORDER_BY_PRODUCT = 'ORDER_BY_PRODUCT',
+  ORDER_LIST = 'ORDER_LIST', 
+  ORDER_BY_PRODUCT = 'ORDER_BY_PRODUCT', 
 }
 
 // Type cho bộ lọc báo cáo
