@@ -146,7 +146,7 @@ export const UserTableColumns = ({
           )}
         </TouchableOpacity>
       ),
-      render: (_: any, row: any) => row.name,
+      render: (_: any, row: any) => row.fullName,  // Thay đổi từ `row.name` thành `row.fullName`
     },
     {
       key: 'phone',
@@ -159,3 +159,4 @@ export const UserTableColumns = ({
     },
   ];
 };
+

@@ -54,7 +54,7 @@ class KiotVietService {
       { field: 'createdAt', operator: '<=', value: endDate },
     ];
     const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/return`, queryParams));
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
 
     const receipts: Receipt[] = [];
     const returns: Receipt[] = [];
@@ -118,7 +118,7 @@ class KiotVietService {
     ];
 
     const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/return`, queryParams));
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
 
     const receipts: Receipt[] = [];
     const returns: Receipt[] = [];
@@ -156,7 +156,7 @@ class KiotVietService {
       { field: 'createdAt', operator: '<=', value: endDate },
     ];
     const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/return`, queryParams));
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
 
     const receipts: Receipt[] = [];
     const returns: Receipt[] = [];
@@ -242,7 +242,7 @@ class KiotVietService {
       { field: 'createdAt', operator: '<=', value: endDate },
     ];
     const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/return`, queryParams));
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
 
     const receipts: Receipt[] = [];
     const returns: Receipt[] = [];
