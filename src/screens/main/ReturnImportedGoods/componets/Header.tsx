@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, TextInput, TouchableOpacity } from 'react-native';
+import { Modal, Pressable, TextInput, TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Block, CheckBox, Text } from '@components';
 import FilterModal from './Filter';
@@ -7,11 +7,16 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import routes from '@navigation/routes';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import { DrawerParamList } from '@navigation/Stack';
+import FeatureInProgress from '@components/common/FeatureInProgress';
 
 const Header = () => {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
+  const [showFeatureNotice, setShowFeatureNotice] = useState(false);
 
+  const handleCloseFeatureNotice = () => {
+    setShowFeatureNotice(false);
+  };
   const navigateTo = (route?: keyof DrawerParamList) => {
     if (route) {
       requestCloseDrawer();
@@ -53,7 +58,7 @@ const Header = () => {
       {/* Header chính */}
       <Block className="relative">
         <Block className="flex-row items-center  bg-white p-2">
-          <TouchableOpacity className="mr-3" onPress={() => setIsFilterModalVisible(true)}>
+          <TouchableOpacity className="mr-3" onPress={() => setShowFeatureNotice(true)}>
             <AntDesign name="filter" size={20} color="#3b82f6" />
           </TouchableOpacity>
 
@@ -72,13 +77,13 @@ const Header = () => {
           {/* Nút Thêm (Plus) */}
           <TouchableOpacity
             className="mr-1 rounded-md bg-green-500 p-2"
-            onPress={() => navigateTo(routes.IMPORT_FILE_RETURN_IMPORTED_GOODS)}>
+            onPress={() => setShowFeatureNotice(true)}>
             <AntDesign name="plus" size={20} color="#fff" />
           </TouchableOpacity>
 
           {/* Nút Menu (Bars) */}
           <TouchableOpacity
-            onPress={() => setIsMenuVisible(!isMenuVisible)}
+            onPress={() => setShowFeatureNotice(true)}
             className="flex-row items-center justify-center rounded-md bg-green-500 p-2">
             <AntDesign className="mr-2" name="bars" size={20} color="#fff" />
             <FontAwesome name="caret-down" size={20} color="#fff" />
@@ -127,6 +132,9 @@ const Header = () => {
         )}
       </Block>
       <FilterModal visible={isFilterModalVisible} onClose={() => setIsFilterModalVisible(false)} />
+      <Modal visible={showFeatureNotice} transparent animationType="fade">
+        <FeatureInProgress onClose={handleCloseFeatureNotice} />
+      </Modal>
     </Block>
   );
 };
