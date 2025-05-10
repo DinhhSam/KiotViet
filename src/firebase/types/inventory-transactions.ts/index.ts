@@ -46,3 +46,7 @@ export interface InventoryTransactionDraft {
   stockAfter?: number;
   reason?: string;
 }
+
+export interface ExcelRow {
+  [key: string]: string;
+}
