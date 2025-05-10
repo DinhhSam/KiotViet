@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Pressable, TextInput, TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Block, CheckBox, Text } from '@components';
@@ -7,10 +7,23 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import routes from '@navigation/routes';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import { DrawerParamList } from '@navigation/Stack';
+import {
+  InventoryTransactionType,
+  InventoryTransaction,
+} from 'firebase/types/inventory-transactions.ts';
 
-const Header = () => {
+interface HeaderProps {
+  branchId: string;
+  transactionType: InventoryTransactionType;
+  onApplyFilters: (filteredData: InventoryTransaction[]) => void;
+  inventories: InventoryTransaction[];
+}
+
+const Header = ({ branchId, transactionType, onApplyFilters, inventories }: HeaderProps) => {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const navigateTo = (route?: keyof DrawerParamList) => {
     if (route) {
@@ -21,60 +34,91 @@ const Header = () => {
     }
   };
 
-  // Danh sách các mục trong menu
   const [menuItems, setMenuItems] = useState([
-    { label: 'Mã kiểm kho', checked: false },
-    { label: 'Thời gian', checked: false },
-    { label: 'Người tạo', checked: false },
-    { label: 'Người cân bằng', checked: false },
-    { label: 'Ngày cân bằng', checked: false },
-    { label: 'SL thực tế', checked: false },
-    { label: 'Tổng thực tế', checked: false },
-    { label: 'Tổng giá trị lệch', checked: false },
-    { label: 'SL lệch tăng', checked: false },
-    { label: 'Tổng giá trị tăng', checked: false },
-    { label: 'SL lệch giảm', checked: false },
-    { label: 'Tổng giá trị giảm', checked: false },
-    { label: 'Ghi chú', checked: false },
-    { label: 'Trạng thái', checked: false },
+    { label: 'Mã kiểm kho', checked: true },
+    { label: 'Thời gian', checked: true },
+    { label: 'SL thực tế', checked: true },
+    { label: 'Tổng thực tế', checked: true },
+    { label: 'Tổng giá trị lệch', checked: true },
+    { label: 'SL lệch tăng', checked: true },
+    { label: 'SL lệch giảm', checked: true },
+    { label: 'Ghi chú', checked: true },
   ]);
 
-  // Hàm toggle trạng thái checked của một mục
   const toggleMenuItem = (index: number) => {
     setMenuItems((prevItems) =>
       prevItems.map((item, i) => (i === index ? { ...item, checked: !item.checked } : item))
     );
   };
 
+  const handleCloseFilterModal = (result?: {
+    branchId: string;
+    type: InventoryTransactionType;
+    filters: InventoryTransaction[];
+  }) => {
+    setIsFilterModalVisible(false);
+    if (result && result.filters && result.filters.length > 0) {
+      console.log('Dữ liệu từ FilterModal:', result.filters);
+      onApplyFilters(result.filters);
+    } else {
+      console.log('Không có bộ lọc từ FilterModal, trả về dữ liệu gốc:', inventories);
+      onApplyFilters(inventories);
+    }
+  };
+
+  const handleSearch = (value: string) => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
+
+    timeoutRef.current = setTimeout(() => {
+      if (!value.trim()) {
+        console.log('Không có từ khóa tìm kiếm, trả về toàn bộ dữ liệu:', inventories);
+        onApplyFilters(inventories);
+        return;
+      }
+      const filteredData = inventories.filter((item) =>
+        [item.id, item.reason, item.branchId]
+          .filter(Boolean)
+          .some((field) => field?.toLowerCase().includes(value.toLowerCase()))
+      );
+      console.log('Dữ liệu sau khi tìm kiếm:', filteredData);
+      onApplyFilters(filteredData.length > 0 ? filteredData : inventories);
+    }, 300);
+  };
+
+  const onSearchChange = (text: string) => {
+    setSearchQuery(text);
+    handleSearch(text);
+  };
+
   return (
     <Block className="z-50 bg-gray-100">
-      {/* Header chính */}
       <Block className="relative">
-        <Block className="flex-row items-center  bg-white p-2">
+        <Block className="flex-row items-center bg-white p-2">
           <TouchableOpacity className="mr-3" onPress={() => setIsFilterModalVisible(true)}>
             <AntDesign name="filter" size={20} color="#3b82f6" />
           </TouchableOpacity>
 
-          {/* Block chứa TextInput và Icon Dropdown */}
           <Block className="mr-1 flex-1 flex-row items-center rounded-lg border border-stone-300 p-2">
             <TextInput
-              placeholder="Theo mã phiếu kiểm"
+              placeholder="Tìm theo mã, ghi chú, chi nhánh"
               placeholderTextColor="#9ca3af"
               className="flex-1 text-sm text-gray-700"
+              value={searchQuery}
+              onChangeText={onSearchChange}
             />
-            <TouchableOpacity>
-              <AntDesign name="down" size={16} color="gray" />
+            <TouchableOpacity onPress={() => onSearchChange(searchQuery)}>
+              <AntDesign name="search1" size={16} color="gray" />
             </TouchableOpacity>
           </Block>
 
-          {/* Nút Thêm (Plus) */}
           <TouchableOpacity
             className="mr-1 rounded-md bg-green-500 p-2"
             onPress={() => navigateTo(routes.CREATE_PRODUCT_INVENTORY)}>
             <AntDesign name="plus" size={20} color="#fff" />
           </TouchableOpacity>
 
-          {/* Nút Menu (Bars) */}
           <TouchableOpacity
             onPress={() => setIsMenuVisible(!isMenuVisible)}
             className="flex-row items-center justify-center rounded-md bg-green-500 p-2">
@@ -83,19 +127,18 @@ const Header = () => {
           </TouchableOpacity>
         </Block>
 
-        {/* Menu hiển thị khi nhấn nút Menu */}
         {isMenuVisible && (
           <Block className="absolute right-3 top-12 w-96 rounded-lg border border-gray-300 bg-white p-3 shadow-lg">
             <Block className="flex-row">
               <Block className="flex-1">
-                {menuItems.slice(0, 8).map((item, index) => (
+                {menuItems.slice(0, 4).map((item, index) => (
                   <Pressable key={index} className="flex-row items-center py-1">
                     <CheckBox
                       value={item.checked}
                       onValueChange={() => toggleMenuItem(index)}
                       label={item.label}
                       labelClassName="text-sm text-gray-700"
-                      showLabel={false} // Ẩn label của CheckBox vì đã có Text bên cạnh
+                      showLabel={false}
                     />
                     <Text type="medium14" className="ml-2 text-sm text-gray-700">
                       {item.label}
@@ -105,14 +148,14 @@ const Header = () => {
               </Block>
 
               <Block className="ml-10 flex-1">
-                {menuItems.slice(7).map((item, index) => (
+                {menuItems.slice(4).map((item, index) => (
                   <Pressable key={index} className="flex-row items-center py-1">
                     <CheckBox
                       value={item.checked}
-                      onValueChange={() => toggleMenuItem(index + 7)} // +7 vì cột thứ hai bắt đầu từ index 7
+                      onValueChange={() => toggleMenuItem(index + 4)}
                       label={item.label}
                       labelClassName="text-sm text-gray-700"
-                      showLabel={false} // Ẩn label của CheckBox vì đã có Text bên cạnh
+                      showLabel={false}
                     />
                     <Text type="medium14" className="ml-2 text-sm text-gray-700">
                       {item.label}
@@ -124,7 +167,13 @@ const Header = () => {
           </Block>
         )}
       </Block>
-      <FilterModal visible={isFilterModalVisible} onClose={() => setIsFilterModalVisible(false)} />
+      <FilterModal
+        visible={isFilterModalVisible}
+        onClose={handleCloseFilterModal}
+        branchId={branchId}
+        transactionType={transactionType}
+        inventories={inventories}
+      />
     </Block>
   );
 };

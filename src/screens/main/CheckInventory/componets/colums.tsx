@@ -13,30 +13,34 @@ type Column = {
 type InventoryColumnsProps = {
   inventories: any[];
   selected: string[];
-  favorites: string[]; // Thêm favorites
+  favorites: string[];
   toggleSelect: (id: string) => void;
-  toggleFavorite: (id: string) => void; // Thêm toggleFavorite
+  toggleFavorite: (id: string) => void;
   handleSort: (
     column:
-      | 'inventoryCode'
-      | 'time'
-      | 'balanceDate'
-      | 'actualQuantity'
-      | 'totalDifference'
-      | 'increaseDifference'
-      | 'decreaseDifference'
-      | 'star',
+      | 'id'
+      | 'stockBefore'
+      | 'stockAfter'
+      | 'discrepancy'
+      | 'star'
+      | 'createdAt'
+      | 'updatedAt'
+      | 'increaseDiscrepancy'
+      | 'decreaseDiscrepancy'
+      | 'totalActual',
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => void;
   sortState: {
-    inventoryCode: 'asc' | 'desc' | 'none';
-    time: 'asc' | 'desc' | 'none';
-    balanceDate: 'asc' | 'desc' | 'none';
-    actualQuantity: 'desc' | 'asc' | 'none';
-    totalDifference: 'desc' | 'asc' | 'none';
-    increaseDifference: 'desc' | 'asc' | 'none';
-    decreaseDifference: 'desc' | 'asc' | 'none';
-    star: 'asc' | 'desc' | 'favoritesFirst' | 'none'; // Thêm star vào sortState
+    id: 'asc' | 'desc' | 'none';
+    stockBefore: 'asc' | 'desc' | 'none';
+    stockAfter: 'asc' | 'desc' | 'none';
+    discrepancy: 'asc' | 'desc' | 'none';
+    star: 'asc' | 'desc' | 'favoritesFirst' | 'none';
+    createdAt: 'asc' | 'desc' | 'none';
+    updatedAt: 'asc' | 'desc' | 'none';
+    increaseDiscrepancy: 'asc' | 'desc' | 'none';
+    decreaseDiscrepancy: 'asc' | 'desc' | 'none';
+    totalActual: 'asc' | 'desc' | 'none';
   };
 };
 
@@ -49,15 +53,10 @@ export const InventoryColumns = ({
   handleSort,
   sortState,
 }: InventoryColumnsProps): Column[] => {
-  // Logic cho cột Star
   const getStarIcon = () => {
-    if (sortState.star === 'asc') {
-      return 'arrowup';
-    } else if (sortState.star === 'desc') {
-      return 'arrowdown';
-    } else if (sortState.star === 'favoritesFirst') {
-      return 'star';
-    }
+    if (sortState.star === 'asc') return 'arrowup';
+    if (sortState.star === 'desc') return 'arrowdown';
+    if (sortState.star === 'favoritesFirst') return 'star';
     return 'staro';
   };
 
@@ -66,66 +65,47 @@ export const InventoryColumns = ({
       sortState.star === 'asc' ||
       sortState.star === 'desc' ||
       sortState.star === 'favoritesFirst'
-    ) {
+    )
       return '#facc15';
-    }
     return 'gray';
   };
 
   const handleStarPress = () => {
-    if (sortState.star === 'none') {
-      handleSort('star', 'asc');
-    } else if (sortState.star === 'asc') {
-      handleSort('star', 'desc');
-    } else if (sortState.star === 'desc') {
-      handleSort('star', 'favoritesFirst');
-    } else if (sortState.star === 'favoritesFirst') {
-      handleSort('star', 'none');
-    }
+    handleSort(
+      'star',
+      sortState.star === 'none'
+        ? 'asc'
+        : sortState.star === 'asc'
+          ? 'desc'
+          : sortState.star === 'desc'
+            ? 'favoritesFirst'
+            : 'none'
+    );
   };
 
-  // Logic cho cột inventoryCode
-  const handleInventoryCodeSort = () => {
-    if (sortState.inventoryCode === 'none') {
-      handleSort('inventoryCode', 'asc');
-    } else if (sortState.inventoryCode === 'asc') {
-      handleSort('inventoryCode', 'desc');
-    } else if (sortState.inventoryCode === 'desc') {
-      handleSort('inventoryCode', 'none');
-    }
+  const handleIdSort = () => {
+    handleSort('id', sortState.id === 'none' ? 'asc' : sortState.id === 'asc' ? 'desc' : 'none');
   };
 
-  // Logic cho cột time
-  const handleTimeSort = () => {
-    if (sortState.time === 'none') {
-      handleSort('time', 'asc');
-    } else if (sortState.time === 'asc') {
-      handleSort('time', 'desc');
-    } else if (sortState.time === 'desc') {
-      handleSort('time', 'none');
-    }
+  const handleStockBeforeSort = () => {
+    handleSort(
+      'stockBefore',
+      sortState.stockBefore === 'none' ? 'asc' : sortState.stockBefore === 'asc' ? 'desc' : 'none'
+    );
   };
 
-  // Logic cho cột balanceDate
-  const handleBalanceDateSort = () => {
-    if (sortState.balanceDate === 'none') {
-      handleSort('balanceDate', 'asc');
-    } else if (sortState.balanceDate === 'asc') {
-      handleSort('balanceDate', 'desc');
-    } else if (sortState.balanceDate === 'desc') {
-      handleSort('balanceDate', 'none');
-    }
+  const handleStockAfterSort = () => {
+    handleSort(
+      'stockAfter',
+      sortState.stockAfter === 'none' ? 'asc' : sortState.stockAfter === 'asc' ? 'desc' : 'none'
+    );
   };
 
-  // Logic cho cột actualQuantity
-  const handleActualQuantitySort = () => {
-    if (sortState.actualQuantity === 'none') {
-      handleSort('actualQuantity', 'desc');
-    } else if (sortState.actualQuantity === 'desc') {
-      handleSort('actualQuantity', 'asc');
-    } else if (sortState.actualQuantity === 'asc') {
-      handleSort('actualQuantity', 'none');
-    }
+  const handleDiscrepancySort = () => {
+    handleSort(
+      'discrepancy',
+      sortState.discrepancy === 'none' ? 'asc' : sortState.discrepancy === 'asc' ? 'desc' : 'none'
+    );
   };
 
   return [
@@ -138,11 +118,7 @@ export const InventoryColumns = ({
             if (selected.length === inventories.length) {
               selected.forEach((id) => toggleSelect(id));
             } else {
-              inventories.forEach((inv) => {
-                if (!selected.includes(inv.id)) {
-                  toggleSelect(inv.id);
-                }
-              });
+              inventories.forEach((inv) => !selected.includes(inv.id) && toggleSelect(inv.id));
             }
           }}
         />
@@ -169,15 +145,15 @@ export const InventoryColumns = ({
       ),
     },
     {
-      key: 'inventoryCode',
+      key: 'id',
       title: (
-        <TouchableOpacity onPress={handleInventoryCodeSort} className="flex-row items-center">
+        <TouchableOpacity onPress={handleIdSort} className="flex-row items-center">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
             Mã kiểm kho
           </Text>
-          {sortState.inventoryCode !== 'none' && (
+          {sortState.id !== 'none' && (
             <AntDesign
-              name={sortState.inventoryCode === 'asc' ? 'arrowup' : 'arrowdown'}
+              name={sortState.id === 'asc' ? 'arrowup' : 'arrowdown'}
               size={16}
               color="#000"
               style={{ marginLeft: 4 }}
@@ -185,23 +161,80 @@ export const InventoryColumns = ({
           )}
         </TouchableOpacity>
       ),
+      render: (_: any, row: any) => (
+        <Text type="medium12" className="text-xs text-gray-800">
+          {row.id || 'N/A'}
+        </Text>
+      ),
     },
+
     {
-      key: 'time',
+      key: 'stockBefore',
       title: (
-        <TouchableOpacity onPress={handleTimeSort} className="flex-row items-center">
+        <TouchableOpacity onPress={handleStockBeforeSort} className="flex-row items-center">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
-            Thời gian
+            Tồn trước
           </Text>
-          {sortState.time !== 'none' && (
+          {sortState.stockBefore !== 'none' && (
             <AntDesign
-              name={sortState.time === 'asc' ? 'arrowup' : 'arrowdown'}
+              name={sortState.stockBefore === 'asc' ? 'arrowup' : 'arrowdown'}
               size={16}
               color="#000"
               style={{ marginLeft: 4 }}
             />
           )}
         </TouchableOpacity>
+      ),
+      render: (_: any, row: any) => (
+        <Text type="medium12" className="text-xs text-gray-800">
+          {row.stockBefore || 'N/A'}
+        </Text>
+      ),
+    },
+    {
+      key: 'stockAfter',
+      title: (
+        <TouchableOpacity onPress={handleStockAfterSort} className="flex-row items-center">
+          <Text type="medium14" className="text-xs font-bold text-gray-700">
+            Thực tế
+          </Text>
+          {sortState.stockAfter !== 'none' && (
+            <AntDesign
+              name={sortState.stockAfter === 'asc' ? 'arrowup' : 'arrowdown'}
+              size={16}
+              color="#000"
+              style={{ marginLeft: 4 }}
+            />
+          )}
+        </TouchableOpacity>
+      ),
+      render: (_: any, row: any) => (
+        <Text type="medium12" className="text-xs text-gray-800">
+          {row.stockAfter || 'N/A'}
+        </Text>
+      ),
+    },
+    {
+      key: 'discrepancy',
+      title: (
+        <TouchableOpacity onPress={handleDiscrepancySort} className="flex-row items-center">
+          <Text type="medium14" className="text-xs font-bold text-gray-700">
+            Chênh lệch
+          </Text>
+          {sortState.discrepancy !== 'none' && (
+            <AntDesign
+              name={sortState.discrepancy === 'asc' ? 'arrowup' : 'arrowdown'}
+              size={16}
+              color="#000"
+              style={{ marginLeft: 4 }}
+            />
+          )}
+        </TouchableOpacity>
+      ),
+      render: (_: any, row: any) => (
+        <Text type="medium12" className="text-xs text-gray-800">
+          {row.discrepancy || 'N/A'}
+        </Text>
       ),
     },
   ];

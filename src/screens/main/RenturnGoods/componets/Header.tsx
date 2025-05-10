@@ -4,15 +4,19 @@ import AntDesign from '@expo/vector-icons/AntDesign';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Block, CheckBox, Text } from '@components';
 import ReturnOrderModal from './ReturnOrderModal';
-import FilterModal from './Filter'; // Import FilterModal
+import FilterModal from './Filter';
 
-const Header = () => {
+interface HeaderProps {
+  onSearch: (searchCode: string) => void;
+}
+
+const Header = ({ onSearch }: HeaderProps) => {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
-  const [isReturnOrderModalVisible, setIsReturnOrderModalVisible] = useState(false); // State cho modal trả hàng
-  const [isFilterModalVisible, setIsFilterModalVisible] = useState(false); // State cho modal filter
+  const [isReturnOrderModalVisible, setIsReturnOrderModalVisible] = useState(false);
+  const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
+  const [searchCode, setSearchCode] = useState<string>('');
 
-  // Danh sách các mục trong menu
   const [menuItems, setMenuItems] = useState([
     { label: 'Mã trả hàng', checked: true },
     { label: 'Mã hoá đơn', checked: false },
@@ -37,35 +41,36 @@ const Header = () => {
     { label: 'Trạng thái', checked: true },
   ]);
 
-  // Hàm toggle trạng thái checked của một mục
   const toggleMenuItem = (index: number) => {
     setMenuItems((prevItems) =>
       prevItems.map((item, i) => (i === index ? { ...item, checked: !item.checked } : item))
     );
   };
 
+  const handleSearchChange = (text: string) => {
+    setSearchCode(text);
+    onSearch(text);
+  };
+
   return (
     <Block className="z-50 bg-gray-100">
-      {/* Header chính */}
       <Block className="relative">
         <Block className="flex-row items-center bg-white p-2">
           <TouchableOpacity className="mr-3" onPress={() => setIsFilterModalVisible(true)}>
             <AntDesign name="filter" size={20} color="#3b82f6" />
           </TouchableOpacity>
-
-          {/* Block chứa TextInput và Icon Dropdown */}
           <Block className="mr-1 flex-1 flex-row items-center rounded-lg border border-stone-300 p-2">
             <TextInput
               placeholder="Theo mã phiếu kiểm"
               placeholderTextColor="#9ca3af"
               className="flex-1 text-sm text-gray-700"
+              value={searchCode}
+              onChangeText={handleSearchChange}
             />
             <TouchableOpacity>
               <AntDesign name="down" size={16} color="gray" />
             </TouchableOpacity>
           </Block>
-
-          {/* Nút Thêm (Plus) */}
           <Block className="relative mr-2">
             <TouchableOpacity
               className="rounded bg-green-500 px-3 py-2"
@@ -76,12 +81,11 @@ const Header = () => {
             </TouchableOpacity>
             {showMenu && (
               <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
-                {/* Menu Items */}
                 <TouchableOpacity
                   className="border-b border-gray-200 px-4 py-3"
                   onPress={() => {
-                    setShowMenu(false); // Đóng menu
-                    setIsReturnOrderModalVisible(true); // Mở modal trả hàng
+                    setShowMenu(false);
+                    setIsReturnOrderModalVisible(true);
                   }}>
                   <Text className="text-sm text-gray-800" type={'regular14'}>
                     Trả hàng
@@ -90,8 +94,6 @@ const Header = () => {
               </Block>
             )}
           </Block>
-
-          {/* Nút Menu (Bars) */}
           <TouchableOpacity
             onPress={() => setIsMenuVisible(!isMenuVisible)}
             className="flex-row items-center justify-center rounded-md bg-green-500 p-2">
@@ -99,8 +101,6 @@ const Header = () => {
             <FontAwesome name="caret-down" size={20} color="#fff" />
           </TouchableOpacity>
         </Block>
-
-        {/* Menu hiển thị khi nhấn nút Menu */}
         {isMenuVisible && (
           <Block className="absolute right-3 top-12 w-96 rounded-lg border border-gray-300 bg-white p-3 shadow-lg">
             <Block className="flex-row">
@@ -120,7 +120,6 @@ const Header = () => {
                   </Pressable>
                 ))}
               </Block>
-
               <Block className="ml-10 flex-1">
                 {menuItems.slice(11).map((item, index) => (
                   <Pressable key={index} className="mt-2 flex-row items-center py-1">
@@ -141,14 +140,10 @@ const Header = () => {
           </Block>
         )}
       </Block>
-
-      {/* Sử dụng ReturnOrderModal */}
       <ReturnOrderModal
         visible={isReturnOrderModalVisible}
         onClose={() => setIsReturnOrderModalVisible(false)}
       />
-
-      {/* Sử dụng FilterModal */}
       <FilterModal visible={isFilterModalVisible} onClose={() => setIsFilterModalVisible(false)} />
     </Block>
   );
