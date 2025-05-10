@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { TextInput, TouchableOpacity } from 'react-native';
+import React, { useState, useRef, useEffect, forwardRef } from 'react';
+import { TextInput, TouchableOpacity, Alert } from 'react-native';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { Image } from '@components/base/Image';
@@ -10,27 +10,129 @@ import ExportExcel from './ExportExcel';
 import FilterModal from '../Filter/FilterModal';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { ProductType } from 'firebase/types';  // import ProductType enum
+import { ProductType } from 'firebase/types';
+import { InventoryFilterOptions } from 'firebase/service/productService';
+import productService from 'firebase/service/productService';
 
-const ProductHeader = ({ products, setProducts }: any) => {
+const ProductHeader = forwardRef(({ products, setProducts, openFilterModal }: any, ref) => {
   const [showMenu, setShowMenu] = useState(false);
   const [showFile, setShowFile] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showFilterModal, setShowFilterModal] = useState(false);
-  const [createType, setCreateType] = useState<ProductType>(ProductType.GOODS);  // Store selected type
+  const [createType, setCreateType] = useState<ProductType>(ProductType.GOODS);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const filterModalRef = useRef<{ resetFilters: () => void } | null>(null);
+  const [originalProducts, setOriginalProducts] = useState<any[]>([]);
 
-  // Callback to update product list when a new product is saved
+  useEffect(() => {
+    if (products.length > 0 && originalProducts.length === 0) {
+      setOriginalProducts([...products]);
+    }
+  }, [products]);
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, []);
+
   const handleProductSaved = (newProduct: any) => {
-    setProducts((prev: any[]) => [newProduct, ...prev]); // Add new product to the front of the list
+    setProducts((prev: any[]) => [newProduct, ...prev]);
+    setOriginalProducts((prev: any[]) => [newProduct, ...prev]);
   };
+
+  const handleSearch = (value: string) => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
+    timeoutRef.current = setTimeout(() => {
+      if (!value.trim()) {
+        setProducts([...originalProducts]);
+        return;
+      }
+      const filteredProducts = originalProducts.filter((product: any) => {
+        const idMatch =
+          product.id &&
+          typeof product.id === 'string' &&
+          product.id.toLowerCase().includes(value.toLowerCase());
+        const nameMatch =
+          product.name &&
+          typeof product.name === 'string' &&
+          product.name.toLowerCase().includes(value.toLowerCase());
+        return idMatch || nameMatch;
+      });
+      if (filteredProducts.length === 0) {
+        setProducts([]);
+      } else {
+        setProducts(filteredProducts);
+      }
+    }, 300);
+  };
+
+  const onSearchChange = (text: string) => {
+    setSearchQuery(text);
+    handleSearch(text);
+  };
+
+  const handleApplyFilters = async (options: InventoryFilterOptions) => {
+    try {
+      const branchId = products[0]?.branchSpecific;
+      if (!branchId) {
+        Alert.alert('Lỗi', 'Không tìm thấy branchId trong dữ liệu sản phẩm.');
+        return;
+      }
+      const filteredProducts = await productService.filterProductsByUIOptions(branchId, options);
+      const validProducts = filteredProducts.map((product) => ({
+        ...product,
+        sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
+        costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
+      }));
+      if (validProducts.length === 0) {
+        Alert.alert(
+          'Không tìm thấy sản phẩm',
+          'Không có sản phẩm nào khớp với bộ lọc bạn đã chọn.',
+          [
+            {
+              text: 'OK',
+              onPress: () => {
+                setProducts(originalProducts);
+              },
+            },
+          ]
+        );
+      } else {
+        setProducts(validProducts);
+        setOriginalProducts([...validProducts]);
+      }
+    } catch (error) {
+      console.error('Lỗi khi áp dụng bộ lọc:', error);
+      Alert.alert('Lỗi', 'Đã có lỗi xảy ra khi áp dụng bộ lọc. Vui lòng thử lại.');
+    }
+  };
+
+  const handleApplyDefault = () => {
+    setProducts(originalProducts);
+  };
+
+  React.useImperativeHandle(
+    ref,
+    () => ({
+      resetFilters: () => {
+        if (filterModalRef.current?.resetFilters) {
+          filterModalRef.current.resetFilters();
+        }
+      },
+      applyDefault: handleApplyDefault,
+      openFilterModal,
+    }),
+    [filterModalRef, handleApplyDefault, openFilterModal]
+  );
 
   return (
     <Block className="relative z-50 flex-row items-center bg-gray-100 px-4 py-3">
-      <TouchableOpacity
-        className="mr-3"
-        onPress={() => {
-          setShowFilterModal(true);
-        }}>
+      <TouchableOpacity className="mr-3" onPress={openFilterModal}>
         <Image source={filter} className="h-5 w-5" />
       </TouchableOpacity>
       <Block className="mr-3 flex-1 flex-row items-center rounded border border-gray-300 bg-white px-3 py-2">
@@ -39,10 +141,10 @@ const ProductHeader = ({ products, setProducts }: any) => {
           placeholder="Theo mã, tên hàng"
           placeholderTextColor="#6b7280"
           className="flex-1 text-sm text-gray-800"
+          value={searchQuery}
+          onChangeText={onSearchChange}
         />
       </Block>
-
-      {/* Menu Button */}
       <Block className="relative mr-2">
         <TouchableOpacity
           className="rounded bg-green-500 px-3 py-2"
@@ -53,12 +155,11 @@ const ProductHeader = ({ products, setProducts }: any) => {
           <AntDesign name="plus" size={20} color="#fff" />
         </TouchableOpacity>
         {showMenu && (
-          <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
-            {/* Menu Items */}
+          <Block className="absolute right-0 top-full z-[1001] w-64 rounded border border-gray-300 bg-white shadow">
             <TouchableOpacity
               className="border-b border-gray-200 px-4 py-3"
               onPress={() => {
-                setCreateType(ProductType.GOODS); // Set type to GOODS
+                setCreateType(ProductType.GOODS);
                 setShowCreateModal(true);
                 setShowMenu(false);
               }}>
@@ -69,7 +170,7 @@ const ProductHeader = ({ products, setProducts }: any) => {
             <TouchableOpacity
               className="border-b border-gray-200 px-4 py-3"
               onPress={() => {
-                setCreateType(ProductType.SERVICE); // Set type to SERVICE
+                setCreateType(ProductType.SERVICE);
                 setShowCreateModal(true);
                 setShowMenu(false);
               }}>
@@ -80,7 +181,7 @@ const ProductHeader = ({ products, setProducts }: any) => {
             <TouchableOpacity
               className="px-4 py-3"
               onPress={() => {
-                setCreateType(ProductType.COMBO); // Set type to COMBO
+                setCreateType(ProductType.COMBO);
                 setShowCreateModal(true);
                 setShowMenu(false);
               }}>
@@ -91,25 +192,21 @@ const ProductHeader = ({ products, setProducts }: any) => {
           </Block>
         )}
       </Block>
-
-      {/* Import/Export File Button */}
       <Block className="relative mr-2">
         <TouchableOpacity
           className="rounded bg-green-500 px-3 py-2"
           onPress={() => {
-            console.log('Import/Export button clicked, showFile:', !showFile);
             setShowFile(!showFile);
             setShowMenu(false);
           }}>
           <FontAwesome name="file" size={20} color="#fff" />
         </TouchableOpacity>
         {showFile && (
-          <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
+          <Block className="absolute right-0 top-full z-[1001] w-64 rounded border border-gray-300 bg-white shadow">
             <ImportExcel
               renderAsDropdownItem={true}
               setProducts={setProducts}
               onImport={() => {
-                console.log('Import triggered');
                 setShowFile(false);
               }}
             />
@@ -117,31 +214,63 @@ const ProductHeader = ({ products, setProducts }: any) => {
               renderAsDropdownItem={true}
               products={products}
               onExport={() => {
-                console.log('Export triggered');
                 setShowFile(false);
               }}
             />
           </Block>
         )}
       </Block>
-
-      {/* List Button */}
       <TouchableOpacity className="rounded bg-green-500 px-3 py-2">
         <Image source={list} className="h-5 w-5" />
       </TouchableOpacity>
-
-      {/* Product Create Modal */}
-      <ProductCreateModal 
-        visible={showCreateModal} 
-        initialType={createType}  // Pass type to modal
-        onClose={() => setShowCreateModal(false)} 
-        onSaved={handleProductSaved}  // Pass the callback to handle saving
+      <ProductCreateModal
+        visible={showCreateModal}
+        initialType={createType}
+        onClose={() => setShowCreateModal(false)}
+        onSaved={handleProductSaved}
       />
-
-      {/* Filter Modal */}
-      <FilterModal visible={showFilterModal} onClose={() => setShowFilterModal(false)} />
+      <FilterModal
+        visible={false}
+        onClose={() => {}}
+        onApplyFilters={handleApplyFilters}
+        onApplyDefault={handleApplyDefault}
+        onResetFilters={() => {
+          if (filterModalRef.current?.resetFilters) {
+            filterModalRef.current.resetFilters();
+          }
+        }}
+        ref={filterModalRef}
+        selectedType={''}
+        setSelectedType={() => {}}
+        selectedStock={''}
+        setSelectedStock={() => {}}
+        customStockMin={''}
+        setCustomStockMin={() => {}}
+        customStockTarget={''}
+        setCustomStockTarget={() => {}}
+        selectedBrand={''}
+        setSelectedBrand={() => {}}
+        selectedDirectSale={''}
+        setSelectedDirectSale={() => {}}
+        brandModalVisible={false}
+        setBrandModalVisible={() => {}}
+        showCreatedFromDatePicker={false}
+        setShowCreatedFromDatePicker={() => {}}
+        showCreatedToDatePicker={false}
+        setShowCreatedToDatePicker={() => {}}
+        createdFromDate={null}
+        setCreatedFromDate={() => {}}
+        createdToDate={null}
+        setCreatedToDate={() => {}}
+        selectedCreatedTime={''}
+        setSelectedCreatedTime={() => {}}
+        selectedLocation={''}
+        setSelectedLocation={() => {}}
+        selectedDisplayOption={''}
+        setSelectedDisplayOption={() => {}}
+      />
     </Block>
   );
-};
+});
 
 export default ProductHeader;

@@ -37,7 +37,7 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
     let tempFilePath = '';
     try {
       if (!products || products.length === 0) {
-        Alert.alert('Lỗi', 'Không có dữ liệu sản phẩm để export.');
+        Alert.alert('Lỗi', 'Không có dữ liệu hóa đơn để export.');
         return;
       }
 
@@ -49,36 +49,30 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
         }
       }
 
-      const exportData = products.map((product: any) => ({
-        ID: product.id || '',
-        Name: product.name || '',
-        SalePrice: product.salePrice || 0,
-        CapitalPrice: product.capitalPrice || 0,
-        Stock: product.stock || 0,
-        CreatedAt: product.createdAt || '',
-        OutOfStockDate: product.outOfStockDate || '',
-        Group: product.group || '',
-        Type: product.type || '',
-        Note: product.note || '',
-        StockLimit: product.stockLimit || '',
-        Weight: product.weight || '',
-        Supplier: product.supplier || '',
-        Position: product.position || '',
-        Brand: product.brand || '',
-        Description: product.description || '',
-        IsDirectSale: product.isDirectSale ? 'Yes' : 'No',
-        IsPointAccumulated: product.isPointAccumulated ? 'Yes' : 'No',
+      // Ánh xạ dữ liệu hóa đơn thành định dạng phù hợp cho Excel
+      const exportData = products.map((order: any) => ({
+        ID: order.id || 'N/A',
+        Time: order.time || 'N/A',
+        Status: order.status || 'Không xác định',
+        Branch: order.branch || 'Không xác định',
+        TotalQuantity: order.totalQuantity || 0,
+        TotalAmount: order.totalAmount || 0,
+        Products: order.products
+          ? order.products
+              .map((item: any) => `ID: ${item.id}, Name: ${item.name}, Quantity: ${item.quantity}`)
+              .join('; ')
+          : 'Không có sản phẩm',
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(exportData);
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Products');
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Orders');
 
       const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' });
 
       const sanitizedFileName =
         customFileName.trim() === ''
-          ? `Products_${Date.now()}`
+          ? `Orders_${Date.now()}`
           : customFileName.replace(/[^a-zA-Z0-9-_]/g, '_');
       const finalFileName = sanitizedFileName.endsWith('.xlsx')
         ? sanitizedFileName

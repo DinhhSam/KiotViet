@@ -52,22 +52,18 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
       const exportData = products.map((product: any) => ({
         ID: product.id || '',
         Name: product.name || '',
-        SalePrice: product.salePrice || 0,
-        CapitalPrice: product.capitalPrice || 0,
-        Stock: product.stock || 0,
-        CreatedAt: product.createdAt || '',
-        OutOfStockDate: product.outOfStockDate || '',
-        Group: product.group || '',
+        'Selling Price': product.sellingPrice || 0,
+        'Cost Price': product.costPrice || 0,
+        Stock: product.inventory?.current || 0,
         Type: product.type || '',
-        Note: product.note || '',
-        StockLimit: product.stockLimit || '',
-        Weight: product.weight || '',
-        Supplier: product.supplier || '',
-        Position: product.position || '',
-        Brand: product.brand || '',
-        Description: product.description || '',
-        IsDirectSale: product.isDirectSale ? 'Yes' : 'No',
-        IsPointAccumulated: product.isPointAccumulated ? 'Yes' : 'No',
+        'Brand ID': product.brandId || '',
+        'Is Direct Sales': product.isDirectSales ? 'Yes' : 'No',
+        'Is Active': product.isActive ? 'Yes' : 'No',
+        'Created At': product.createdAt ? new Date(product.createdAt).toLocaleString() : '',
+        'Expected Out Of Stock Date': product.inventory?.expectedOutDate
+          ? new Date(product.inventory.expectedOutDate).toLocaleString()
+          : '',
+        'Branch Specific': product.branchSpecific || '',
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(exportData);
@@ -150,7 +146,6 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
         Alert.alert('Thành công', `File "${finalFileName}" đã được lưu vào thư mục Download.`);
       }
 
-      // Chỉ gọi onExport sau khi export thành công
       onExport();
     } catch (error) {
       console.error('Lỗi chi tiết khi export file Excel:', error);

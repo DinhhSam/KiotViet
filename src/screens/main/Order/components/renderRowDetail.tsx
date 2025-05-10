@@ -4,19 +4,73 @@ import { TouchableOpacity, Alert } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import ReceiptService from 'firebase/service/receiptService';
+
+const InfoRow = ({ label, value }: { label: string; value: any }) => {
+  const formatValue = (val: any) => {
+    console.log('Đang định dạng giá trị:', { label, value: val });
+    if (val === null || val === undefined) return '--';
+    if (val instanceof Date) {
+      return val.toLocaleString();
+    }
+    if (typeof val === 'object') {
+      if ('current' in val) {
+        return JSON.stringify(val);
+      }
+      if ('name' in val) {
+        return val.name || '--';
+      }
+      return JSON.stringify(val);
+    }
+    if (typeof val === 'string' && val === '') return '--';
+    if (typeof val === 'number') return val.toLocaleString();
+    return val.toString();
+  };
+
+  return (
+    <Block className="flex-row justify-between">
+      <Text type="bold12" className="text-sm text-gray-600">
+        {label}:
+      </Text>
+      <Text type="bold12" className="text-sm text-gray-800">
+        {formatValue(value)}
+      </Text>
+    </Block>
+  );
+};
 
 const ProductDetail = ({ row }: any) => {
+  // Log để kiểm tra row và row.items
+  console.log('Dữ liệu row trong ProductDetail:', JSON.stringify(row, null, 2));
+
   // Hàm xử lý các thao tác
-  const handleUpdate = () => {
-    Alert.alert('Cập nhật', `Cập nhật đơn hàng ${row.id}`);
+  const handleUpdate = async () => {
+    try {
+      await ReceiptService.updateReceipt({
+        id: row.id,
+        branchId: row.branchId,
+        noted: 'Cập nhật ghi chú từ giao diện', // Ví dụ cập nhật ghi chú
+      });
+      Alert.alert('Thành công', `Cập nhật đơn hàng ${row.id} thành công`);
+    } catch (error) {
+      Alert.alert('Lỗi', `Cập nhật đơn hàng ${row.id} thất bại: ${(error as Error).message}`);
+    }
   };
 
   const handleSave = () => {
     Alert.alert('Lưu', `Lưu đơn hàng ${row.id}`);
   };
 
-  const handleReturn = () => {
-    Alert.alert('Trả hàng', `Trả hàng cho đơn hàng ${row.id}`);
+  const handleReturn = async () => {
+    try {
+      await ReceiptService.returnReceipt({
+        id: row.id,
+        branchId: row.branchId,
+      });
+      Alert.alert('Thành công', `Trả hàng cho đơn hàng ${row.id} thành công`);
+    } catch (error) {
+      Alert.alert('Lỗi', `Trả hàng cho đơn hàng ${row.id} thất bại: ${(error as Error).message}`);
+    }
   };
 
   const handlePrint = () => {
@@ -27,242 +81,106 @@ const ProductDetail = ({ row }: any) => {
     Alert.alert('Sao chép', `Sao chép đơn hàng ${row.id}`);
   };
 
-  const handleCancel = () => {
-    Alert.alert('Hủy bỏ', `Hủy bỏ đơn hàng ${row.id}`);
+  const handleCancel = async () => {
+    try {
+      await ReceiptService.updateReceipt({
+        id: row.id,
+        branchId: row.branchId,
+        status: 'CANCELLED', // Giả định thêm trạng thái CANCELLED
+      });
+      Alert.alert('Thành công', `Hủy bỏ đơn hàng ${row.id} thành công`);
+    } catch (error) {
+      Alert.alert('Lỗi', `Hủy bỏ đơn hàng ${row.id} thất bại: ${(error as Error).message}`);
+    }
   };
 
   // Định nghĩa các cột cho bảng sản phẩm
   const productColumns = [
     {
-      key: 'id',
+      key: 'productId',
       title: 'Mã hàng',
     },
     {
-      key: 'name',
+      key: 'productName',
       title: 'Tên hàng',
+    },
+    {
+      key: 'quantity',
+      title: 'Số lượng',
+    },
+    {
+      key: 'totalPrice',
+      title: 'Tổng tiền',
+      render: (value: number) => value.toLocaleString(),
+    },
+    {
+      key: 'discount',
+      title: 'Giảm giá',
+      render: (value: { type: string; value: number } | undefined) =>
+        value ? `${value.value}${value.type === 'percent' ? '%' : ' VND'}` : '---',
+    },
+    {
+      key: 'notes',
+      title: 'Ghi chú',
     },
   ];
 
+  // Tính tổng số lượng từ items
+  const totalQuantity =
+    row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
+
   return (
-    <Block className="bg-gray-50 p-4">
+    <Block className="bg-gray-50">
       <Text type="bold12" className="mb-2 text-lg font-bold text-gray-800">
         Chi tiết đơn hàng
       </Text>
 
       {/* Thông tin đơn hàng */}
       <Block className="mb-4">
-        {row?.id && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Mã hóa đơn:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.id}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
+        <InfoRow label="Mã hóa đơn" value={row?.id} />
+        {row?.createdAt && <InfoRow label="Thời gian" value={new Date(row.createdAt.toDate())} />}
+        {row?.customerId && <InfoRow label="Khách hàng (ID)" value={row.customerId} />}
+        {row?.paymentInfo?.paymentMethod && (
+          <InfoRow
+            label="Phương thức thanh toán"
+            value={row.paymentInfo.paymentMethod.toUpperCase()}
+          />
         )}
-        {row?.time && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Thời gian:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.time}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.customer && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Khách hàng:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.customer}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.paymentMethod && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Bằng giá:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.paymentMethod}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.orderCode !== undefined && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Mã đặt hàng:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.orderCode || '---'}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.status && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Trạng thái:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.status}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.branch && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Chi nhánh:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.branch}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.seller && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Người bán:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.seller}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.creator && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Người tạo:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.creator}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.channel && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Kênh bán:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.channel}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
+        {row?.status && <InfoRow label="Trạng thái" value={row.status.toUpperCase()} />}
+        {row?.branchId && <InfoRow label="Chi nhánh" value={row.branchId} />}
+        {row?.staffId && <InfoRow label="Nhân viên (ID)" value={row.staffId} />}
+        {row?.chanelId && <InfoRow label="Kênh bán (ID)" value={row.chanelId} />}
+        {row?.noted && <InfoRow label="Ghi chú" value={row.noted} />}
+        {row?.returnedAt && (
+          <InfoRow label="Thời gian trả hàng" value={new Date(row.returnedAt.toDate())} />
         )}
       </Block>
 
-      {/* Bảng sản phẩm */}
-      <Block className="mb-4">
+      {/* Bảng sản phẩm cố định với màn hình */}
+      <Block className="mb-4 w-full">
         <Table
           columns={productColumns}
-          data={row?.products || []}
-          containerClassName="px-2"
+          data={row?.items || []}
+          containerClassName="px-2 w-full" // Loại bỏ overflow-x-auto, dùng w-full
           headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
-          headerCellClassName="text-xs font-bold text-gray-700 px-2"
+          headerCellClassName="text-xs font-bold text-gray-700 px-2 flex-1" // Sử dụng flex-1 để co giãn
           rowClassName="border-b border-gray-200 py-2"
-          cellClassName="text-xs text-gray-800 px-2"
-          itemsPerPage={10} // Đặt số lượng lớn hơn số sản phẩm để không hiển thị phân trang
+          cellClassName="text-xs text-gray-800 px-2 flex-1" // Sử dụng flex-1 để co giãn
+          itemsPerPage={10}
         />
       </Block>
 
       {/* Thông tin tài chính */}
       <Block className="mb-4">
-        {row?.totalQuantity !== undefined && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Tổng số lượng:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.totalQuantity}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
+        {totalQuantity !== undefined && <InfoRow label="Tổng số lượng" value={totalQuantity} />}
+        {row?.paymentInfo?.total !== undefined && (
+          <InfoRow label="Tổng tiền hàng" value={`${row.paymentInfo.total.toLocaleString()} VND`} />
         )}
-        {row?.totalAmount !== undefined && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Tổng tiền hàng:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.totalAmount.toLocaleString()}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.discount !== undefined && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Giảm giá hóa đơn:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.discount.toLocaleString()}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.amountDue !== undefined && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Khách cần trả:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.amountDue.toLocaleString()}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
-        )}
-        {row?.amountPaid !== undefined && (
-          <>
-            <Block className="flex-row justify-between">
-              <Text type="bold12" className="text-sm text-gray-600">
-                Khách đã trả:
-              </Text>
-              <Text type="bold12" className="text-sm text-gray-800">
-                {row.amountPaid.toLocaleString()}
-              </Text>
-            </Block>
-            <Block className="mt-2 h-[1px] w-full bg-gray-300" />
-          </>
+        {row?.paymentInfo?.discount && (
+          <InfoRow
+            label="Giảm giá hóa đơn"
+            value={`${row.paymentInfo.discount.value}${row.paymentInfo.discount.type === 'percent' ? '%' : ' VND'}`}
+          />
         )}
       </Block>
 
