@@ -10,10 +10,12 @@ import { AuthToken, AuthUser } from 'firebase/types/authUser';
 import { getDocumentById, setDocument } from './firestoreService';
 import { UserRole } from 'firebase/constants/roles';
 import COLLECTIONS from 'firebase/collectionNames';
-import { User } from 'firebase/types/user';
+import { User, UserStatus } from 'firebase/types/user';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
 import { AppError } from 'firebase/exceptions/customException';
 import { verifyPassword } from 'firebase/utils/hashPassword ';
+import { serverTimestamp } from '@react-native-firebase/firestore';
+import { createUser } from './userService';
 
 const auth = getAuth();
 
@@ -82,44 +84,78 @@ export const getCurrentUser = async (): Promise<User | null> => {
   }
 };
 // Đăng nhập với Google
-export const signInWithGoogle = async (dispatch: AppDispatch) => {
+export const signInWithGoogle = async (): Promise<{ user: AuthUser }> => {
   try {
+    // Kiểm tra Play Services
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     const result = await GoogleSignin.signIn();
 
+    // Tạo credential từ Google
     const googleCredential = GoogleAuthProvider.credential(result?.data?.idToken);
     const firebaseUserCredential = await signInWithCredential(auth, googleCredential);
     const firebaseUser = firebaseUserCredential.user;
-    const firebaseIdToken = await firebaseUser.getIdToken();
 
-    //tạo uesr , token
-    const user: AuthUser = {
+    // Tạo AuthUser
+    const authUser: AuthUser = {
       id: firebaseUser.uid,
       name: firebaseUser.displayName,
       email: firebaseUser.email,
-      avatar: firebaseUser.photoURL,
+      avatar: '',
       provider: firebaseUser.providerId,
     };
-    const token: AuthToken = { accessToken: firebaseIdToken };
 
-    //tạo or upate
-    await setDocument(
-      COLLECTIONS.USERS,
-      user.id,
-      {
-        ...user,
-        branchId: 'default_branch',
-        role: UserRole.MANAGER,
-        createdAt: new Date(),
-      },
-      true
-    );
+    // Kiểm tra xem người dùng đã tồn tại trong Firestore chưa
+    const existingUser = await getDocumentById<User>(COLLECTIONS.USERS, firebaseUser.uid);
 
-    //set local store
-    saveUserGoogle(user);
-    saveAuthToken(token);
+    if (!existingUser) {
+      // Nếu người dùng chưa tồn tại, tạo mới bằng createUser
+      const userToCreate: User = {
+        fullName: firebaseUser.displayName || 'Unknown User',
+        email: firebaseUser.email || '',
+        username: firebaseUser.uid, // Sử dụng UID làm username
+        address: '', // Để trống nếu không có
+        password: '', // Không cần mật khẩu vì đăng nhập bằng Google
+        area: '',
+        ward: '',
+        city: '',
+        district: '',
+        role: UserRole.MANAGER, // Gán vai trò mặc định
+        branch: 'default_branch', // Gán chi nhánh mặc định
+        note: '',
+        dob: undefined,
+        isFullSystem: false, // Giá trị mặc định
+        phone: firebaseUser.phoneNumber || '', // Nếu không có số điện thoại thì để trống
+        status: UserStatus.ACTIVE, // Trạng thái mặc định
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        createdBy: firebaseUser.uid, // Người tạo là chính người dùng
+        updatedBy: firebaseUser.uid, // Người cập nhật là chính người dùng
+      };
 
-    return { user, token };
+      // Gọi createUser để tạo người dùng mới
+      const createResult = await createUser(userToCreate);
+      if (!createResult.success) {
+        throw new Error(`Không thể tạo người dùng: ${createResult.code}`);
+      }
+    } else {
+      // Nếu người dùng đã tồn tại, có thể cập nhật thông tin (nếu cần)
+      await setDocument(
+        COLLECTIONS.USERS,
+        firebaseUser.uid,
+        {
+          fullName: firebaseUser.displayName || existingUser.fullName,
+          email: firebaseUser.email || existingUser.email,
+          updatedAt: serverTimestamp(),
+          updatedBy: firebaseUser.uid,
+        },
+        true // merge: true để không ghi đè các trường khác
+      );
+    }
+
+    // Lưu vào local storage
+    saveUserGoogle(authUser);
+
+    return { user: authUser };
   } catch (e) {
     console.log('Lỗi đăng nhập Google:', e);
     throw e;
