@@ -8,11 +8,6 @@ export enum PaymentMethod { // phương thức thanh toán
   E_WALLET = 'e-wallet',
 }
 
-export enum SaleType { // loại hoá đơn
-  QUICK = 'quick',
-  NORMAL = 'normal',
-}
-
 export enum DiscountType { // loại giảm giá
   PERCENTANCE = 'percent',
   VND = 'VND',
@@ -61,7 +56,9 @@ export interface Receipt {
   updatedBy?: string;
   returnedAt?: Date | Timestamp | FieldValue;
   staffId: string;
+  staffName: string;
   chanelId: string;
+  chanelSaleName: string;
   status?: ReceiptStatus;
 }
 
