@@ -9,6 +9,9 @@ export enum FundSource {
   BANK = 'Ngân hàng',
   E_WALLET = 'Ví điện tử',
   GENERAL = 'Tổng quỷ quỷ',
+  POINTS = 'Điểm',
+  VOUCHER = 'Voucher',
+  CARD = 'Thẻ',
 }
 export enum TransactionType {
   REVENUE = 'Thu',
