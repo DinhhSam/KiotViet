@@ -6,6 +6,8 @@ export enum PaymentMethod { // phương thức thanh toán
   CARD = 'card',
   TRANSFER = 'transfer',
   E_WALLET = 'e-wallet',
+  POINTS = 'points',
+  VOUCHER = 'voucher',
 }
 
 export enum SaleType { // loại hoá đơn
