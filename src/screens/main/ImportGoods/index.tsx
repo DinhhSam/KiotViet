@@ -7,7 +7,7 @@ import { Text } from '@components/base/Text';
 import { CheckBox } from '@components';
 import { Container } from '@components/base/Container';
 import ImportGoodsHeader from '@components/common/ImportGoodsHeader';
-
+import Fea from '../../../components/common/FeatureInProgress';
 const mockImportData = [
   {
     id: 'PN000005',
@@ -187,12 +187,13 @@ const ImportGoodsTableScreen = () => {
   );
 
   return (
-    <Container>
-    <ImportGoodsHeader />
-    <Block className="flex-1 bg-white px-4 py-5">
-      <Table columns={columns} data={tableData} itemsPerPage={15} renderRowDetail={renderRowDetail} />
-    </Block>
-    </Container>
+    <Fea />
+    // <Container>
+    // <ImportGoodsHeader />
+    // <Block className="flex-1 bg-white px-4 py-5">
+    //   <Table columns={columns} data={tableData} itemsPerPage={15} renderRowDetail={renderRowDetail} />
+    // </Block>
+    // </Container>
   );
 };
 
