@@ -10,7 +10,6 @@ import CommodityByDateXuatNhapTonChiTiet from './components/CommodityByDateXuatN
 import EndOfDayReportTemplate from './components/CommodityReportTemplate';
 import ExportPDFButton from './components/ExportCommodityPDFButton';
 import EndOfDayReportFilter from './components/CommodityModeFilter';
-import Featureln from '../../../components/common/FeatureInProgress';
 const EndOfDayReportScreen = () => {
   const [showFilter, setShowFilter] = useState(false); 
   const [selectedInterest, setSelectedInterest] = useState('Bán hàng'); 
@@ -42,46 +41,45 @@ const EndOfDayReportScreen = () => {
   };
 
   return (
-    <Featureln />
-    // <Block className="flex-1 bg-white">
-    //   {/* Header */}
-    //   <Block className="flex-row items-center justify-between p-4 border-b border-gray-200">
-    //     <Text className="text-lg font-bold">Báo cáo Cuối Ngày</Text>
-    //     <Text
-    //       className="text-primary text-sm"
-    //       onPress={() => setShowFilter(true)} 
-    //     >
-    //       Bộ lọc
-    //     </Text>
-    //   </Block>
+      <Block className="flex-1 bg-white">
+      {/* Header */}
+      <Block className="flex-row items-center justify-between p-4 border-b border-gray-200">
+        <Text className="text-lg font-bold">Báo cáo Cuối Ngày</Text>
+        <Text
+          className="text-primary text-sm"
+          onPress={() => setShowFilter(true)} 
+        >
+          Bộ lọc
+        </Text>
+      </Block>
 
-    //   {/* Bộ lọc */}
-    //   {showFilter && (
-    //     <EndOfDayReportFilter
-    //       visible={showFilter}
-    //       onClose={() => setShowFilter(false)} 
-    //       onSubmit={(values) => {
-    //         console.log('Filter applied with:', values);
-    //         setSelectedInterest(values.interest);
-    //         setShowFilter(false); 
-    //       }}
-    //     />
-    //   )}
+      {/* Bộ lọc */}
+      {showFilter && (
+        <EndOfDayReportFilter
+          visible={showFilter}
+          onClose={() => setShowFilter(false)} 
+          onSubmit={(values) => {
+            console.log('Filter applied with:', values);
+            setSelectedInterest(values.interest);
+            setShowFilter(false); 
+          }}
+        />
+      )}
 
-    //   {/* Nội dung */}
-    //   <ScrollView contentContainerStyle={{ padding: 16 }}>
-    //     <EndOfDayReportTemplate reportInfo={reportInfo}>
-    //       {renderReportPage()}
-    //     </EndOfDayReportTemplate>
-    //   </ScrollView>
+      {/* Nội dung */}
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <EndOfDayReportTemplate reportInfo={reportInfo}>
+          {renderReportPage()}
+        </EndOfDayReportTemplate>
+      </ScrollView>
 
-    //   {/* Nút xuất PDF chỉ xuất dữ liệu của trang hiện tại */}
-    //   <ExportPDFButton
-    //     reportInfo={reportInfo}
-    //     tableData={tableData}  // Truyền dữ liệu của báo cáo hiện tại (dựa trên mối quan tâm)
-    //     selectedInterest={selectedInterest} // Thêm selectedInterest vào đây
-    //   />
-    // </Block>
+      {/* Nút xuất PDF chỉ xuất dữ liệu của trang hiện tại */}
+      <ExportPDFButton
+        reportInfo={reportInfo}
+        tableData={tableData}  // Truyền dữ liệu của báo cáo hiện tại (dựa trên mối quan tâm)
+        selectedInterest={selectedInterest} // Thêm selectedInterest vào đây
+      />
+    </Block>
   );
 };
 

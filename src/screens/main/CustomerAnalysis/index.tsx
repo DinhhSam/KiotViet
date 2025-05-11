@@ -4,7 +4,6 @@ import CustomerAnalysisHeader from './components/CustomerAnalysisHeader';
 import CustomerByDateTable from './components/CustomerByDateTable';
 import CustomerReportTemplate from './components/CustomerReportTemplate';
 import ExportCustomerPDFButton from './components/ExportCustomerPDFButton';
-import Featureln from '../../../components/common/FeatureInProgress';
 const CustomerAnalysis = () => {
   const [tableData, setTableData] = useState<any[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
@@ -16,23 +15,22 @@ const CustomerAnalysis = () => {
   };
 
   return ( 
-    <Featureln />
-    // <ScrollView className="bg-gray-100">
-    //   <CustomerAnalysisHeader />
+    <ScrollView className="bg-gray-100">
+      <CustomerAnalysisHeader />
 
-    //   <CustomerReportTemplate info={reportInfo}>
-    //     <CustomerByDateTable
-    //       onDataChange={(data) => setTableData(data)}
-    //       onStateChange={({ selectedCustomer }) => setSelectedCustomer(selectedCustomer)}
-    //     />
-    //   </CustomerReportTemplate>
+      <CustomerReportTemplate info={reportInfo}>
+        <CustomerByDateTable
+          onDataChange={(data) => setTableData(data)}
+          onStateChange={({ selectedCustomer }) => setSelectedCustomer(selectedCustomer)}
+        />
+      </CustomerReportTemplate>
 
-    //   <ExportCustomerPDFButton
-    //     data={tableData}
-    //     reportInfo={reportInfo}
-    //     selectedCustomer={selectedCustomer}
-    //   />
-    // </ScrollView>
+      <ExportCustomerPDFButton
+        data={tableData}
+        reportInfo={reportInfo}
+        selectedCustomer={selectedCustomer}
+      />
+    </ScrollView>
   );
 };
 

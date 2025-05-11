@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Modal, Pressable, TextInput, TouchableOpacity } from 'react-native';
+import { Pressable, TextInput, TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Block, CheckBox, Text } from '@components';
 import FilterModal from './Filter';
@@ -11,7 +11,6 @@ import {
   InventoryTransactionType,
   InventoryTransaction,
 } from 'firebase/types/inventory-transactions.ts';
-import FeatureInProgress from '@components/common/FeatureInProgress';
 
 interface HeaderProps {
   branchId: string;
@@ -25,7 +24,6 @@ const Header = ({ branchId, transactionType, onApplyFilters, inventories }: Head
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const [showFeatureNotice, setShowFeatureNotice] = useState(false);
 
   const navigateTo = (route?: keyof DrawerParamList) => {
     if (route) {
@@ -34,10 +32,6 @@ const Header = ({ branchId, transactionType, onApplyFilters, inventories }: Head
     } else {
       console.log('Item without route clicked or section header');
     }
-  };
-
-  const handleCloseFeatureNotice = () => {
-    setShowFeatureNotice(false);
   };
 
   const [menuItems, setMenuItems] = useState([
@@ -108,7 +102,7 @@ const Header = ({ branchId, transactionType, onApplyFilters, inventories }: Head
 
           <Block className="mr-1 flex-1 flex-row items-center rounded-lg border border-stone-300 p-2">
             <TextInput
-              placeholder="Tìm theo mã"
+              placeholder="Tìm theo mã, ghi chú, chi nhánh"
               placeholderTextColor="#9ca3af"
               className="flex-1 text-sm text-gray-700"
               value={searchQuery}
@@ -121,12 +115,12 @@ const Header = ({ branchId, transactionType, onApplyFilters, inventories }: Head
 
           <TouchableOpacity
             className="mr-1 rounded-md bg-green-500 p-2"
-            onPress={() => setShowFeatureNotice(true)}>
+            onPress={() => navigateTo(routes.CREATE_PRODUCT_INVENTORY)}>
             <AntDesign name="plus" size={20} color="#fff" />
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => setShowFeatureNotice(true)}
+            onPress={() => setIsMenuVisible(!isMenuVisible)}
             className="flex-row items-center justify-center rounded-md bg-green-500 p-2">
             <AntDesign className="mr-2" name="bars" size={20} color="#fff" />
             <FontAwesome name="caret-down" size={20} color="#fff" />
@@ -180,9 +174,6 @@ const Header = ({ branchId, transactionType, onApplyFilters, inventories }: Head
         transactionType={transactionType}
         inventories={inventories}
       />
-      <Modal visible={showFeatureNotice} transparent animationType="fade">
-        <FeatureInProgress onClose={handleCloseFeatureNotice} />
-      </Modal>
     </Block>
   );
 };

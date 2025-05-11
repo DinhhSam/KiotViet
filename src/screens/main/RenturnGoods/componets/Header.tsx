@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, TextInput, TouchableOpacity } from 'react-native';
+import { Pressable, TextInput, TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Block, CheckBox, Text } from '@components';
 import ReturnOrderModal from './ReturnOrderModal';
 import FilterModal from './Filter';
-import FeatureInProgress from '@components/common/FeatureInProgress';
 
 interface HeaderProps {
   onSearch: (searchCode: string) => void;
@@ -17,11 +16,7 @@ const Header = ({ onSearch }: HeaderProps) => {
   const [isReturnOrderModalVisible, setIsReturnOrderModalVisible] = useState(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
   const [searchCode, setSearchCode] = useState<string>('');
-  const [showFeatureNotice, setShowFeatureNotice] = useState(false);
 
-  const handleCloseFeatureNotice = () => {
-    setShowFeatureNotice(false);
-  };
   const [menuItems, setMenuItems] = useState([
     { label: 'Mã trả hàng', checked: true },
     { label: 'Mã hoá đơn', checked: false },
@@ -61,7 +56,7 @@ const Header = ({ onSearch }: HeaderProps) => {
     <Block className="z-50 bg-gray-100">
       <Block className="relative">
         <Block className="flex-row items-center bg-white p-2">
-          <TouchableOpacity className="mr-3" onPress={() => setShowFeatureNotice(true)}>
+          <TouchableOpacity className="mr-3" onPress={() => setIsFilterModalVisible(true)}>
             <AntDesign name="filter" size={20} color="#3b82f6" />
           </TouchableOpacity>
           <Block className="mr-1 flex-1 flex-row items-center rounded-lg border border-stone-300 p-2">
@@ -89,7 +84,8 @@ const Header = ({ onSearch }: HeaderProps) => {
                 <TouchableOpacity
                   className="border-b border-gray-200 px-4 py-3"
                   onPress={() => {
-                    setShowFeatureNotice(true);
+                    setShowMenu(false);
+                    setIsReturnOrderModalVisible(true);
                   }}>
                   <Text className="text-sm text-gray-800" type={'regular14'}>
                     Trả hàng
@@ -99,7 +95,7 @@ const Header = ({ onSearch }: HeaderProps) => {
             )}
           </Block>
           <TouchableOpacity
-            onPress={() => setShowFeatureNotice(true)}
+            onPress={() => setIsMenuVisible(!isMenuVisible)}
             className="flex-row items-center justify-center rounded-md bg-green-500 p-2">
             <AntDesign className="mr-2" name="bars" size={20} color="#fff" />
             <FontAwesome name="caret-down" size={20} color="#fff" />
@@ -149,9 +145,6 @@ const Header = ({ onSearch }: HeaderProps) => {
         onClose={() => setIsReturnOrderModalVisible(false)}
       />
       <FilterModal visible={isFilterModalVisible} onClose={() => setIsFilterModalVisible(false)} />
-      <Modal visible={showFeatureNotice} transparent animationType="fade">
-        <FeatureInProgress onClose={handleCloseFeatureNotice} />
-      </Modal>
     </Block>
   );
 };
