@@ -17,7 +17,6 @@ import {
 import EmployeeDetailView from './components/EmployeeDetailView';
 import SearchBarActions from './components/SearchBarActions';
 import { AddEmployeeModal } from './components/AddEmployeeModal';
-
 // Dữ liệu giả
 const generateMockEmployees = (count: number) => {
   return Array.from({ length: count }, (_, i) => ({
@@ -228,7 +227,7 @@ export const EmployeeManagementScreen = () => {
   );
 };
 
-// --- Styles --- 
+
 const styles = StyleSheet.create({
   modalContainerStyle: {
     maxHeight: '85%',

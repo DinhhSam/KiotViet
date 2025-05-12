@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
 import RNFS from 'react-native-fs';
 import Share from 'react-native-share';
-import { Alert, Platform, PermissionsAndroid, TouchableOpacity } from 'react-native';
+import { Alert, Platform, TouchableOpacity } from 'react-native';
 import { Block, Text } from '@components';
 import ExportModal from './ModalFile';
 import Fontisto from '@expo/vector-icons/Fontisto';
@@ -61,14 +61,6 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
         return;
       }
 
-      if (Platform.OS === 'android') {
-        const hasPermission = await requestStoragePermission();
-        if (!hasPermission) {
-          Alert.alert('Lỗi', 'Quyền truy cập bộ nhớ bị từ chối.');
-          return;
-        }
-      }
-
       const exportData = products.map((product: any) => ({
         ID: product.id || '',
         Name: product.name || '',
@@ -115,6 +107,7 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
 
       await RNFS.writeFile(tempFilePath, excelBuffer, 'base64');
 
+      // Handle iOS and Android share without saving to external storage
       if (Platform.OS === 'ios') {
         const shareOptions = {
           url: `file://${tempFilePath}`,
@@ -128,25 +121,16 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
         console.log('Đã xóa file tạm trên iOS');
         Alert.alert('Thành công', `File "${finalFileName}" đã được lưu hoặc chia sẻ.`);
       } else {
-        const downloadPath = `${RNFS.DownloadDirectoryPath}/${finalFileName}`;
-        console.log('Kiểm tra file trong thư mục Download trên Android:', downloadPath);
+        const shareOptions = {
+          url: `file://${tempFilePath}`,
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          filename: finalFileName,
+        };
 
-        const fileExists = await RNFS.exists(downloadPath);
-        if (fileExists) {
-          await RNFS.unlink(tempFilePath);
-          Alert.alert(
-            'Trùng tên file',
-            `File "${finalFileName}" đã tồn tại trong thư mục Download. Vui lòng đặt lại tên.`,
-            [{ text: 'OK', onPress: () => setExportModalVisible(true) }]
-          );
-          return;
-        }
-
-        await RNFS.copyFile(tempFilePath, downloadPath);
-        console.log('Đã sao chép file trên Android');
+        await Share.open(shareOptions);
+        console.log('Đã mở menu chia sẻ trên Android');
         await RNFS.unlink(tempFilePath);
-        console.log('Đã xóa file tạm trên Android');
-        Alert.alert('Thành công', `File "${finalFileName}" đã được lưu vào thư mục Download.`);
+        Alert.alert('Thành công', `File "${finalFileName}" đã được chia sẻ.`);
       }
 
       onExport();

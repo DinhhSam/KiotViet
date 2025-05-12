@@ -161,30 +161,6 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
           title: 'Trả hàng nhập',
           onPress: () => navigateTo(routes.RETURN_IMPORTED_GOODS),
         },
-        {
-          key: 'item-giaodich-chuyenhang',
-          icon: (
-            <MaterialCommunityIcons
-              name="truck-fast-outline"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
-          title: 'Chuyển hàng',
-          onPress: () => console.log('Chuyển hàng'),
-        },
-        {
-          key: 'item-giaodich-xuathuy',
-          icon: (
-            <MaterialCommunityIcons
-              name="file-cancel-outline"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
-          title: 'Xuất hủy',
-          onPress: () => navigateTo(routes.EXPORT_CANCEL),
-        },
       ],
     },
     {
@@ -217,12 +193,6 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
           title: 'Khách hàng',
           onPress: () => navigateTo(routes.USER_SCREEN),
         },
-        {
-          key: 'item-doitac-nhacungcap',
-          icon: <MaterialCommunityIcons name="domain" size={spacing.xvi} color={colors.black} />,
-          title: 'Nhà cung cấp',
-          onPress: () => console.log(' Nhà cung cấp'),
-        },
       ],
     },
     {
@@ -251,66 +221,6 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
           ),
           title: 'Nhân viên',
           onPress: () => navigateTo(routes.EMPLOYEE_MANAGEMENT),
-        },
-        {
-          key: 'item-nhanvien-lichlamviec',
-          icon: (
-            <MaterialCommunityIcons
-              name="calendar-clock-outline"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
-          title: 'Lịch làm việc',
-          onPress: () => console.log('Lịch làm việc'),
-        },
-        {
-          key: 'item-nhanvien-chamcong',
-          icon: (
-            <MaterialCommunityIcons
-              name="calendar-check-outline"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
-          title: 'Chấm công',
-          onPress: () => console.log('Chấm công'),
-        },
-        {
-          key: 'item-nhanvien-bangluong',
-          icon: (
-            <MaterialCommunityIcons
-              name="calculator-variant-outline"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
-          title: 'Bảng tính lương',
-          onPress: () => console.log('Bảng lương'),
-        },
-        {
-          key: 'item-nhanvien-hoahong',
-          icon: (
-            <MaterialCommunityIcons
-              name="percent-outline"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
-          title: 'Thiết lập hoa hồng',
-          onPress: () => console.log('Hoa hồng'),
-        },
-        {
-          key: 'item-nhanvien-thietlapnv',
-          icon: (
-            <MaterialCommunityIcons
-              name="account-cog-outline"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
-          title: 'Thiết lập nhân viên',
-          onPress: () => console.log('Thiết lập NV'),
         },
       ],
     },
@@ -400,36 +310,6 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
           onPress: () => navigateTo(routes.CUSTOMER_ANALYSIS),
         },
         {
-          key: 'item-baocao-nhacungcap',
-          icon: <MaterialCommunityIcons name="domain" size={spacing.xvi} color={colors.black} />,
-          title: 'Nhà cung cấp',
-          onPress: () => console.log('BC NCC'),
-        },
-        {
-          key: 'item-baocao-nhanvien',
-          icon: (
-            <MaterialCommunityIcons
-              name="account-multiple"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
-          title: 'Nhân viên',
-          onPress: () => console.log('BC Nhân viên'),
-        },
-        {
-          key: 'item-baocao-kenhban',
-          icon: (
-            <MaterialCommunityIcons
-              name="storefront-outline"
-              size={spacing.xvi}
-              color={colors.black}
-            />
-          ),
-          title: 'Kênh bán hàng',
-          onPress: () => console.log('BC Kênh bán'),
-        },
-        {
           key: 'item-baocao-taichinh',
           icon: <MaterialCommunityIcons name="finance" size={spacing.xvi} color={colors.black} />,
           title: 'Tài chính',
@@ -437,33 +317,7 @@ const LeftDrawerContent = (props: DrawerContentComponentProps) => {
         },
       ],
     },
-    {
-      //  8: Bán Online
-      title: {
-        key: 'section-banonline',
-        icon: (
-          <MaterialCommunityIcons name="store-outline" size={spacing.xxiv} color={colors.black} />
-        ),
-        title: 'Bán Online',
-        onPress: () => {},
-      },
-      items: [
-        {
-          key: 'item-banonline-banonline',
-          icon: (
-            <MaterialCommunityIcons name="cart-outline" size={spacing.xvi} color={colors.black} />
-          ),
-          title: 'Bán Online',
-          onPress: () => console.log('Bán Online con'),
-        },
-        {
-          key: 'item-banonline-website',
-          icon: <MaterialCommunityIcons name="laptop" size={spacing.xvi} color={colors.black} />,
-          title: 'Website bán hàng',
-          onPress: () => console.log('Website bán hàng'),
-        },
-      ],
-    },
+    
   ];
 
   return (

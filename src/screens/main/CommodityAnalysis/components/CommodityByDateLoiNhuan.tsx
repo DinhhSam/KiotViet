@@ -1,222 +1,287 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { ScrollView, Pressable, ActivityIndicator, View } from 'react-native';
-import { Table } from '@components/common/Table';
-import { Block } from '@components/base/Block';
-import { Text } from '@components/base/Text';
+import React, { useState } from 'react';
+import { View, Text, Button, ActivityIndicator, ScrollView } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
+import GoodsReportService from 'firebase/service/reports/goods/GoodsReportService';
+import { AnalysisFilters, ConcernType, ProfitAnalysisReport, SalesAnalysisReport } from 'firebase/service/reports/goods/type';
+import { TimeFilter } from 'firebase/utils/FillterTimer';
+import { calculateDateRange } from 'firebase/utils/DateUtils';
+import { Table } from '@components/common/Table';
 import { useAppSelector } from '@hooks';
-import reportService from '../../../../firebase/service/reports/goods/GoodsReportService';
-import { ConcernType } from '../../../../firebase/service/reports/goods/type';
+import RNHTMLtoPDF from 'react-native-html-to-pdf';
+import Share from 'react-native-share';
+import { Platform } from 'react-native';
 
-interface CommodityByDateLoiNhuanProps {
-  onDataChange?: (data: any[]) => void;
-}
+const TIME_FILTER_LABELS: Record<TimeFilter, string> = {
+  [TimeFilter.TODAY]: 'Hôm nay',
+  [TimeFilter.YESTERDAY]: 'Hôm qua',
+  [TimeFilter.LAST_7_DAYS]: '7 ngày trước',
+  [TimeFilter.LAST_30_DAYS]: '30 ngày trước',
+  [TimeFilter.THIS_WEEK]: 'Tuần này',
+  [TimeFilter.LAST_WEEK]: 'Tuần trước',
+  [TimeFilter.THIS_MONTH]: 'Tháng này',
+  [TimeFilter.LAST_MONTH]: 'Tháng trước',
+  [TimeFilter.THIS_MONTH_LUNAR]: 'Tháng này (Âm lịch)',
+  [TimeFilter.LAST_MONTH_LUNAR]: 'Tháng trước (Âm lịch)',
+  [TimeFilter.THIS_QUARTER]: 'Quý này',
+  [TimeFilter.LAST_QUARTER]: 'Quý trước',
+  [TimeFilter.THIS_YEAR]: 'Năm nay',
+  [TimeFilter.LAST_YEAR]: 'Năm trước',
+  [TimeFilter.CUSTOM]: 'Tùy chỉnh',
+};
 
-const CommodityByDateLoiNhuan = ({ onDataChange }: CommodityByDateLoiNhuanProps) => {
-  const [expandedRow, setExpandedRow] = useState<string | null>(null);
-  const [rawData, setRawData] = useState<any>({});
-  const [loading, setLoading] = useState<boolean>(false);
+const CommodityByDateTable: React.FC = () => {
+  const [reports, setReports] = useState<ProfitAnalysisReport[]>([]);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filterType, setFilterType] = useState<string>('profit'); // Bộ lọc mặc định: lợi nhuận
-  
+  const [selectedTimeFilter, setSelectedTimeFilter] = useState<TimeFilter>(TimeFilter.TODAY);
+
+  const [filters, setFilters] = useState<AnalysisFilters>({
+    startDate: new Date(),
+    endDate: new Date(),
+    concern: ConcernType.PROFIT,
+    page: 1,
+    limit: 10,
+  });
+
+  // Lấy branchId từ người dùng
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
   const branchId = user?.branch;
 
-  const getLastMonthDates = () => {
-    const today = new Date();
-    const firstDayOfLastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    const lastDayOfLastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
-    return { firstDayOfLastMonth, lastDayOfLastMonth };
+  const updateDateRange = (timeFilter: TimeFilter) => {
+    const { startDate, endDate } = calculateDateRange(timeFilter);
+    setFilters((prev) => ({ ...prev, startDate, endDate }));
   };
 
-  const { firstDayOfLastMonth, lastDayOfLastMonth } = getLastMonthDates();
-  
-  const startDate = new Date(firstDayOfLastMonth.setHours(0, 0, 0, 0));
-  const endDate = new Date(lastDayOfLastMonth.setHours(23, 59, 59, 999));
+  const handleTimeFilterChange = (value: TimeFilter) => {
+    setSelectedTimeFilter(value);
+    updateDateRange(value);
+  };
 
-  const fetchSummaryReport = useCallback(async () => {
-    if (rawData?.productAnalysis) return;  // Nếu đã có dữ liệu, không gọi API nữa
-    
+  const fetchReports = async () => {
+    if (!branchId) {
+      setError('Branch ID không tồn tại!');
+      return;
+    }
+  
     setLoading(true);
     setError(null);
     try {
-      if (branchId) {
-        const filters = {
-          branchId,
-          startDate,
-          endDate,
-          concern: filterType === 'profit' ? ConcernType.PROFIT : ConcernType.REVENUE, // Bộ lọc theo loại
-        };
-
-        const { data, lastDoc } = await reportService.getProductAnalysisReport(filters, branchId);
-        
-        if (!data || data.length === 0) {
-          setError("Không có dữ liệu");
-          setLoading(false);
-          return;
-        }
-
-        setRawData({ productAnalysis: data });
-        setLoading(false);
-      }
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Lỗi khi lấy dữ liệu từ Firebase");
+      const { data } = await GoodsReportService.getProductAnalysisReport(filters, branchId);
+      console.log('Data:', data);
+      setReports(data);
+    } catch (err) {
+      console.error(err);
+      setError('Lỗi khi lấy báo cáo phân tích sản phẩm!');
+    } finally {
       setLoading(false);
     }
-  }, [branchId, startDate, endDate, rawData, filterType]);
-
-  useEffect(() => {
-    if (!rawData?.productAnalysis) {  // Chỉ fetch khi chưa có dữ liệu
-      fetchSummaryReport();
-    }
-  }, [fetchSummaryReport, rawData, filterType]);
-
-  const formatCurrency = (val: number | undefined) => {
-    if (typeof val !== 'number') return '-';
-    return val.toLocaleString('vi-VN');
   };
-
-  const transformData = useMemo(() => {
-    const result: any[] = [];
-
-    if (rawData?.productAnalysis) {
-      rawData.productAnalysis.forEach((item: any) => {
-        result.push({
-          ...item,
-          isGroup: true,
-          transactionId: item.productId,
-          quantity: item.currentStock,
-          itemCount: item.currentStock,
-          grossProfit: formatCurrency(item.grossProfit),
-          profitMargin: item.profitMargin ? `${item.profitMargin.toFixed(2)}%` : '-',
-          sellingPrice: formatCurrency(item.sellingPrice),
-        });
-      });
-    }
-
-    const receiptPayment = rawData?.receiptPayment || {};
-    const sales = rawData?.sales || {};
-
-    result.push({
-      isGroup: false,
-      transactionId: 'Tổng hợp',
-      quantity: '-',
-      itemCount: '-',
-      revenue: formatCurrency(sales.total),
-      customerPayment: formatCurrency(receiptPayment.total),
-      returnAmount: '-',
-      vat: '-',
-      netRevenue: formatCurrency(sales.total),
-      receiptPaymentType: receiptPayment.type,
-      grossProfit: '-',
-      profitMargin: '-',
-    });
-
-    return result;
-  }, [rawData]);
-
-  const handleToggleRow = (row: any) => {
-    if (row.isGroup) {
-      setExpandedRow((prev) => (prev === row.transactionId ? null : row.transactionId));
-    }
-  };
-
+  
   const columns = [
-    {
-      key: 'transactionId',
-      title: 'Mã sản phẩm',
-      render: (val: any, row: any) => (
-        <Pressable onPress={() => handleToggleRow(row)}>
-          <Text className="text-sm font-semibold text-left" type={'regular12'}>{row.transactionId}</Text>
-        </Pressable>
-      ),
-      width: 300,
+    { 
+      key: 'productId', 
+      title: 'Mã sản phẩm', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center">{row.productId || '-'}</Text>
+      )
     },
-    {
-      key: 'quantity',
-      title: 'SL',
-      render: (val: any, row: any) => (
-        <Text className="text-sm text-center" type={'regular12'}>{row.quantity ?? '-'}</Text>
-      ),
+    { 
+      key: 'productName', 
+      title: 'Tên sản phẩm', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center">{row.productName || 'Không xác định'}</Text>
+      )
     },
-    {
-      key: 'itemCount',
-      title: 'Số lượng sản phẩm',
-      render: (val: any, row: any) => (
-        <Text className="text-sm text-center" type={'regular12'}>{row.itemCount ?? '-'}</Text>
-      ),
+    { 
+      key: 'quantitySold', 
+      title: 'Số lượng bán', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center">{row.quantitySold || 0}</Text>
+      )
     },
-    {
-      key: 'grossProfit',
-      title: 'Lợi nhuận gộp',
-      render: (val: any, row: any) => (
-        <Text className="text-sm text-center" type={'regular12'}>{row.grossProfit}</Text>
-      ),
+    { 
+      key: 'returnQuantity', 
+      title: 'Số lượng trả lại', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center">{row.returnQuantity || 0}</Text>
+      )
     },
-    {
-      key: 'profitMargin',
-      title: 'Tỷ suất lợi nhuận',
-      render: (val: any, row: any) => (
-        <Text className="text-sm text-center" type={'regular12'}>{row.profitMargin}</Text>
-      ),
+    { 
+      key: 'returnValue', 
+      title: 'Giá trị trả lại', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center text-red-600">{row.returnValue?.toLocaleString() || '0'}</Text>
+      )
     },
-    {
-      key: 'sellingPrice',
-      title: 'Giá bán',
-      render: (val: any, row: any) => (
-        <Text className="text-sm text-center" type={'regular12'}>{row.sellingPrice}</Text>
-      ),
+    { 
+      key: 'netRevenue', 
+      title: 'Doanh thu ròng', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center text-green-600">{row.netRevenue?.toLocaleString() || '0'}</Text>
+      )
     },
-    {
-      key: 'netRevenue',
-      title: 'Thực thu',
-      render: (val: any, row: any) => (
-        <Text className="text-sm text-center" type={'regular12'}>{formatCurrency(row.netRevenue)}</Text>
-      ),
+    { 
+      key: 'costPrice', 
+      title: 'Giá vốn', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center">{row.costPrice?.toLocaleString() || '0'}</Text>
+      )
     },
-    {
-      key: 'receiptPaymentType',
-      title: 'Loại thanh toán',
-      render: (val: any, row: any) => (
-        <Text className="text-sm text-center" type={'regular12'}>{row.receiptPaymentType}</Text>
-      ),
+    { 
+      key: 'sellingPrice', 
+      title: 'Giá bán', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center text-yellow-600">{row.sellingPrice?.toLocaleString() || '0'}</Text>
+      )
     },
+    { 
+      key: 'revenue', 
+      title: 'Doanh thu', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center text-green-600">{row.revenue?.toLocaleString() || '0'}</Text>
+      )
+    },
+    { 
+      key: 'profit', 
+      title: 'Lợi nhuận', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center text-red-600">{row.profit?.toLocaleString() || '0'}</Text>
+      )
+    },
+    { 
+      key: 'profitMargin', 
+      title: 'Tỷ lệ lợi nhuận (%)', 
+      render: (_: any, row: ProfitAnalysisReport) => (
+        <Text className="text-center">{row.profitMargin?.toFixed(2) || '0'}</Text>
+      )
+    }
   ];
 
-  return (
-    <Block>
-      <ScrollView horizontal  showsHorizontalScrollIndicator={false} contentContainerStyle={{ minWidth: '340%' }}> 
-        <View style={{ flexDirection: 'column', width: '100%' }}>
-          <Picker
-            selectedValue={filterType}
-            onValueChange={(itemValue) => setFilterType(itemValue)}
-            style={{ marginBottom: 10 }}
-          >
-            <Picker.Item label="Lợi nhuận" value="profit" />
-            <Picker.Item label="Doanh thu" value="revenue" />
-          </Picker>
+  const handleExportPDF = async () => {
+    if (reports.length === 0) {
+      setError('Không có dữ liệu để xuất PDF!');
+      return;
+    }
+  
+    try {
+      const htmlContent = `
+        <h1 style="text-align: center;">Báo Cáo Phân Tích Sản Phẩm Lợi Nhuận</h1>
+        <table border="1" style="width: 100%; border-collapse: collapse; font-size: 12px;">
+          <thead>
+            <tr>
+              ${columns.map(col => `<th style="padding: 4px;">${col.title}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${reports.map(report => `
+              <tr>
+                ${columns.map(col => {
+                  const value = col.render ? col.render(null, report).props.children : report[col.key];
+                  return `<td style="padding: 4px; text-align: center;">${value || '-'}</td>`;
+                }).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+  
+      const options = {
+        html: htmlContent,
+        fileName: `bao_cao_san_pham_${Date.now()}`,
+        directory: 'Documents',
+      };
+  
+      const file = await RNHTMLtoPDF.convert(options);
+  
+      await Share.open({
+        url: Platform.OS === 'ios' ? file.filePath.replace('file://', '') : `file://${file.filePath}`,
+        type: 'application/pdf',
+        title: 'Chia sẻ báo cáo PDF',
+        failOnCancel: false,
+      });
+    } catch (error) {
+      console.error('Lỗi khi xuất PDF:', error);
+      setError('Lỗi khi xuất PDF!');
+    }
+  };
 
-          {loading ? (
-            <ActivityIndicator size="large" color="#0000ff" />
-          ) : error ? (
-            <Text>{error}</Text>
-          ) : (
-            <Table
-              data={transformData}
-              columns={columns}
-              rowKey="transactionId"
-              renderExpandedRow={(row: any) => expandedRow === row.transactionId && (
-                <View>
-                  <Text className="text-sm">{`Chi tiết cho ${row.transactionId}`}</Text>
-                </View>
-              )}
+  return (
+    <View className="flex-1 p-4 bg-gray-100">
+    {/* Hiển thị lỗi nếu có */}
+    {error && (
+      <Text className="text-red-600 text-center mb-2">
+        {error}
+      </Text>
+    )}
+  
+    {/* Bộ lọc loại báo cáo (hiện tại cố định là SALES) */}
+    <View className="mb-4 rounded-lg overflow-hidden">
+      <Text className="font-semibold text-gray-800 mb-1">Loại báo cáo:</Text>
+      <View className="bg-white h-12 px-3 justify-center rounded-lg border border-gray-300">
+        <Text className="text-gray-700">Lợi nhuận</Text>
+      </View>
+    </View>
+  
+    {/* Bộ lọc thời gian */}
+    <View className="mb-4 rounded-lg overflow-hidden">
+      <Text className="font-semibold text-gray-800 mb-1">Chọn bộ lọc thời gian:</Text>
+      <View className="h-12 border border-gray-300 bg-white rounded-lg justify-center">
+        <Picker
+          selectedValue={selectedTimeFilter}
+          onValueChange={(itemValue: TimeFilter) => handleTimeFilterChange(itemValue)}
+          className="w-full h-full"
+        >
+          {Object.values(TimeFilter).map((filter) => (
+            <Picker.Item
+              key={filter}
+              label={TIME_FILTER_LABELS[filter]}
+              value={filter}
             />
-          )}
+          ))}
+        </Picker>
+      </View>
+    </View>
+    {/* Nút xuất  */}
+    <View className="mb-4 rounded-lg overflow-hidden">
+      <Button title="Xuất PDF" onPress={handleExportPDF} />
+    </View>
+    {/* Nút lấy báo cáo */}
+    <View className="mb-6 rounded-lg overflow-hidden">
+      <Button title="Lấy Báo Cáo" onPress={fetchReports} />
+    </View>
+  
+    {/* Kết quả báo cáo */}
+    <View className="flex-1 rounded-lg overflow-hidden">
+      {loading ? (
+        <View className="items-center justify-center h-40">
+          <ActivityIndicator size="large" color="#2563eb" />
         </View>
-      </ScrollView>
-    </Block>
+      ) : reports.length === 0 ? (
+        <Text className="text-center text-gray-500">Không có dữ liệu</Text>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ minWidth: 1600 }}
+        >
+          <View className="bg-white border border-gray-200 rounded-xl shadow-md mx-2 mb-4">
+            <Table
+              columns={columns}
+              data={reports}
+              itemsPerPage={10}
+              containerClassName="min-w-[1600]"
+              headerRowClassName="bg-gray-100 border-b border-gray-300"
+              headerCellClassName="text-sm font-semibold px-4 py-3 text-center text-gray-700"
+              rowClassName="bg-white border-b border-gray-100"
+              cellClassName="text-sm px-4 py-3 text-center"
+            />
+          </View>
+        </ScrollView>
+      )}
+    </View>
+    </View>
   );
 };
 
-export default CommodityByDateLoiNhuan;
+export default CommodityByDateTable;

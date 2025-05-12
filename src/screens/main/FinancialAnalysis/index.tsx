@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
-import CommodityAnalysisHeader from './components/FinancialAnalysisHeader';
+// import CommodityAnalysisHeader from './components/FinancialAnalysisHeader';
 import CommodityReportTemplate from './components/FinancialReportTemplate';
 import ExportCommodityPDFButton from './components/ExportFinancialPDFButton';
 
@@ -40,7 +40,7 @@ const CommodityAnalysis = () => {
 
   return (
     <ScrollView className="bg-gray-100">
-      <CommodityAnalysisHeader />
+      {/* <CommodityAnalysisHeader /> */}
 
       <CommodityReportTemplate info={reportInfo} data={reportData} />
 

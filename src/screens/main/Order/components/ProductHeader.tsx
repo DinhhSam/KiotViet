@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, TextInput, TouchableOpacity } from 'react-native';
+import { Modal, Pressable, TextInput, TouchableOpacity } from 'react-native';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { Image } from '@components/base/Image';
@@ -14,6 +14,7 @@ import { CheckBox } from '@components';
 import { DrawerParamList } from '@navigation/Stack';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import routes from '@navigation/routes';
+import FeatureInProgress from '@components/common/FeatureInProgress';
 
 const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) => {
   const [showMenu, setShowMenu] = useState(false);
@@ -22,7 +23,11 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showFeatureNotice, setShowFeatureNotice] = useState(false);
 
+  const handleCloseFeatureNotice = () => {
+    setShowFeatureNotice(false);
+  };
   const [menuItems, setMenuItems] = useState([
     { label: 'Mã hoá đơn', checked: true },
     { label: 'Thời gian', checked: true },
@@ -79,7 +84,7 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
 
   return (
     <Block className="relative z-50 flex-row items-center bg-gray-100 px-4 py-3">
-      <TouchableOpacity className="mr-3" onPress={() => setShowFilterModal(true)}>
+      <TouchableOpacity className="mr-3" onPress={() => setShowFeatureNotice(true)}>
         <Image source={filter} className="h-5 w-5" />
       </TouchableOpacity>
 
@@ -108,7 +113,7 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
           <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
             <TouchableOpacity
               className="border-b border-gray-200 px-4 py-3"
-              onPress={() => navigateTo(routes.PAYMENT)}>
+              onPress={() => setShowFeatureNotice(true)}>
               <Text className="text-sm text-gray-800" type={'regular14'}>
                 Thêm hoá đơn
               </Text>
@@ -129,8 +134,8 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
           <FontAwesome name="file" size={20} color="#fff" />
         </TouchableOpacity>
         {showFile && (
-          <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
-            <ImportExcel
+          <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white p-4 shadow">
+            {/* <ImportExcel
               renderAsDropdownItem={true}
               branchId={branchId}
               onImportSuccess={handleImportSuccess}
@@ -142,7 +147,13 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
                 console.log('Export triggered');
                 setShowFile(false);
               }}
-            />
+            /> */}
+            <TouchableOpacity onPress={() => setShowFeatureNotice(true)}>
+              <Text type="medium14">ImportExcel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity className="mt-3" onPress={() => setShowFeatureNotice(true)}>
+              <Text type="medium14">ExportExcel</Text>
+            </TouchableOpacity>
           </Block>
         )}
       </Block>
@@ -150,7 +161,7 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
       {/* Nút menu mở rộng */}
       <TouchableOpacity
         className=" flex-row items-center justify-center rounded bg-green-500 px-3 py-2"
-        onPress={() => setIsMenuVisible(!isMenuVisible)}>
+        onPress={() => setShowFeatureNotice(true)}>
         <Feather className="mr-2" name="menu" size={20} color="#fff" />
         <AntDesign name="caretdown" size={12} color="#fff" />
       </TouchableOpacity>
@@ -178,6 +189,9 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
         onClose={() => setShowFilterModal(false)}
         onApplyFilters={applyFilters}
       />
+      <Modal visible={showFeatureNotice} transparent animationType="fade">
+        <FeatureInProgress onClose={handleCloseFeatureNotice} />
+      </Modal>
     </Block>
   );
 };
