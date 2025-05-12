@@ -29,7 +29,6 @@ class CustomerReportService {
     }
 
     if (isNaN(date.getTime())) {
-      console.warn(`Invalid date for document ${docId}, using current date as fallback`);
       date = new Date();
     }
 
@@ -55,7 +54,7 @@ class CustomerReportService {
     return { startDate, endDate };
   }
 
-  private filterReceipts(
+  private filterReceipts( 
     receipts: Receipt[],
     returns: ReturnReceipt[],
     customers: Customer[],
@@ -63,9 +62,14 @@ class CustomerReportService {
     filters: ReportFilters,
     startDate: Date,
     endDate: Date
-  ): { filteredReceipts: Receipt[]; filteredReturns: ReturnReceipt[] } {
-    let filteredReceipts = receipts.filter((receipt) => {
+  ): { filteredReceipts: Receipt[]; filteredReturns: ReturnReceipt[], filteredCustomers: Customer[] } {
+    
+    let filteredReceipts = receipts.filter((receipt) => {      
       const createdAt = this.getValidDate(receipt.createdAt?.toString(), receipt.id || 'unknown');
+      return createdAt >= startDate && createdAt <= endDate;
+    });
+     let filteredCustomers = customers.filter((customer) => {            
+      const createdAt = this.getValidDate(customer.createdAt?.toString(), customer.id || 'unknown');
       return createdAt >= startDate && createdAt <= endDate;
     });
 
@@ -108,7 +112,7 @@ class CustomerReportService {
       );
     }
 
-    return { filteredReceipts, filteredReturns };
+    return { filteredReceipts, filteredReturns, filteredCustomers };
   }
 
   private async generateSalesReport(receipts: Receipt[], returns: ReturnReceipt[], branchId: string): Promise<SalesReport[]> {
@@ -152,8 +156,7 @@ class CustomerReportService {
           console.warn(`Failed to fetch customer ${returnReceipt.customerId}:`, error);
         }
       }
-
-      if (!sales[customerId]) {
+      if (!sales[customerId]) {        
         sales[customerId] = {
           customerId,
           time: returnReceipt.createdAt?.toString() || 'unknown',
@@ -164,7 +167,7 @@ class CustomerReportService {
         };
       }
 
-      const total = returnReceipt.paymentInfo?.total || 0;
+      const total = Number(returnReceipt.paymentInfo?.total) || 0;
       sales[customerId].returnAmount += total;
     }
 
@@ -194,6 +197,7 @@ class CustomerReportService {
 
       if (!profit[customerId]) {
         profit[customerId] = {
+          customerId,
           date,
           customerName: customer ? customer.fullName : 'Unknown',
           totalAmount: 0,
@@ -233,15 +237,15 @@ class CustomerReportService {
           : d.value;
       }
 
-      const totalDiscount = itemDiscount + receiptLevelDiscount;
-      const amountBeforeDiscount = total + totalDiscount;
+      const totalDiscount = Number(itemDiscount + receiptLevelDiscount) || 0;
+      const amountBeforeDiscount = Number(total + totalDiscount) || 0;
       let cogs = 0;
       for (const item of receipt.items || []) {
         try {
           const product = await getDocumentById<Product>(`products/${branchId}/products`, item.productId);
           const quantity = item.quantity || 0;
           const cost = product?.costPrice || 0;
-          cogs += cost * quantity;
+          cogs += Number(cost * quantity) || 0;
         } catch (error) {
           console.warn(`Failed to fetch product ${item.productId}:`, error);
         }
@@ -270,6 +274,7 @@ class CustomerReportService {
         const createdAt = this.getValidDate(returnReceipt.createdAt?.toString(), returnReceipt.id || 'unknown');
         const date = createdAt.toISOString().split('T')[0];
         profit[customerId] = {
+          customerId,
           date,
           customerName: customer ? customer.fullName : 'Unknown',
           totalAmount: 0,
@@ -282,7 +287,7 @@ class CustomerReportService {
         };
       }
 
-      const total = returnReceipt.paymentInfo?.total || 0;
+      const total = Number(returnReceipt.paymentInfo?.total) || 0;
       profit[customerId].returnAmount += total;
     }
 
@@ -406,7 +411,7 @@ class CustomerReportService {
       );
 
       const returns = await queryCollectionWithPagination<ReturnReceipt>(
-        `customers/${branchId}/returns`,
+        `receipts/${branchId}/returns`,
         [],
         page || 1,
         limit || 10,
@@ -417,7 +422,7 @@ class CustomerReportService {
       const customerGroups = await getCollection<CustomerGroup>(`customers/${branchId}/customerGroups`);
 
       const { startDate, endDate } = this.normalizeTimeFilters(filters);
-      const { filteredReceipts, filteredReturns } = this.filterReceipts(receipts.data, returns.data, customers, customerGroups, filters, startDate, endDate);
+      const { filteredReceipts, filteredReturns, filteredCustomers } = this.filterReceipts(receipts.data, returns.data, customers, customerGroups, filters, startDate, endDate);
 
       switch (concern) {
         case CustomerSalesReportConcern.SALES:
@@ -425,7 +430,7 @@ class CustomerReportService {
         case CustomerSalesReportConcern.PROFIT:
           return await this.generateProfitReport(filteredReceipts, filteredReturns, branchId);
         case CustomerSalesReportConcern.DEBT:
-          return this.generateDebtReport(customers, filters);
+          return this.generateDebtReport(filteredCustomers, filters);
         case CustomerSalesReportConcern.SALES_BY_CUSTOMER:
           return await this.generateSalesByCustomerReport(filteredReceipts, filteredReturns, branchId);
         default:
