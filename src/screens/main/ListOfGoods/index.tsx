@@ -22,6 +22,7 @@ export const ListOfGoods = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [currentFilters, setCurrentFilters] = useState<InventoryFilterOptions | null>(null);
 
   const [selectedType, setSelectedType] = useState<string>('Hàng hóa');
   const [selectedStock, setSelectedStock] = useState<string>('Tất cả');
@@ -29,6 +30,7 @@ export const ListOfGoods = () => {
   const [customStockTarget, setCustomStockTarget] = useState<string>('');
   const [selectedBrand, setSelectedBrand] = useState<string>('');
   const [selectedDirectSale, setSelectedDirectSale] = useState<string>('Tất cả');
+  const [selectedInspection, setSelectedInspection] = useState<string>('Tất cả');
   const [brandModalVisible, setBrandModalVisible] = useState(false);
   const [showCreatedFromDatePicker, setShowCreatedFromDatePicker] = useState(false);
   const [showCreatedToDatePicker, setShowCreatedToDatePicker] = useState(false);
@@ -70,7 +72,14 @@ export const ListOfGoods = () => {
           ...product,
           sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
           costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
+          createdAt: product.createdAt?.toDate
+            ? product.createdAt.toDate().toISOString()
+            : product.createdAt,
+          updatedAt: product.updatedAt?.toDate
+            ? product.updatedAt.toDate().toISOString()
+            : product.updatedAt,
         }));
+
         setProducts(validProducts);
         setOriginalProducts(validProducts);
       } catch (error) {
@@ -110,13 +119,14 @@ export const ListOfGoods = () => {
     setCustomStockTarget('');
     setSelectedBrand('');
     setSelectedDirectSale('Tất cả');
+    setSelectedInspection('Tất cả');
     setSelectedCreatedTime('Toàn thời gian');
     setCreatedFromDate(null);
     setCreatedToDate(null);
     setSelectedLocation('Tất cả');
     setSelectedDisplayOption('Tất cả');
     setSearchName('');
-    setProducts(originalProducts);
+    setCurrentFilters(null);
   };
 
   const handleApplyFilters = async (options: InventoryFilterOptions) => {
@@ -126,7 +136,12 @@ export const ListOfGoods = () => {
     }
     setLoading(true);
     try {
-      // Áp dụng tất cả các bộ lọc cùng lúc
+      // Nếu chọn "Tất cả" loại sản phẩm, đặt lại products và currentFilters
+      if (!options.productType) {
+        applyDefault();
+        return;
+      }
+
       const filterOptions: InventoryFilterOptions = {
         name: options.name || undefined,
         stockStatus: options.stockStatus,
@@ -138,38 +153,41 @@ export const ListOfGoods = () => {
         productType: options.productType,
         directSales: options.directSales,
         isActive: options.isActive,
+        limit: options.limit,
       };
+
+      console.log('ListOfGoods - Applied Filter Options:', JSON.stringify(filterOptions, null, 2));
 
       const filteredProducts = await productService.filterProductsByUIOptions(
         branchId,
         filterOptions
       );
+
       const validProducts = filteredProducts.map((product) => ({
         ...product,
         sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
         costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
+        createdAt: product.createdAt?.toDate
+          ? product.createdAt.toDate().toISOString()
+          : product.createdAt,
+        updatedAt: product.updatedAt?.toDate
+          ? product.updatedAt.toDate().toISOString()
+          : product.updatedAt,
       }));
-
+      console.log('Filtered Products:', validProducts);
       if (validProducts.length === 0) {
         Alert.alert(
           'Không tìm thấy sản phẩm',
-          'Không có sản phẩm nào khớp với bộ lọc bạn đã chọn.',
-          [
-            {
-              text: 'OK',
-              onPress: () => {
-                setProducts(originalProducts);
-              },
-            },
-          ]
+          'Không có sản phẩm nào khớp với bộ lọc bạn đã chọn.'
         );
       } else {
         setProducts(validProducts);
+        setCurrentFilters(filterOptions);
       }
       setError(null);
     } catch (error) {
-      console.error('Lỗi khi áp dụng bộ lọc:', error);
-      setError('Lỗi khi áp dụng bộ lọc');
+      console.error('ListOfGoods - Error during filtering:', error);
+      Alert.alert('Thông báo', 'Không tìm thấy sản phẩm');
     } finally {
       setLoading(false);
       setIsModalVisible(false);
@@ -178,6 +196,8 @@ export const ListOfGoods = () => {
 
   const applyDefault = () => {
     setProducts(originalProducts);
+    setCurrentFilters(null);
+    resetFilters();
   };
 
   const handleDeleteProduct = async (productId: string) => {
@@ -250,6 +270,7 @@ export const ListOfGoods = () => {
       updatedProducts.sort((a, b) => b.sellingPrice - a.sellingPrice);
     else if (sortState.sellingPrice === 'asc')
       updatedProducts.sort((a, b) => a.sellingPrice - b.sellingPrice);
+    console.log('Sorted Products:', updatedProducts);
     return updatedProducts;
   }, [sortState, favorites, products]);
 
@@ -318,9 +339,12 @@ export const ListOfGoods = () => {
           products={products}
           setProducts={setProducts}
           openFilterModal={() => setIsModalVisible(true)}
+          currentFilters={currentFilters}
+          setCurrentFilters={setCurrentFilters}
         />
       </Block>
       <FilterModal
+        branchId={branchId}
         visible={isModalVisible}
         onClose={() => setIsModalVisible(false)}
         onApplyFilters={handleApplyFilters}
@@ -338,6 +362,8 @@ export const ListOfGoods = () => {
         setSelectedBrand={setSelectedBrand}
         selectedDirectSale={selectedDirectSale}
         setSelectedDirectSale={setSelectedDirectSale}
+        selectedInspection={selectedInspection}
+        setSelectedInspection={setSelectedInspection}
         brandModalVisible={brandModalVisible}
         setBrandModalVisible={setBrandModalVisible}
         showCreatedFromDatePicker={showCreatedFromDatePicker}
@@ -360,5 +386,3 @@ export const ListOfGoods = () => {
     </Block>
   );
 };
-
-export default ListOfGoods;

@@ -15,7 +15,7 @@ import { DrawerParamList } from '@navigation/Stack';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import routes from '@navigation/routes';
 
-const ProductHeader = ({ products, setProducts, applyFilters }: any) => {
+const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) => {
   const [showMenu, setShowMenu] = useState(false);
   const [showFile, setShowFile] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -70,11 +70,19 @@ const ProductHeader = ({ products, setProducts, applyFilters }: any) => {
     applyFilters({ searchQuery: query });
   };
 
+  const handleImportSuccess = async () => {
+    console.log('Import thành công, đang cập nhật danh sách hóa đơn...');
+    // Giả lập gọi API hoặc lấy lại danh sách hóa đơn
+    const updatedProducts = await fetchUpdatedReceipts(branchId);
+    setProducts(updatedProducts);
+  };
+
   return (
     <Block className="relative z-50 flex-row items-center bg-gray-100 px-4 py-3">
       <TouchableOpacity className="mr-3" onPress={() => setShowFilterModal(true)}>
         <Image source={filter} className="h-5 w-5" />
       </TouchableOpacity>
+
       <Block className="mr-3 flex-1 flex-row items-center rounded border border-gray-300 bg-white px-3 py-2">
         <Image source={magnify} className="mr-2 h-4 w-4" />
         <TextInput
@@ -85,6 +93,8 @@ const ProductHeader = ({ products, setProducts, applyFilters }: any) => {
           onChangeText={handleSearch}
         />
       </Block>
+
+      {/* Thêm hoá đơn */}
       <Block className="relative mr-2">
         <TouchableOpacity
           className="rounded bg-green-500 px-3 py-2"
@@ -106,6 +116,8 @@ const ProductHeader = ({ products, setProducts, applyFilters }: any) => {
           </Block>
         )}
       </Block>
+
+      {/* Import / Export */}
       <Block className="relative mr-2">
         <TouchableOpacity
           className="rounded bg-green-500 px-3 py-2"
@@ -120,11 +132,8 @@ const ProductHeader = ({ products, setProducts, applyFilters }: any) => {
           <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
             <ImportExcel
               renderAsDropdownItem={true}
-              setProducts={setProducts}
-              onImport={() => {
-                console.log('Import triggered');
-                setShowFile(false);
-              }}
+              branchId={branchId}
+              onImportSuccess={handleImportSuccess}
             />
             <ExportExcel
               renderAsDropdownItem={true}
@@ -137,6 +146,8 @@ const ProductHeader = ({ products, setProducts, applyFilters }: any) => {
           </Block>
         )}
       </Block>
+
+      {/* Nút menu mở rộng */}
       <TouchableOpacity
         className=" flex-row items-center justify-center rounded bg-green-500 px-3 py-2"
         onPress={() => setIsMenuVisible(!isMenuVisible)}>
@@ -144,36 +155,14 @@ const ProductHeader = ({ products, setProducts, applyFilters }: any) => {
         <AntDesign name="caretdown" size={12} color="#fff" />
       </TouchableOpacity>
 
+      {/* Thanh menu xổ xuống */}
       {isMenuVisible && (
         <Block className="absolute right-3 top-12 mt-3 w-96 rounded-lg border border-gray-300 bg-white p-3 shadow-lg">
           <Block className="flex-row">
             <Block className="flex-1">
               {menuItems.slice(0, 12).map((item, index) => (
                 <Pressable key={index} className="mt-2 flex-row items-center py-1">
-                  <CheckBox
-                    value={item.checked}
-                    onValueChange={() => toggleMenuItem(index)}
-                    label={item.label}
-                    labelClassName="text-sm text-gray-700"
-                    showLabel={false}
-                  />
-                  <Text type="medium14" className="ml-2 text-sm text-gray-700">
-                    {item.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </Block>
-
-            <Block className="ml-10 flex-1">
-              {menuItems.slice(12).map((item, index) => (
-                <Pressable key={index} className="mt-2 flex-row items-center py-1">
-                  <CheckBox
-                    value={item.checked}
-                    onValueChange={() => toggleMenuItem(index + 12)}
-                    label={item.label}
-                    labelClassName="text-sm text-gray-700"
-                    showLabel={false}
-                  />
+                  <CheckBox value={item.checked} onValueChange={() => toggleMenuItem(index)} />
                   <Text type="medium14" className="ml-2 text-sm text-gray-700">
                     {item.label}
                   </Text>
@@ -183,6 +172,7 @@ const ProductHeader = ({ products, setProducts, applyFilters }: any) => {
           </Block>
         </Block>
       )}
+
       <FilterModal
         visible={showFilterModal}
         onClose={() => setShowFilterModal(false)}

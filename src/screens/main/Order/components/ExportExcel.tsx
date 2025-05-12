@@ -11,6 +11,7 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
   const [exportModalVisible, setExportModalVisible] = useState(false);
   const [fileName, setFileName] = useState('');
 
+  // 📝 **Xin quyền truy cập bộ nhớ**
   const requestStoragePermission = async () => {
     if (Platform.OS !== 'android') return true;
     try {
@@ -24,7 +25,6 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
           buttonPositive: 'Đồng ý',
         }
       );
-      console.log('Storage permission granted:', granted);
       return granted === PermissionsAndroid.RESULTS.GRANTED;
     } catch (err) {
       console.error('Lỗi khi yêu cầu quyền:', err);
@@ -32,6 +32,7 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
     }
   };
 
+  // 📝 **Xử lý export Excel**
   const handleExportWithFileName = async (customFileName: string) => {
     console.log('handleExportWithFileName called, fileName:', customFileName);
     let tempFilePath = '';
@@ -49,30 +50,48 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
         }
       }
 
-      // Ánh xạ dữ liệu hóa đơn thành định dạng phù hợp cho Excel
+      // 📝 **Chuẩn bị dữ liệu xuất Excel**
       const exportData = products.map((order: any) => ({
-        ID: order.id || 'N/A',
-        Time: order.time || 'N/A',
-        Status: order.status || 'Không xác định',
-        Branch: order.branch || 'Không xác định',
-        TotalQuantity: order.totalQuantity || 0,
-        TotalAmount: order.totalAmount || 0,
-        Products: order.products
-          ? order.products
-              .map((item: any) => `ID: ${item.id}, Name: ${item.name}, Quantity: ${item.quantity}`)
-              .join('; ')
-          : 'Không có sản phẩm',
+        'Mã Hóa Đơn': order.id || 'N/A',
+        'Thời Gian': order.createdAt ? new Date(order.createdAt).toLocaleString() : '--',
+        'Khách Hàng (ID)': order.customerId || '--',
+        'Phương Thức Thanh Toán': order.paymentInfo?.paymentMethod || '--',
+        'Trạng Thái': order.status || '--',
+        'Chi Nhánh': order.branchId || '--',
+        'Nhân Viên (ID)': order.staffId || '--',
+        'Kênh Bán (ID)': order.chanelId || '--',
+        'Ghi Chú': order.noted || '--',
+        'Thời Gian Trả Hàng': order.returnedAt ? new Date(order.returnedAt).toLocaleString() : '--',
+        'Tổng Số Lượng':
+          order.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0,
+        'Tổng Tiền Hàng': order.paymentInfo?.total?.toLocaleString() || '0 VND',
+        'Giảm Giá Hóa Đơn': order.paymentInfo?.discount
+          ? `${order.paymentInfo.discount.value} ${
+              order.paymentInfo.discount.type === 'percent' ? '%' : ' VND'
+            }`
+          : '--',
+        'Danh Sách Sản Phẩm': order.items
+          ? order.items
+              .map(
+                (item: any) =>
+                  `ID: ${item.productId}, Tên: ${item.productName}, SL: ${item.quantity}, Giá: ${item.totalPrice}`
+              )
+              .join(' | ')
+          : '--',
       }));
 
+      // 📝 **Chuẩn bị Worksheet và Workbook**
       const worksheet = XLSX.utils.json_to_sheet(exportData);
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Orders');
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Receipts');
 
+      // 📝 **Ghi vào file**
       const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' });
 
+      // 📝 **Đặt tên file xuất**
       const sanitizedFileName =
         customFileName.trim() === ''
-          ? `Orders_${Date.now()}`
+          ? `Receipts_${Date.now()}`
           : customFileName.replace(/[^a-zA-Z0-9-_]/g, '_');
       const finalFileName = sanitizedFileName.endsWith('.xlsx')
         ? sanitizedFileName
@@ -82,49 +101,21 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
 
       await RNFS.writeFile(tempFilePath, excelBuffer, 'base64');
 
+      // 📝 **Xử lý cho iOS**
       if (Platform.OS === 'ios') {
-        const isSimulator = (await RNFS.exists('/Applications')) === false;
-        console.log('isSimulator:', isSimulator);
+        const shareOptions = {
+          url: `file://${tempFilePath}`,
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          filename: finalFileName,
+        };
 
-        if (isSimulator) {
-          console.log('Đang chạy trên iOS simulator, lưu file vào DocumentDirectoryPath...');
-          const destinationPath = `${RNFS.DocumentDirectoryPath}/${finalFileName}`;
-
-          const fileExistsOnIOS = await RNFS.exists(destinationPath);
-          if (fileExistsOnIOS) {
-            await RNFS.unlink(tempFilePath);
-            Alert.alert(
-              'Trùng tên file',
-              `File "${finalFileName}" đã tồn tại trong DocumentDirectory. Vui lòng đặt lại tên.`,
-              [{ text: 'OK', onPress: () => setExportModalVisible(true) }]
-            );
-            return;
-          }
-
-          await RNFS.copyFile(tempFilePath, destinationPath);
-          console.log('Đã sao chép file trên iOS simulator');
-          await RNFS.unlink(tempFilePath);
-          console.log('Đã xóa file tạm trên iOS');
-          Alert.alert(
-            'Thành công',
-            `File "${finalFileName}" đã được lưu vào DocumentDirectory trên simulator.`
-          );
-        } else {
-          const shareOptions = {
-            url: `file://${tempFilePath}`,
-            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            filename: finalFileName,
-          };
-
-          await Share.open(shareOptions);
-          console.log('Đã mở menu chia sẻ trên iOS');
-          await RNFS.unlink(tempFilePath);
-          console.log('Đã xóa file tạm trên iOS');
-          Alert.alert('Thành công', `File "${finalFileName}" đã được lưu hoặc chia sẻ.`);
-        }
+        await Share.open(shareOptions);
+        console.log('Đã mở menu chia sẻ trên iOS');
+        await RNFS.unlink(tempFilePath);
+        Alert.alert('Thành công', `File "${finalFileName}" đã được lưu hoặc chia sẻ.`);
       } else {
+        // 📝 **Xử lý cho Android**
         const downloadPath = `${RNFS.DownloadDirectoryPath}/${finalFileName}`;
-        console.log('Kiểm tra file trong thư mục Download trên Android:', downloadPath);
 
         const fileExists = await RNFS.exists(downloadPath);
         if (fileExists) {
@@ -138,69 +129,25 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
         }
 
         await RNFS.copyFile(tempFilePath, downloadPath);
-        console.log('Đã sao chép file trên Android');
         await RNFS.unlink(tempFilePath);
-        console.log('Đã xóa file tạm trên Android');
         Alert.alert('Thành công', `File "${finalFileName}" đã được lưu vào thư mục Download.`);
       }
 
-      // Chỉ gọi onExport sau khi export thành công
+      // 📝 **Gọi callback sau khi export thành công**
       onExport();
     } catch (error) {
       console.error('Lỗi chi tiết khi export file Excel:', error);
-      if (error.message && error.message.includes('User did not share')) {
-        const fileToDelete = customFileName.endsWith('.xlsx')
-          ? customFileName
-          : `${customFileName}.xlsx`;
-        const filePathToDelete = `${RNFS.DocumentDirectoryPath}/${fileToDelete}`;
-        console.log('Xóa file tạm khi hủy:', filePathToDelete);
-        await RNFS.unlink(filePathToDelete).catch((unlinkErr) => {
-          console.error('Lỗi khi xóa file tạm:', unlinkErr);
-        });
-        Alert.alert('Đã hủy', 'Hủy lưu file.');
-      } else {
-        if (tempFilePath) {
-          await RNFS.unlink(tempFilePath).catch((unlinkErr) => {
-            console.error('Lỗi khi xóa file tạm:', unlinkErr);
-          });
-        }
-        Alert.alert(
-          'Lỗi',
-          `Không thể export dữ liệu ra Excel: ${error.message || 'Không xác định'}`
-        );
-      }
+      Alert.alert('Lỗi', `Không thể export dữ liệu ra Excel: ${error.message || 'Không xác định'}`);
     }
   };
 
+  // 📝 **Mở modal để đặt tên file**
   const exportDataToExcel = () => {
     setFileName('');
     setExportModalVisible(true);
   };
 
-  if (renderAsDropdownItem) {
-    return (
-      <>
-        <TouchableOpacity
-          className="flex-row items-center border-b border-gray-200 px-4 py-3"
-          onPress={() => {
-            exportDataToExcel();
-          }}>
-          <Text className="mr-2 text-sm text-gray-800" type="regular14">
-            Export file
-          </Text>
-          <Fontisto name="export" size={18} color="black" />
-        </TouchableOpacity>
-        <ExportModal
-          exportModalVisible={exportModalVisible}
-          setExportModalVisible={setExportModalVisible}
-          fileName={fileName}
-          setFileName={setFileName}
-          handleExportWithFileName={handleExportWithFileName}
-        />
-      </>
-    );
-  }
-
+  // 📝 **Render UI**
   return (
     <>
       <ExportModal
