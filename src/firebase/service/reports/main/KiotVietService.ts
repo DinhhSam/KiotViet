@@ -4,6 +4,8 @@ import { ActivityLog, SalesData, TopCustomer, TopProduct } from './type';
 import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
 import { Product } from 'firebase/types';
 import { Customer } from 'firebase/types/customer';
+import { queryCollection } from 'firebase/service/firestoreService';
+import { get } from 'react-native/Libraries/TurboModule/TurboModuleRegistry';
 
 class KiotVietService {
 
@@ -350,7 +352,6 @@ console.log(receiptsSnap.docs.length);
     const currentBranchId = branchId;
     const endDate = new Date();
     const startDate = new Date(endDate.getTime() - 24 * 60 * 60 * 1000);
-console.log(startDate, endDate);
 
     const queryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
@@ -420,14 +421,15 @@ console.log(startDate, endDate);
         type: string;
         quantity: number;
         totalValue?: number;
+        productId: string;
         createdBy?: string;
       };
-
+      const product = await this.getProduct(data.productId, branchId);
       const timestamp = this.getValidDate(data.createdAt, doc.id);
-      const amount = Number(data.totalValue) || 0;
+      const amount = Number(data.quantity * (product.costPrice || 0));
       const count = data.quantity || 0;
       const actor = data.createdBy || 'Ai đó';
-
+      
       let action: string;
       switch (data.type) {
         case 'TRANSFER':
@@ -486,7 +488,19 @@ console.log(startDate, endDate);
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
       .slice(0, limit);
   }
-
+  async getProduct(productId: string, branchId: string): Promise<Product> {
+    const products = await queryCollection<Product>(
+      `products/${branchId}/products`,
+      [
+        { field: 'id', operator: '==', value: productId },
+      ]
+    );
+    
+    if (!products.length) {
+      throw new Error(`Product with ID ${productId} not found in branch ${branchId}`);
+    }
+    return products[0];
+  }
 
 }
 
