@@ -4,7 +4,6 @@ import CustomerAnalysisHeader from './components/CustomerAnalysisHeader';
 import CustomerByDateTable from './components/CustomerByDateTable';
 import CustomerReportTemplate from './components/CustomerReportTemplate';
 import ExportCustomerPDFButton from './components/ExportCustomerPDFButton';
-
 const CustomerAnalysis = () => {
   const [tableData, setTableData] = useState<any[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
@@ -15,7 +14,7 @@ const CustomerAnalysis = () => {
     branch: 'THUẬN TÍN',
   };
 
-  return (
+  return ( 
     <ScrollView className="bg-gray-100">
       <CustomerAnalysisHeader />
 

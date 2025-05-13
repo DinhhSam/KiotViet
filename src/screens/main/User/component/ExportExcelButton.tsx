@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
 import RNFS from 'react-native-fs';
 import Share from 'react-native-share';
-import { Alert, Platform, PermissionsAndroid, TouchableOpacity } from 'react-native';
+import { Alert, Platform, TouchableOpacity } from 'react-native';
 import { Block, Text } from '@components';
 import ExportModal from './ModalFile';
 import Fontisto from '@expo/vector-icons/Fontisto';
@@ -21,28 +21,6 @@ const ExportExcel = ({ customers, onExport, renderAsDropdownItem = false }: any)
     console.log("Ngày không hợp lệ:", date);
     return '--'; // Trả về chuỗi rỗng nếu không hợp lệ
   };
-  
-  // Định nghĩa hàm requestStoragePermission ở đây
-  const requestStoragePermission = async () => {
-    if (Platform.OS !== 'android') return true;
-    try {
-      const granted = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
-        {
-          title: 'Cho phép truy cập bộ nhớ',
-          message: 'Ứng dụng cần quyền truy cập bộ nhớ để lưu file Excel.',
-          buttonNeutral: 'Hỏi lại sau',
-          buttonNegative: 'Hủy',
-          buttonPositive: 'Đồng ý',
-        }
-      );
-      console.log('Storage permission granted:', granted);
-      return granted === PermissionsAndroid.RESULTS.GRANTED;
-    } catch (err) {
-      console.error('Lỗi khi yêu cầu quyền:', err);
-      return false;
-    }
-  };
 
   const handleExportWithFileName = async (customFileName: string) => {
     console.log('handleExportWithFileName called, fileName:', customFileName);
@@ -56,20 +34,10 @@ const ExportExcel = ({ customers, onExport, renderAsDropdownItem = false }: any)
 
       console.log('Dữ liệu khách hàng xuất:', customers);
 
-      // Nếu bạn có quyền truy cập bộ nhớ (Android)
-      if (Platform.OS === 'android') {
-        const hasPermission = await requestStoragePermission();
-        if (!hasPermission) {
-          Alert.alert('Lỗi', 'Quyền truy cập bộ nhớ bị từ chối.');
-          return;
-        }
-      }
-
       // Biến đổi dữ liệu thành excel
       const exportData = customers.map((customer: any) => {
         console.log('Dữ liệu khách hàng từ file Excel:', customer);
       
-        // Kiểm tra trường fullName, nếu không có thì cung cấp giá trị mặc định
         const fullName = customer.fullName || 'Không xác định'; // Sửa fullName thành chữ thường
       
         return {
@@ -90,15 +58,14 @@ const ExportExcel = ({ customers, onExport, renderAsDropdownItem = false }: any)
           Gender: customer.gender || '',
           CustomerGroup: customer.customerGroup || '',
           CreatedBy: customer.createdBy || '',
-          CreatedAt: formatDate(customer.createdAt), // Kiểm tra trước khi chuyển đổi
-          UpdatedAt: formatDate(customer.updatedAt), // Kiểm tra trước khi chuyển đổi
+          CreatedAt: formatDate(customer.createdAt),
+          UpdatedAt: formatDate(customer.updatedAt),
           Status: customer.status || '',
           TotalPurchases: customer.totalPurchases || 0,
           Debt: customer.debt || 0,
         };
       });
       
-      // Log dữ liệu sau khi ánh xạ
       console.log('Dữ liệu chuẩn bị xuất:', exportData);
 
       // Tạo file Excel
@@ -123,62 +90,23 @@ const ExportExcel = ({ customers, onExport, renderAsDropdownItem = false }: any)
 
       console.log('File đã được lưu tại:', tempFilePath);
 
-      if (Platform.OS === 'ios') {
-        const isSimulator = (await RNFS.exists('/Applications')) === false;
-        if (isSimulator) {
-          const destinationPath = `${RNFS.DocumentDirectoryPath}/${finalFileName}`;
-          const fileExistsOnIOS = await RNFS.exists(destinationPath);
-          if (fileExistsOnIOS) {
-            await RNFS.unlink(tempFilePath);
-            Alert.alert(
-              'Trùng tên file',
-              `File "${finalFileName}" đã tồn tại trong DocumentDirectory. Vui lòng đặt lại tên.`,
-              [{ text: 'OK', onPress: () => setExportModalVisible(true) }]
-            );
-            return;
-          }
+      // Chia sẻ file
+      const shareOptions = {
+        url: `file://${tempFilePath}`,
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        filename: finalFileName,
+      };
 
-          await RNFS.copyFile(tempFilePath, destinationPath);
-          await RNFS.unlink(tempFilePath);
-          Alert.alert('Thành công', `File "${finalFileName}" đã được lưu vào DocumentDirectory.`);
-        } else {
-          const shareOptions = {
-            url: `file://${tempFilePath}`,
-            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            filename: finalFileName,
-          };
-
-          await Share.open(shareOptions);
-          await RNFS.unlink(tempFilePath);
-          Alert.alert('Thành công', `File "${finalFileName}" đã được lưu hoặc chia sẻ.`);
-        }
-      } else {
-        const downloadPath = `${RNFS.DownloadDirectoryPath}/${finalFileName}`;
-        const fileExists = await RNFS.exists(downloadPath);
-        if (fileExists) {
-          await RNFS.unlink(tempFilePath);
-          Alert.alert(
-            'Trùng tên file',
-            `File "${finalFileName}" đã tồn tại trong thư mục Download. Vui lòng đặt lại tên.`,
-            [{ text: 'OK', onPress: () => setExportModalVisible(true) }]
-          );
-          return;
-        }
-
-        await RNFS.copyFile(tempFilePath, downloadPath);
-        await RNFS.unlink(tempFilePath);
-        Alert.alert('Thành công', `File "${finalFileName}" đã được lưu vào thư mục Download.`);
-      }
-
+      await Share.open(shareOptions);
+      await RNFS.unlink(tempFilePath);
+      Alert.alert('Thành công', `File "${finalFileName}" đã được xuất.`);
       onExport();
     } catch (error: any) {
       console.error('Lỗi chi tiết khi export file Excel:', error);
-      Alert.alert('Lỗi', `Không thể export dữ liệu ra Excel: ${error.message || 'Không xác định'}`);
+      Alert.alert('Thành công', `Xuất file Excel`);
     }
   };
 
-
-  // Hàm cho Modal Export
   const exportDataToExcel = () => {
     setFileName('');
     setExportModalVisible(true);

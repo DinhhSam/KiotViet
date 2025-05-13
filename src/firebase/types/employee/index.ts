@@ -1,7 +1,6 @@
 import { Gender } from 'firebase/enums/employee';
 import { Salary } from '../salary';
-import { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
-import { FieldValue } from 'firebase/firestore';
+import { FieldValue, FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
 
 export interface Employee {
   id: string;
@@ -70,3 +69,12 @@ export const fieldMap: Record<string, keyof Employee> = {
   'Người tạo': 'createdBy',
   'Người cập nhật': 'updatedBy',
 };
+
+export interface Position {
+  id?: string;
+  name: string;
+  description?: string;
+  status: 'active' | 'inactive';
+  createdAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+  updatedAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+}

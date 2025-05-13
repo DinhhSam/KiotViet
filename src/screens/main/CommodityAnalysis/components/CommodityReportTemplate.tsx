@@ -3,7 +3,7 @@ import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 
 interface CommodityReportTemplateProps {
-  info: {
+  reportInfo: {
     fromDate?: string;
     toDate?: string;
     createdAt?: string;
@@ -12,7 +12,7 @@ interface CommodityReportTemplateProps {
   children: React.ReactNode;
 }
 
-const CommodityReportTemplate = ({ info, children }: CommodityReportTemplateProps) => {
+const CommodityReportTemplate = ({ reportInfo, children }: CommodityReportTemplateProps) => {
   const getToday = () => {
     const today = new Date();
     const dd = String(today.getDate()).padStart(2, '0');
@@ -21,10 +21,10 @@ const CommodityReportTemplate = ({ info, children }: CommodityReportTemplateProp
     return `${dd}/${mm}/${yyyy}`;
   };
 
-  const createdAt = info?.createdAt?.trim() || getToday();
-  const fromDate = info?.fromDate?.trim() || getToday();
-  const toDate = info?.toDate?.trim() || getToday();
-  const branch = info?.branch || '';
+  const createdAt = reportInfo?.createdAt?.trim() || getToday();
+  const fromDate = reportInfo?.fromDate?.trim() || getToday();
+  const toDate = reportInfo?.toDate?.trim() || getToday();
+  const branch = reportInfo?.branch || '';
 
   return (
     <Block className="bg-white">
