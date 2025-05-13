@@ -26,13 +26,19 @@ const InfoRow = ({ label, value }: InfoRowProps) => {
   };
 
   return (
-    <Block className="mb-2 w-full flex-row justify-between">
-      <Text type="bold14" className="mb-1 text-gray-600">
-        {label}
-      </Text>
-      <Text type="regular14" className="text-gray-800" style={{ flexWrap: 'wrap', flexShrink: 1 }}>
-        {formatValue(value)}
-      </Text>
+    <Block className="mb-2 w-full flex-row">
+      {/* Label bên trái */}
+      <Block className="w-1/3">
+        <Text type="bold14" className="text-gray-600">
+          {label}
+        </Text>
+      </Block>
+      {/* Value bên phải */}
+      <Block className="w-2/3 pl-2">
+        <Text type="regular14" className="text-gray-800" style={{ flexWrap: 'wrap' }}>
+          {formatValue(value)}
+        </Text>
+      </Block>
     </Block>
   );
 };
