@@ -19,21 +19,23 @@ class KiotVietService {
   }
 
   // Chuẩn hóa ngày tháng
-  private getValidDate = (
-    value: FirebaseFirestoreTypes.Timestamp | FirebaseFirestoreTypes.FieldValue | Date | string | undefined,
-    docId: string
-  ): Date => {
-    let createdAt: Date;
-    if (value instanceof Timestamp) createdAt = value.toDate();
-    else if (value instanceof Date) createdAt = value;
-    else if (typeof value === 'string') createdAt = new Date(value);
-    else createdAt = new Date();
-    return isNaN(createdAt.getTime()) ? new Date() : createdAt;
-  };
+  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | Timestamp | Date | string | FirebaseFirestoreTypes.FieldValue | undefined, docId: string): Date {
+    let date: Date;
+
+    if (value instanceof Timestamp) {
+      date = value.toDate();
+    } else if (value instanceof Date) {
+      date = value;
+    } else {
+      throw new Error(`Giá trị thời gian không hợp lệ cho document ${docId}`);
+    }
+
+    return date;
+  }
+
 
   // Lấy dữ liệu bán hàng theo ngày
   async getSalesData(startDate: Date, endDate: Date, branchId: string): Promise<SalesData[]> {
-    console.log('startDate', startDate, 'endDate', endDate, 'branchId', branchId);
     
     const currentBranchId = branchId
     const queryParams = [
@@ -72,14 +74,14 @@ class KiotVietService {
     // Tính tổng tiền bán và trả hàng theo ngày
     for (const receipt of receipts) {
       if (receipt.status !== ReceiptStatus.PAID) continue;
-      const dateStr = this.getValidDate(receipt.createdAt?.toString(), receipt.id ?? '').toISOString().split('T')[0];
+      const dateStr = this.getValidDate(receipt.createdAt, receipt.id ?? '').toISOString().split('T')[0];
       if (salesData[dateStr]) {
         salesData[dateStr].grossSales += Number(receipt.paymentInfo.total) || 0;
       }
     }
     for (const returnItem of returns) {
       if (returnItem.status !== ReceiptStatus.RETURNED) continue;
-      const dateStr = this.getValidDate(returnItem.createdAt?.toString(), returnItem.id ?? '').toISOString().split('T')[0];
+      const dateStr = this.getValidDate(returnItem.createdAt, returnItem.id ?? '').toISOString().split('T')[0];
       if (salesData[dateStr]) {
         salesData[dateStr].returns += Number(returnItem.paymentInfo.total) || 0;
       }
@@ -125,7 +127,7 @@ class KiotVietService {
     // Tính tổng doanh thu theo giờ
     for (const receipt of receipts) {
       if (receipt.status !== ReceiptStatus.PAID) continue;
-      const createdAt = this.getValidDate(receipt.createdAt?.toString(), receipt.id ?? '');
+      const createdAt = this.getValidDate(receipt.createdAt, receipt.id ?? '');
       if (createdAt >= startDate && createdAt <= endDate) {
         const hour = createdAt.getHours();
         hourlyData[hour] += Number(receipt.paymentInfo.total) || 0;
@@ -135,7 +137,7 @@ class KiotVietService {
     // Trừ đi doanh thu từ trả hàng
     for (const returnItem of returns) {
       if (returnItem.status !== ReceiptStatus.RETURNED) continue;
-      const createdAt = this.getValidDate(returnItem.createdAt?.toString(), returnItem.id ?? '');
+      const createdAt = this.getValidDate(returnItem.createdAt, returnItem.id ?? '');
       if (createdAt >= startDate && createdAt <= endDate) {
         const hour = createdAt.getHours();
         hourlyData[hour] -= Number(returnItem.paymentInfo.total) || 0;
@@ -171,12 +173,12 @@ class KiotVietService {
     const weeklyData: number[] = Array(7).fill(0); // 0: Chủ nhật, 1: Thứ 2, ..., 6: Thứ 7
     for (const receipt of receipts) {
       if (receipt.status !== ReceiptStatus.PAID) continue;
-      const day = this.getValidDate(receipt.createdAt?.toString(), receipt.id ?? '').getDay();
+      const day = this.getValidDate(receipt.createdAt, receipt.id ?? '').getDay();
       weeklyData[day] += Number(receipt.paymentInfo.total) || 0;
     }
     for (const returnItem of returns) {
       if (returnItem.status !== ReceiptStatus.RETURNED) continue;
-      const day = this.getValidDate(returnItem.createdAt?.toString(), returnItem.id ?? '').getDay();
+      const day = this.getValidDate(returnItem.createdAt, returnItem.id ?? '').getDay();
       weeklyData[day] -= Number(returnItem.paymentInfo.total) || 0;
     }
 
@@ -243,7 +245,6 @@ class KiotVietService {
 
     const receipts: Receipt[] = [];
     const returns: Receipt[] = [];
-    console.log(receiptsSnap.docs.length, returnsSnap.docs.length);
 
     for (const doc of receiptsSnap.docs) {
       const data = doc.data() as Receipt;
