@@ -45,7 +45,6 @@ class KiotVietService {
       { field: 'createdAt', operator: '<=', value: endDate },
     ];
     const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
 
     const receipts: Receipt[] = [];
     const returns: Receipt[] = [];
@@ -53,11 +52,6 @@ class KiotVietService {
       const data = doc.data() as Receipt;
       data.id = doc.id;
       receipts.push(data);
-    }
-    for (const doc of returnsSnap.docs) {
-      const data = doc.data() as Receipt;
-      data.id = doc.id;
-      returns.push(data);
     }
 
     const salesData: { [key: string]: SalesData } = {};
@@ -93,7 +87,6 @@ class KiotVietService {
     for (const dateStr in salesData) {
       salesData[dateStr].netRevenue = Number(salesData[dateStr].grossSales) - Number(salesData[dateStr].returns);
     }
-console.log(salesData);
 
     return Object.values(salesData);
   }
@@ -109,7 +102,6 @@ console.log(salesData);
     ];
 
     const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
 
     const receipts: Receipt[] = [];
     const returns: Receipt[] = [];
@@ -117,11 +109,6 @@ console.log(salesData);
       const data = doc.data() as Receipt;
       data.id = doc.id;
       receipts.push(data);
-    }
-    for (const doc of returnsSnap.docs) {
-      const data = doc.data() as Receipt;
-      data.id = doc.id;
-      returns.push(data);
     }
 
     // Khởi tạo mảng dữ liệu theo giờ (0-23) với giá trị ban đầu là 0
@@ -160,8 +147,6 @@ console.log(salesData);
       { field: 'createdAt', operator: '<=', value: endDate },
     ];
     const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
-    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
-console.log(receiptsSnap.docs.length);
 
     const receipts: Receipt[] = [];
     const returns: Receipt[] = [];
@@ -169,11 +154,6 @@ console.log(receiptsSnap.docs.length);
       const data = doc.data() as Receipt;
       data.id = doc.id;
       receipts.push(data);
-    }
-    for (const doc of returnsSnap.docs) {
-      const data = doc.data() as Receipt;
-      data.id = doc.id;
-      returns.push(data);
     }
 
     const weeklyData: number[] = Array(7).fill(0); // 0: Chủ nhật, 1: Thứ 2, ..., 6: Thứ 7
@@ -429,7 +409,7 @@ console.log(receiptsSnap.docs.length);
       const amount = Number(data.quantity * (product.costPrice || 0));
       const count = data.quantity || 0;
       const actor = data.createdBy || 'Ai đó';
-      
+
       let action: string;
       switch (data.type) {
         case 'TRANSFER':
