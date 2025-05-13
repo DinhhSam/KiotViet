@@ -5,7 +5,7 @@ import { SalesReportConcern, ReportFilters, TimeSalesReport, InvoiceProfitReport
 
 class SalesReportService {
   // Chuyển đổi và chuẩn hóa ngày tháng
-  private getValidDate(value:  FirebaseFirestoreTypes.Timestamp | Timestamp | Date | string | undefined, docId: string): Date {
+  private getValidDate(value:  FirebaseFirestoreTypes.Timestamp | FirebaseFirestoreTypes.FieldValue | Timestamp | Date | string | undefined, docId: string): Date {
     let createdAt: Date;
     if (value instanceof Timestamp) {
       createdAt = value.toDate();
