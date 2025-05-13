@@ -412,6 +412,7 @@ class InventoryService {
         stockBefore,
         stockAfter, 
         reason,
+        createdBy: '',
       };
 
       items.push(item);
@@ -629,6 +630,7 @@ class InventoryService {
           productId,
           quantity,
           unitCost: product.costPrice,
+          createdBy: staffId,
         };
 
         if (type === InventoryTransactionType.CHECK) {

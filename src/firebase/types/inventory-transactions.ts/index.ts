@@ -36,6 +36,8 @@ export interface InventoryTransaction {
   relatedBranchIds: string[];
   status: InventoryTransactionStatus;
   matchStatus?: 'ALL' | 'MISMATCH' | 'MATCH';
+  createdBy?: string;
+  updatedBy?: string;
 }
 
 export interface InventoryTransactionDraft {
@@ -45,6 +47,7 @@ export interface InventoryTransactionDraft {
   stockBefore?: number;
   stockAfter?: number;
   reason?: string;
+  createdBy: string;
 }
 
 export interface ExcelRow {
