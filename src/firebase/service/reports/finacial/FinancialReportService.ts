@@ -8,7 +8,7 @@ import { TransactionDTO, ExpenseType } from 'firebase/types/transaction';
 
 class FinancialReportService {
   // Chuyển đổi và chuẩn hóa ngày tháng
-  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | Date | string | undefined, docId: string): Date {
+  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | FirebaseFirestoreTypes.FieldValue | Date | string | undefined, docId: string): Date {
     let createdAt: Date;
     if (value instanceof Timestamp) {
       createdAt = value.toDate();

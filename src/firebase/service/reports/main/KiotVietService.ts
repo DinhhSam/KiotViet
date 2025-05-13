@@ -20,7 +20,7 @@ class KiotVietService {
 
   // Chuẩn hóa ngày tháng
   private getValidDate = (
-    value: FirebaseFirestoreTypes.Timestamp | Date | string | undefined,
+    value: FirebaseFirestoreTypes.Timestamp | FirebaseFirestoreTypes.FieldValue | Date | string | undefined,
     docId: string
   ): Date => {
     let createdAt: Date;
