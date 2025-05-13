@@ -21,3 +21,19 @@ export interface SalesData {
     purchaseAmount: number; // Tổng tiền mua
     purchaseCount: number; // Số lần mua
   }
+
+  export interface ActivityLog {
+  id: string;
+  type: 'receipt' | 'return' | 'inventory' | 'transaction';
+  description: string;
+  timestamp: Date;
+  details: {
+    branchId: string;
+    amount?: number;
+    customerId?: string;
+    customerName?: string;
+    productIds?: string[];
+    status?: string;
+    transactionType?: string; // For inventory or transaction-specific types
+  };
+}

@@ -1,10 +1,12 @@
 export enum InventoryTransactionStatus {
-  DRAFT = 'draft',
-  TRANSFERING = 'transfering', // Đang chuyển (TRANSFER)
-  RECEIVED = 'received', // Đã nhận (TRANSFER)
-  COMPLETED = 'completed', // Hoàn thành (CHECK, DESTROY)
-  CANCELLED = 'cancelled', // Đã hủy (CHECK, DESTROY)
+  DRAFT = 'draft',               // Phiếu tạm
+  BALANCED = 'balanced',         // Đã cân bằng kho
+  TRANSFERING = 'transfering',   // Đang chuyển (TRANSFER)
+  RECEIVED = 'received',         // Đã nhận (TRANSFER)
+  COMPLETED = 'completed',       // Hoàn thành (CHECK, DESTROY)
+  CANCELLED = 'cancelled',       // Đã hủy (CHECK, DESTROY)
 }
+
 
 export enum InventoryTransactionType {
   TRANSFER = 'TRANSFER',
@@ -33,7 +35,9 @@ export interface InventoryTransaction {
   destroyerId?: string; // Người xuất hủy (DESTROY) - Optional, nếu cần phân biệt
   relatedBranchIds: string[];
   status: InventoryTransactionStatus;
-  isMismatched?: boolean; // Tình trạng không khớp (TRANSFER) - Optional
+  matchStatus?: 'ALL' | 'MISMATCH' | 'MATCH';
+  createdBy?: string;
+  updatedBy?: string;
 }
 
 export interface InventoryTransactionDraft {
@@ -43,4 +47,9 @@ export interface InventoryTransactionDraft {
   stockBefore?: number;
   stockAfter?: number;
   reason?: string;
+  createdBy: string;
+}
+
+export interface ExcelRow {
+  [key: string]: string;
 }

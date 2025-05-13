@@ -130,7 +130,6 @@ export const AddTransactionCategoryModal: React.FC<AddTransactionCategoryModalPr
             onTap={handleClose}
             buttonClassName="bg-gray-500"
             textClassName="text-white"
-
           />
         </Block>
       </Block>
@@ -143,6 +142,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.iv, 
+<<<<<<< HEAD
     marginTop: 80
+=======
+    marginTop: 50
+>>>>>>> main
   },
 });

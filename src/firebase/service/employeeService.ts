@@ -12,7 +12,10 @@ import { serverTimestamp } from 'firebase/firestore';
 import { AppError } from 'firebase/exceptions/customException';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
 import { uploadFileToCloudinary } from './cloudinary/upload';
-import { Employee, EmployeeFilter } from 'firebase/types/employee';
+import { Employee, EmployeeFilter, fieldMap, Position } from 'firebase/types/employee';
+import * as XLSX from 'xlsx';
+import RNFS from 'react-native-fs';
+import firestore from '@react-native-firebase/firestore';
 
 class EmployeeService {
   // Tạo mã nhân viên tự động
@@ -644,6 +647,131 @@ class EmployeeService {
       throw error;
     }
   }
+  
+  // Import nhân viên từ file Excel
+  async importEmployeesFromExcel(filePath: string, branchId: string): Promise<void> {
+    try {
+      const fileContent = await RNFS.readFile(filePath, 'base64');
+      const workbook = XLSX.read(fileContent, { type: 'base64' });
+  
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rawData = XLSX.utils.sheet_to_json<Record<string, any>>(sheet);
+  
+      for (const row of rawData) {
+        const employee: Partial<Employee> = {
+          id: firestore().collection('employees').doc().id,
+          createdAt: firestore.FieldValue.serverTimestamp(),
+          updatedAt: firestore.FieldValue.serverTimestamp(),
+        };
+  
+        for (const [vnKey, value] of Object.entries(row)) {
+          const enKey = fieldMap[vnKey.trim()];
+          if (!enKey) continue;
+  
+          if (enKey === 'workingBranches' && typeof value === 'string') {
+            employee[enKey] = value.split(',').map((s) => s.trim());
+          } else if (enKey === 'status') {
+            employee[enKey] = value === 'true' || value === 'Đang làm' || value === true;
+          } else {
+            employee[enKey] = value;
+          }
+        }
+  
+        await firestore()
+          .collection('employees')
+          .doc(branchId)
+          .collection('employees')
+          .doc(employee.id!)
+          .set(employee);
+      }
+    } catch (error) {
+      console.error('Lỗi import:', error);
+    }
+  }
+  
+  // Hàm thêm chức danh
+  async addPosition(
+    branchId: string,
+    position: Position
+  ): Promise<{ success: true; positionId: string } | AppError> {
+    try {
+      const positionId = position.id || `pos_${Date.now()}`; // Tạo ID nếu không có
+      const newPosition: Position = {
+        ...position,
+        id: positionId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        status: position.status ?? 'active', // Mặc định là "active" nếu không có
+      };
+      await setDocument(`employees/${branchId}/positions`, positionId, newPosition);
+      return { success: true, positionId };
+    } catch (error) {
+      console.error('Error adding position:', error);
+      return {
+        success: false,
+        code: ErrorCode.UNKNOWN_ERROR,
+      };
+    }
+  }
+  // Cập nhật thông tin chức danh
+async updatePosition(
+  branchId: string,
+  positionId: string,
+  updatedData: Partial<Position>
+): Promise<{ success: true } | AppError> {
+  try {
+    // Kiểm tra xem chức danh có tồn tại không
+    const existingPosition = await getDocumentById<Position>(`employees/${branchId}/positions`, positionId);
+    if (!existingPosition) {
+      return {
+        success: false,
+        code: ErrorCode.POSITION_NOT_FOUND,
+      };
+    }
+
+    // Chuẩn bị dữ liệu cập nhật
+    const dataToUpdate: Partial<Position> = {
+      ...updatedData,
+      updatedAt: serverTimestamp(),
+    };
+
+    // Cập nhật vào Firestore
+    await updateDocument(`employees/${branchId}/positions`, positionId, dataToUpdate);
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error updating position:', error);
+    return {
+      success: false,
+      code: ErrorCode.UNKNOWN_ERROR,
+    };
+  }
+}
+// Xóa chức danh
+async deletePosition(
+  branchId: string,
+  positionId: string
+): Promise<void | AppError> {
+  try {
+    // Kiểm tra xem chức danh có tồn tại không
+    const existingPosition = await getDocumentById<Position>(`employees/${branchId}/positions`, positionId);
+    if (!existingPosition) {
+      return {
+        success: false,
+        code: ErrorCode.POSITION_NOT_FOUND,
+      };
+    }
+
+    // Xóa khỏi Firestore
+    await deleteDocument(`employees/${branchId}/positions`, positionId);
+  } catch (error) {
+    console.error('Error deleting position:', error);
+    return {
+      success: false,
+      code: ErrorCode.UNKNOWN_ERROR,
+    };
+  }
+}
 }
 
 export default new EmployeeService();

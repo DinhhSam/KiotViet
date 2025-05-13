@@ -1,8 +1,11 @@
-import firestore from '@react-native-firebase/firestore';
+import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import * as FileSystem from 'expo-file-system';
 import { Product } from 'firebase/types';
 import { ChannelSales } from 'firebase/types/channelSales';
-import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
+import { Receipt, ReturnReceipt, ReceiptStatus, ReceiptItem } from 'firebase/types/receipt';
+import * as XLSX from 'xlsx';
 
+import CustomerService from './customerService';
 import COLLECTIONS from '../collectionNames';
 
 class ReceiptService {
@@ -106,8 +109,11 @@ class ReceiptService {
           products.push(doc.data() as Receipt);
         }
       });
+      const filteredProducts = products.filter(
+        (product) => product.status !== ReceiptStatus.RETURNED
+      );
 
-      return products;
+      return filteredProducts;
     } catch (error) {
       console.log('>>> Receipt service 64: ', error);
       throw new Error('Lỗi khi lấy hoá đơn: ', error as Error);
@@ -150,52 +156,113 @@ class ReceiptService {
     }
   }
 
-  async returnReceipt(receiptData: Partial<Receipt>): Promise<string> {
+  async returnReceipt(receiptData: Partial<ReturnReceipt>): Promise<string> {
     try {
-      if (!receiptData.id || !receiptData.branchId) {
-        throw new Error('ID hoá đơn và ID chi nhánh không được để trống');
+      if (!receiptData.receiptId || !receiptData.branchId || !receiptData.items) {
+        throw new Error('ID hoá đơn, ID chi nhánh và danh sách sản phẩm trả không được để trống');
       }
 
       // Lấy thông tin hóa đơn hiện tại
-      const currentReceipt = await this.getReceiptById(receiptData.branchId, receiptData.id);
+      const currentReceipt = await this.getReceiptById(receiptData.branchId, receiptData.receiptId);
       if (!currentReceipt) {
         throw new Error('Không tìm thấy hoá đơn');
       }
 
-      // Cập nhật số lượng tồn kho cho từng sản phẩm
-      const productUpdates = currentReceipt.items.map(async (product) => {
-        const productRef = firestore()
-          .collection(COLLECTIONS.PRODUCTS)
-          .doc(receiptData.branchId)
-          .collection(COLLECTIONS.PRODUCTS)
-          .doc(product.productId);
+      // Kiểm tra số lượng trả không được vượt quá số lượng mua
+      receiptData.items.forEach((returnItem) => {
+        const originalItem = currentReceipt.items.find(
+          (item) => item.productId === returnItem.productId
+        );
+        if (!originalItem) {
+          throw new Error(`Sản phẩm ${returnItem.productId} không tồn tại trong hoá đơn gốc`);
+        }
+        if (returnItem.quantity > originalItem.quantity) {
+          throw new Error(
+            `Số lượng trả của sản phẩm ${returnItem.productId} không được vượt quá số lượng mua (${originalItem.quantity})`
+          );
+        }
+      });
 
-        // Lấy thông tin sản phẩm hiện tại
-        const productDoc = await productRef.get();
-        if (!productDoc.exists) {
-          throw new Error(`Không tìm thấy sản phẩm có ID: ${product.productId}`);
+      // Bắt đầu transaction để đảm bảo tính nhất quán
+      await firestore().runTransaction(async (transaction) => {
+        // Cập nhật số lượng tồn kho cho từng sản phẩm
+        for (const returnItem of receiptData.items as ReceiptItem[]) {
+          const productRef = firestore()
+            .collection(COLLECTIONS.PRODUCTS)
+            .doc(receiptData.branchId)
+            .collection(COLLECTIONS.PRODUCTS)
+            .doc(returnItem.productId);
+
+          const productDoc = await transaction.get(productRef);
+          if (!productDoc.exists) {
+            throw new Error(`Không tìm thấy sản phẩm có ID: ${returnItem.productId}`);
+          }
+
+          // Cập nhật số lượng tồn kho
+          transaction.update(productRef, {
+            'inventory.current': firestore.FieldValue.increment(returnItem.quantity),
+          });
         }
 
-        // Cập nhật số lượng tồn kho
-        await productRef.update({
-          'inventory.current': firestore.FieldValue.increment(product.quantity),
+        // Tạo hoá đơn trả hàng mới
+        const returnRef = firestore()
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(receiptData.branchId)
+          .collection(COLLECTIONS.RETURNS)
+          .doc();
+
+        transaction.set(returnRef, {
+          id: returnRef.id,
+          receiptId: receiptData.receiptId,
+          branchId: receiptData.branchId,
+          items: receiptData.items,
+          status: ReceiptStatus.RETURNED,
+          createdAt: firestore.FieldValue.serverTimestamp(),
+          updatedAt: firestore.FieldValue.serverTimestamp(),
         });
       });
-
-      // Chờ tất cả các cập nhật sản phẩm hoàn tất
-      await Promise.all(productUpdates);
-
-      await this.updateReceipt({
-        id: receiptData.id,
-        branchId: receiptData.branchId,
-        status: ReceiptStatus.RETURNED,
-        returnedAt: firestore.FieldValue.serverTimestamp(),
-      });
-
+      await CustomerService.updateCustomerPurchases(
+        receiptData.customerId!,
+        receiptData.paymentInfo?.total!,
+        true,
+        receiptData.updatedBy!,
+        receiptData.branchId!
+      );
       return 'Trả đơn hàng thành công';
     } catch (error) {
       console.error('Receipt Service - returnReceipt:', error);
       throw new Error('Lỗi khi trả đơn hàng: ' + (error as Error).message);
+    }
+  }
+
+  async getAllReturnReceipt(branchId: string): Promise<Receipt[]> {
+    try {
+      if (!branchId) {
+        throw new Error('branchId không được để trống');
+      }
+
+      const receiptRef = firestore().collection(COLLECTIONS.RECEIPTS).doc(branchId);
+
+      // Lấy tất cả hoá đơn đã trả
+      const returnedReceipts: Receipt[] = [];
+
+      // Lấy danh sách hoá đơn và lọc theo trạng thái RETURNED
+      const snapshot = await receiptRef
+        .collection(COLLECTIONS.RETURNS)
+        .where('status', '==', ReceiptStatus.RETURNED)
+        .get();
+
+      // Duyệt qua từng document trong collection
+      snapshot.forEach((doc) => {
+        if (doc.exists) {
+          returnedReceipts.push(doc.data() as Receipt);
+        }
+      });
+
+      return returnedReceipts;
+    } catch (error) {
+      console.log('Receipt service - getAllReturnReceipt:', error);
+      throw new Error('Lỗi khi lấy danh sách hoá đơn đã trả: ' + (error as Error).message);
     }
   }
 
@@ -217,6 +284,272 @@ class ReceiptService {
     } catch (error) {
       console.error('Receipt Service - createChannelSales:', error);
       throw new Error('Lỗi khi tạo kênh bán hàng: ' + (error as Error).message);
+    }
+  }
+
+  async filterByUI(
+    branchId: string,
+    filters: {
+      timeRange?: { from: Date; to: Date };
+      status?: string[];
+      paymentMethod?: string[];
+      creator?: string[];
+      seller?: string[];
+      salesChannel?: string[];
+    }
+  ): Promise<Receipt[]> {
+    try {
+      const receipts: Receipt[] = [];
+
+      // Xác định collection dựa trên status
+      if (filters.status?.includes('returned')) {
+        // Nếu có status returned, truy vấn từ collection RETURNS
+        const returnsRef = firestore()
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(branchId)
+          .collection(COLLECTIONS.RETURNS);
+
+        let returnsQuery: FirebaseFirestoreTypes.Query = returnsRef;
+
+        if (filters.timeRange) {
+          returnsQuery = returnsQuery.where('createdAt', '>=', filters.timeRange.from);
+          returnsQuery = returnsQuery.where('createdAt', '<=', filters.timeRange.to);
+        }
+
+        if (filters.paymentMethod) {
+          returnsQuery = returnsQuery.where('paymentMethod', '==', filters.paymentMethod);
+        }
+
+        if (filters.creator) {
+          returnsQuery = returnsQuery.where('creator', '==', filters.creator);
+        }
+
+        if (filters.seller) {
+          returnsQuery = returnsQuery.where('seller', '==', filters.seller);
+        }
+
+        if (filters.salesChannel) {
+          returnsQuery = returnsQuery.where('salesChannel', '==', filters.salesChannel);
+        }
+
+        const returnsSnapshot = await returnsQuery.get();
+        returnsSnapshot.forEach((doc) => {
+          if (doc.exists) {
+            receipts.push(doc.data() as Receipt);
+          }
+        });
+      }
+
+      // Truy vấn từ collection RECEIPTS cho các status khác
+      const receiptStatuses = filters.status?.filter((status) => status !== 'returned') || [];
+      if (!filters.status || receiptStatuses.length > 0) {
+        const receiptsRef = firestore()
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(branchId)
+          .collection(COLLECTIONS.RECEIPTS);
+
+        let receiptsQuery: FirebaseFirestoreTypes.Query = receiptsRef;
+
+        if (filters.timeRange) {
+          receiptsQuery = receiptsQuery.where('createdAt', '>=', filters.timeRange.from);
+          receiptsQuery = receiptsQuery.where('createdAt', '<=', filters.timeRange.to);
+        }
+
+        if (receiptStatuses.length > 0) {
+          receiptsQuery = receiptsQuery.where('status', 'in', receiptStatuses);
+        }
+
+        if (filters.paymentMethod) {
+          receiptsQuery = receiptsQuery.where('paymentMethod', '==', filters.paymentMethod);
+        }
+
+        if (filters.creator) {
+          receiptsQuery = receiptsQuery.where('creator', '==', filters.creator);
+        }
+
+        if (filters.seller) {
+          receiptsQuery = receiptsQuery.where('seller', '==', filters.seller);
+        }
+
+        if (filters.salesChannel) {
+          receiptsQuery = receiptsQuery.where('salesChannel', '==', filters.salesChannel);
+        }
+
+        const receiptsSnapshot = await receiptsQuery.get();
+        receiptsSnapshot.forEach((doc) => {
+          if (doc.exists) {
+            receipts.push(doc.data() as Receipt);
+          }
+        });
+      }
+
+      return receipts;
+    } catch (error) {
+      console.error('Lỗi khi lọc hoá đơn:', error);
+      throw new Error('Lỗi khi lọc hoá đơn: ' + (error as Error).message);
+    }
+  }
+
+  async importExcel(branchId: string, fileUri: string): Promise<string> {
+    try {
+      if (!branchId) throw new Error('branchId không được để trống');
+      if (!fileUri) throw new Error('File Excel không được để trống');
+
+      const base64Data = await FileSystem.readAsStringAsync(fileUri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+
+      const workbook = XLSX.read(base64Data, { type: 'base64' });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const receipts = XLSX.utils.sheet_to_json(firstSheet);
+
+      // Nhóm các dòng dữ liệu theo mã hoá đơn
+      const groupedReceipts = receipts.reduce(
+        (acc: any, receipt: any) => {
+          const invoiceId = receipt['Mã hóa đơn'];
+          if (!invoiceId) {
+            console.warn('Bỏ qua dòng dữ liệu không có Mã hóa đơn:', receipt);
+            return acc;
+          }
+          if (!acc[invoiceId]) {
+            acc[invoiceId] = [];
+          }
+          acc[invoiceId].push(receipt);
+          return acc;
+        },
+        {} as Record<string, any[]>
+      );
+
+      const validatedReceipts = Object.keys(groupedReceipts).map((invoiceId) => {
+        const receiptGroup = groupedReceipts[invoiceId];
+        const firstReceipt = receiptGroup[0];
+
+        // Chỉ kiểm tra các trường bắt buộc ở cấp độ hoá đơn
+        const receiptLevelFields = ['Mã hóa đơn'];
+        receiptLevelFields.forEach((field) => {
+          if (!firstReceipt[field]) {
+            throw new Error(`Dữ liệu hoá đơn không hợp lệ: Trường ${field} là bắt buộc`);
+          }
+        });
+
+        // Kiểm tra các trường bắt buộc cho mỗi mục sản phẩm
+        receiptGroup.forEach((item: any) => {
+          const itemFields = ['Mã hàng', 'Số lượng', 'Đơn giá'];
+          itemFields.forEach((field) => {
+            if (item[field] === undefined || item[field] === null) {
+              throw new Error(
+                `Dữ liệu hoá đơn không hợp lệ: Trường ${field} là bắt buộc cho mỗi sản phẩm`
+              );
+            }
+          });
+        });
+
+        return {
+          id: firstReceipt['Mã hóa đơn'],
+          branchId,
+          customerId: firstReceipt['Mã khách hàng'] || null,
+          items: receiptGroup.map((receipt: any) => ({
+            productId: receipt['Mã hàng'],
+            productName: receipt['Tên hàng'] || null,
+            quantity: Number(receipt['Số lượng']),
+            totalPrice:
+              receipt['Đơn giá'] && receipt['Số lượng']
+                ? Number(receipt['Đơn giá']) * Number(receipt['Số lượng'])
+                : null,
+            notes: receipt['Ghi chú'] || null,
+            discount: {
+              type:
+                typeof receipt['Giảm giá'] === 'string' && receipt['Giảm giá']?.includes('%')
+                  ? 'percent'
+                  : 'VND',
+              value: receipt['Giảm giá'] ? Number(receipt['Giảm giá']) : 0,
+            },
+          })),
+          paymentInfo: {
+            discount: {
+              type:
+                typeof firstReceipt['Giảm giá hoá đơn'] === 'string' &&
+                firstReceipt['Giảm giá hoá đơn']?.includes('%')
+                  ? 'percent'
+                  : 'VND',
+              value: Number(firstReceipt['Giảm giá hóa đơn']) || 0,
+            },
+            total: Number(firstReceipt['Tổng tiền']) || 0,
+            paymentMethod: firstReceipt['Phương thức thanh toán'] || null,
+          },
+          noted: firstReceipt['Ghi chú'] || null,
+          createdAt: firstReceipt['Thời gian']
+            ? typeof firstReceipt['Thời gian'] === 'number'
+              ? new Date((firstReceipt['Thời gian'] - 25569) * 86400 * 1000)
+              : new Date(firstReceipt['Thời gian'].toString().split('/').reverse().join('-'))
+            : new Date(),
+          updatedAt: firestore.FieldValue.serverTimestamp(),
+          createdBy: firstReceipt['Người bán'] || null,
+          updatedBy: firstReceipt['Người cập nhật'] || null,
+          chanelId: firstReceipt['Mã kênh bán'] || null,
+          chanelName: firstReceipt['Kênh bán'] || null,
+          status: ReceiptStatus.PAID,
+        };
+      });
+
+      const batch = firestore().batch();
+      validatedReceipts.forEach((receipt) => {
+        const receiptRef = firestore()
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(branchId)
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(receipt.id);
+        batch.set(receiptRef, receipt);
+      });
+
+      await batch.commit();
+
+      return `Đã import thành công ${validatedReceipts.length} hoá đơn`;
+    } catch (error: any) {
+      throw new Error('Lỗi khi import file Excel: ' + error.message);
+    }
+  }
+
+  async payReceipt(receipt: Receipt): Promise<string> {
+    try {
+      if (!receipt || !receipt.id || !receipt.branchId) {
+        throw new Error('Thông tin hoá đơn không hợp lệ');
+      }
+
+      const receiptRef = firestore()
+        .collection(COLLECTIONS.RECEIPTS)
+        .doc(receipt.branchId)
+        .collection(COLLECTIONS.RECEIPTS)
+        .doc().id;
+      const receiptDate = {
+        id: receiptRef,
+        ...receipt,
+        status: ReceiptStatus.PAID,
+        updatedAt: firestore.FieldValue.serverTimestamp(),
+        createby: receipt.createdBy,
+      };
+      await firestore()
+        .collection(COLLECTIONS.RECEIPTS)
+        .doc(receipt.branchId)
+        .collection(COLLECTIONS.RECEIPTS)
+        .doc(receiptRef)
+        .set(receiptDate);
+
+      // Nếu có customerId, cập nhật thông tin mua hàng của khách
+      if (receipt.customerId && receipt.paymentInfo?.total) {
+        await CustomerService.updateCustomerPurchases(
+          receipt.customerId,
+          receipt.paymentInfo.total,
+          false,
+          receipt.updatedBy || '',
+          receipt.branchId
+        );
+      }
+
+      return 'Thanh toán hoá đơn thành công';
+    } catch (error) {
+      console.error('Receipt Service - payReceipt:', error);
+      throw new Error('Lỗi khi thanh toán hoá đơn: ' + (error as Error).message);
     }
   }
 }

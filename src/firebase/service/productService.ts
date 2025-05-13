@@ -1,4 +1,6 @@
 import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import * as FileSystem from 'expo-file-system';
+import * as XLSX from 'xlsx';
 
 import COLLECTIONS from '../collectionNames';
 import { ProductType, Product, Category, Brand } from '../types';
@@ -54,6 +56,7 @@ export interface InventoryFilterOptions {
   brandId?: string;
   locationId?: string;
   productType?: ProductType;
+  name?: string;
 
   directSales?: DirectSalesStatus;
   linkedToSalesChannel?: boolean;
@@ -101,13 +104,26 @@ class ProductService {
       query.where(field, '>=', timeFilter.range!.start).where(field, '<=', timeFilter.range!.end);
   }
 
-  async filterProductsByUIOptions(options: InventoryFilterOptions): Promise<Product[]> {
+  async filterProductsByUIOptions(
+    branchId: string,
+    options: InventoryFilterOptions
+  ): Promise<Product[]> {
     if (!options) {
       throw new Error('Filter options are required');
     }
 
-    const collectionRef = firestore().collection(COLLECTIONS.PRODUCTS);
+    // Sửa lại để truy vấn đúng collection con "products"
+    const collectionRef = firestore()
+      .collection(COLLECTIONS.PRODUCTS)
+      .doc(branchId)
+      .collection(COLLECTIONS.PRODUCTS);
+
     let query: FirebaseFirestoreTypes.Query = collectionRef;
+
+    // Thêm điều kiện tìm kiếm theo tên
+    if (options.name) {
+      query = query.where('name', '>=', options.name).where('name', '<=', options.name + '\uf8ff');
+    }
 
     if (options.stockStatus && options.stockStatus !== StockFilterType.ALL) {
       const stockRange = {
@@ -406,6 +422,86 @@ class ProductService {
     } catch (error) {
       console.error('Lỗi khi tạo thương hiệu:', error);
       throw error;
+    }
+  }
+
+  async importExcel(branchId: string, fileUri: string): Promise<string> {
+    try {
+      if (!branchId) throw new Error('branchId không được để trống');
+      if (!fileUri) throw new Error('File Excel không được để trống');
+
+      const base64Data = await FileSystem.readAsStringAsync(fileUri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+
+      const workbook = XLSX.read(base64Data, { type: 'base64' });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const products = XLSX.utils.sheet_to_json(firstSheet);
+
+      const validatedProducts = products.map((product: any) => {
+        if (!product['Mã hàng'] || !product['Tên hàng'] || !product['Giá bán']) {
+          throw new Error('Dữ liệu sản phẩm không hợp lệ: Mã hàng, Tên và Giá bán là bắt buộc');
+        }
+
+        const imageUrls = product['Hình ảnh']
+          ? product['Hình ảnh'].split(',').map((url: string) => url.trim())
+          : [];
+
+        const categoryHierarchy = product['Nhóm hàng']
+          ? product['Nhóm hàng'].split('>').map((cat: string) => cat.trim())
+          : [];
+
+        return {
+          id: product['Mã hàng'] || null,
+          name: product['Tên hàng'] || null,
+          category:
+            categoryHierarchy.length > 0
+              ? { name: categoryHierarchy[categoryHierarchy.length - 1] }
+              : null,
+          type: product['Loại hàng'] || ProductType.GOODS,
+          brand: product['Thương hiệu'] ? { name: product['Thương hiệu'] } : null,
+          costPrice: Number(product['Giá vốn']) || null,
+          sellingPrice: Number(product['Giá bán']) || null,
+          imgs: imageUrls.length > 0 ? imageUrls : null,
+          inventory: {
+            current: Number(product['Tồn kho']) || null,
+            minStock: Number(product['Tồn nhỏ nhất']) || null,
+            maxStock: Number(product['Tồn lớn nhất']) || null,
+          },
+          itemDetails: product['Hàng thành phần']
+            ? product['Hàng thành phần']
+                .split(',')
+                .map((comp: string) => ({ id: comp.trim(), quantity: 1 }))
+            : null,
+          weight: product['Trọng lượng'] || null,
+          branchSpecific: branchId || null,
+          locate: product['Vị trí'] || null,
+          createdAt: firestore.FieldValue.serverTimestamp(),
+          updatedAt: firestore.FieldValue.serverTimestamp(),
+          notes: {
+            description: product['Mô tả'] || null,
+            invoiceNote: product['Mẫu ghi chú'] || null,
+          },
+          isDirectSales: Number(product['Được bán trực tiếp']) === 1,
+          isActive: Number(product['Đang kinh doanh']) === 1,
+        };
+      });
+
+      const batch = firestore().batch();
+      validatedProducts.forEach((product) => {
+        const productRef = firestore()
+          .collection(COLLECTIONS.PRODUCTS)
+          .doc(branchId)
+          .collection(COLLECTIONS.PRODUCTS)
+          .doc(product.id);
+        batch.set(productRef, product);
+      });
+
+      await batch.commit();
+
+      return `Đã import thành công ${validatedProducts.length} sản phẩm`;
+    } catch (error: any) {
+      throw new Error('Lỗi khi import file Excel: ' + error.message);
     }
   }
 }

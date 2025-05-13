@@ -353,8 +353,6 @@ export const EmployeeManagementScreen = () => {
     </Container>
   );
 };
-
-// Styles
 const styles = StyleSheet.create({
   modalContainerStyle: {
     maxHeight: '85%',

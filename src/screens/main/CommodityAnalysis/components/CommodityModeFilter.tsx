@@ -1,248 +1,110 @@
 import React, { useState } from 'react';
-import { Modal, TouchableOpacity,  KeyboardAvoidingView, Platform,ScrollView, } from 'react-native';
-import DateTimePickerModal from 'react-native-modal-datetime-picker';
-import { Block, Text } from '@components';
-import { TextField } from '@components';
+import { Modal, TouchableOpacity } from 'react-native';
+import { Block } from '@components/base/Block';
+import { Text } from '@components/base/Text';
+import { Button } from '@components/base/Button';
+import { Formik } from 'formik';
 
-const OrderModeFilterModal = ({
+const CommodityModeFilter = ({
   visible,
   onClose,
-  onApply,
+  onSubmit,
 }: {
   visible: boolean;
   onClose: () => void;
-  onApply: (filters: any) => void;
+  onSubmit: (values: any) => void;
 }) => {
-  const [viewType, setViewType] = useState<'chart' | 'report'>('report');
-  const [timeFilter, setTimeFilter] = useState<'week' | 'custom'>('week');
-  const [customFromDate, setCustomFromDate] = useState('');
-  const [customToDate, setCustomToDate] = useState('');
-  const [datePickerVisible, setDatePickerVisible] = useState(false);
-  const [dateField, setDateField] = useState<'from' | 'to' | null>(null);
+  const [showDropdown, setShowDropdown] = useState<string | null>(null);
 
-  const [filters, setFilters] = useState({
+  const initialValues = {
     interest: '',
-    priceList: '',
-    method: '',
-    channel: '',
-  });
-
-  const handleApply = () => {
-    onApply({
-      ...filters,
-      viewType,
-      timeFilter,
-      customFromDate,
-      customToDate,
-    });
-    onClose();
   };
-  React.useEffect(() => {
-    if (visible) {
-      setViewType('report');
-      setTimeFilter('week');
-      setCustomFromDate('');
-      setCustomToDate('');
-      setFilters({
-        interest: '',
-        priceList: '',
-        method: '',
-        channel: '',
-      });
-    }
-  }, [visible]);
-  return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <Block className="flex-1 justify-end bg-black/30">
-        <KeyboardAvoidingView
-          behavior="padding"
-          className="bg-white rounded-t-2xl max-h-[90%]"
-        >
-          <ScrollView
-            contentContainerStyle={{ padding: 16 }}
-            keyboardShouldPersistTaps="handled"
+
+  const dropdownOptions = {
+    interest: ['Bán hàng', 'Lợi nhuận', 'Giá trị kho', 'Xuất nhập tồn', 'Xuất nhập tồn chi tiết','Xuất hủy','Nhân viên theo bán hàng','Khách theo hàng bán','Nhà cung cấp theo nhập hàng'],
+  };
+
+  const renderDropdown = (field: string, setFieldValue: any) => (
+    <Modal transparent visible={showDropdown === field} animationType="fade">
+      <Block className="flex-1 justify-center items-center bg-black/50">
+        <Block className="bg-white rounded p-4 w-3/4">
+          {dropdownOptions[field].map((item) => (
+            <TouchableOpacity
+              key={item}
+              className="p-2"
+              onPress={() => {
+                setFieldValue(field, item);
+                setShowDropdown(null);
+              }}
+            >
+              <Text className="text-base">{item}</Text>
+            </TouchableOpacity>
+          ))}
+
+          <TouchableOpacity
+            onPress={() => setShowDropdown(null)}
+            className="mt-4 p-2 rounded bg-gray-200 items-center"
           >
-            {/* Header */}
-            <Block className="flex-row justify-between items-center mb-4">
-              <Text className="text-lg font-bold">Bộ lọc phân tích đặt hàng</Text>
-              <TouchableOpacity onPress={onClose}>
-                <Text className="text-primary">Đóng</Text>
-              </TouchableOpacity>
-            </Block>
-  
-            {/* Nút Xuất tất cả */}
-            <TouchableOpacity
-              onPress={() => console.log('Xuất tất cả')}
-              className="items-center justify-center rounded bg-blue-600 py-3 mb-4"
-              activeOpacity={0.8}
-            >
-              <Text className="text-white font-semibold text-base">📄 Xuất tất cả</Text>
-            </TouchableOpacity>
-  
-            {/* Kiểu hiển thị */}
-            <Block className="mb-4">
-              <Text className="text-sm font-medium mb-2">Kiểu hiển thị</Text>
-              <Block className="flex-row space-x-2">
-                <TouchableOpacity
-                  onPress={() => setViewType('chart')}
-                  className={`px-4 py-2 rounded-full border ${
-                    viewType === 'chart' ? 'bg-white border-blue-500' : 'bg-gray-100'
-                  }`}
-                >
-                  <Text className={`${viewType === 'chart' ? 'text-blue-500 font-semibold' : 'text-gray-600'}`}>
-                    Biểu đồ
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setViewType('report')}
-                  className={`px-4 py-2 rounded-full ${
-                    viewType === 'report' ? 'bg-blue-600' : 'bg-gray-100'
-                  }`}
-                >
-                  <Text className={`${viewType === 'report' ? 'text-white font-semibold' : 'text-gray-600'}`}>
-                    Báo cáo
-                  </Text>
-                </TouchableOpacity>
-              </Block>
-            </Block>
-  
-            {/* Mối quan tâm */}
-            <Block className="mb-4">
-              <Text className="text-sm font-medium mb-2">Mối quan tâm</Text>
-              <TextField
-                placeholder="Thời gian"
-                value={filters.interest}
-                onChangeText={(v) => setFilters({ ...filters, interest: v })}
-              />
-            </Block>
-  
-         
-  
-            {/* Thời gian */}
-            <Block className="mb-4">
-              <Text className="text-sm font-medium mb-2">Thời gian</Text>
-              <Block className="space-y-2">
-                {/* Tuần này */}
-                <TouchableOpacity
-                  onPress={() => setTimeFilter('week')}
-                  className="flex-row items-center space-x-2"
-                >
-                  <Block className={`h-5 w-5 rounded-full border-2 ${
-                    timeFilter === 'week' ? 'border-blue-500' : 'border-gray-300'
-                  } items-center justify-center`}>
-                    {timeFilter === 'week' && <Block className="h-2.5 w-2.5 bg-blue-500 rounded-full" />}
-                  </Block>
-                  <Text>Tuần này</Text>
-                </TouchableOpacity>
-  
-                {/* Tùy chỉnh */}
-                <TouchableOpacity
-                  onPress={() => setTimeFilter('custom')}
-                  className="flex-row items-center space-x-2"
-                >
-                  <Block className={`h-5 w-5 rounded-full border-2 ${
-                    timeFilter === 'custom' ? 'border-blue-500' : 'border-gray-300'
-                  } items-center justify-center`}>
-                    {timeFilter === 'custom' && <Block className="h-2.5 w-2.5 bg-blue-500 rounded-full" />}
-                  </Block>
-                  <Text>Tùy chỉnh</Text>
-                </TouchableOpacity>
-              </Block>
-  
-              {/* Chọn từ ngày - đến ngày */}
-              {timeFilter === 'custom' && (
-                <Block className="flex-row space-x-2 mt-3">
-                  <TouchableOpacity
-                    onPress={() => {
-                      setDateField('from');
-                      setDatePickerVisible(true);
-                    }}
-                    className="flex-1 border border-gray-300 rounded p-3 bg-gray-50"
-                  >
-                    <Text>{customFromDate || 'Từ ngày'}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => {
-                      setDateField('to');
-                      setDatePickerVisible(true);
-                    }}
-                    className="flex-1 border border-gray-300 rounded p-3 bg-gray-50"
-                  >
-                    <Text>{customToDate || 'Đến ngày'}</Text>
-                  </TouchableOpacity>
-                </Block>
-              )}
-            </Block>
-          {/* Hàng hoá */}
-            <Block className="mb-4">
-              <Text className="text-sm font-medium mb-2">Hàng hoá</Text>
-              <TextField
-                placeholder="Chọn hàng hoá"
-                value={filters.status}
-                onChangeText={(v) => setFilters({ ...filters, status: v })}
-              />
-            </Block>
-
-            {/* Loại hàng */}
-            <Block className="mb-4">
-              <Text className="text-sm font-medium mb-2">Loại hàng</Text>
-              <TextField
-                placeholder="Chọn loại hàng"
-                value={filters.productType}
-                onChangeText={(v) => setFilters({ ...filters, productType: v })}
-              />
-            </Block>
-
-            {/* Thương hiệu */}
-            <Block className="mb-4">
-              <Text className="text-sm font-medium mb-2">Thương hiệu</Text>
-              <TextField
-                placeholder="Chọn thương hiệu"
-                value={filters.brand}
-                onChangeText={(v) => setFilters({ ...filters, brand: v })}
-              />
-            </Block>
-  
-            {/* Nhóm hàng */}
-            <Block className="mb-4">
-              <Text className="text-sm font-medium mb-2">Nhóm hàng</Text>
-              <TextField
-                placeholder="Chọn nhóm hàng"
-                value={filters.channel}
-                onChangeText={(v) => setFilters({ ...filters, channel: v })}
-              />
-            </Block>
-  
-            {/* Nút áp dụng */}
-            <TouchableOpacity
-              onPress={handleApply}
-              className="items-center justify-center rounded bg-blue-600 py-3 mt-2"
-              activeOpacity={0.8}
-            >
-              <Text className="text-white font-semibold text-base">Áp dụng</Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </KeyboardAvoidingView>
+            <Text className="text-gray-700 font-bold">Đóng</Text>
+          </TouchableOpacity>
+        </Block>
       </Block>
-  
-      {/* Date Picker */}
-      <DateTimePickerModal
-        isVisible={datePickerVisible}
-        mode="date"
-        onConfirm={(date) => {
-          const formatted = date.toLocaleDateString('vi-VN');
-          if (dateField === 'from') setCustomFromDate(formatted);
-          else if (dateField === 'to') setCustomToDate(formatted);
-          setDateField(null);
-          setDatePickerVisible(false);
-        }}
-        onCancel={() => {
-          setDateField(null);
-          setDatePickerVisible(false);
-        }}
-      />
     </Modal>
   );
-}  
 
-export default OrderModeFilterModal;
+  return (
+    <Modal visible={visible} transparent animationType="slide">
+      <Block className="flex-1 justify-end bg-black/30">
+        <Block className="bg-white rounded-t-2xl p-4 max-h-[90%]">
+          {/* Header */}
+          <Block className="flex-row justify-between items-center mb-4">
+            <Text className="text-lg font-bold">Chọn mối quan tâm</Text>
+            <TouchableOpacity onPress={onClose}>
+              <Text className="text-primary">Đóng</Text>
+            </TouchableOpacity>
+          </Block>
+
+          {/* Formik content */}
+          <Formik initialValues={initialValues} onSubmit={onSubmit}>
+            {({ handleSubmit, values, setFieldValue, resetForm }) => (
+              <Block className="space-y-4">
+                {/* Mối quan tâm */}
+                <Block>
+                  <Text className="font-bold mb-2">Mối quan tâm</Text>
+                  <TouchableOpacity
+                    className="border border-gray-300 bg-gray-50 rounded p-3"
+                    onPress={() => setShowDropdown('interest')}
+                  >
+                    <Text>{values.interest || 'Chọn mối quan tâm'}</Text>
+                  </TouchableOpacity>
+                  {showDropdown === 'interest' && renderDropdown('interest', setFieldValue)}
+                </Block>
+
+                {/* Buttons */}
+                <Block className="flex-row space-x-4 mt-4">
+                  <TouchableOpacity
+                    className="flex-1 items-center justify-center bg-green-500 rounded p-3"
+                    onPress={handleSubmit as any}
+                  >
+                    <Text className="text-white font-bold">Áp dụng</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    className="flex-1 items-center justify-center border border-green-500 bg-white rounded p-3"
+                    onPress={() => {
+                      resetForm();
+                      onClose();
+                    }}
+                  >
+                    <Text className="text-green-500 font-bold">Xóa lọc</Text>
+                  </TouchableOpacity>
+                </Block>
+              </Block>
+            )}
+          </Formik>
+        </Block>
+      </Block>
+    </Modal>
+  );
+};
+
+export default CommodityModeFilter;

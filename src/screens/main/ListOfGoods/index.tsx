@@ -3,19 +3,47 @@ import { TableColumns } from './components/colums';
 import ProductHeader from './components/ProductHeader';
 import ProductDetail from './components/renderRowDetail';
 import { Product } from 'firebase/types';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import productService from 'firebase/service/productService';
 import { useAppSelector } from '@hooks';
+import FilterModal from './Filter/FilterModal';
+import { TouchableOpacity } from 'react-native';
+import { InventoryFilterOptions } from 'firebase/service/productService';
+import { Alert } from 'react-native';
 
 export const ListOfGoods = () => {
   const authState = useAppSelector((state) => state.root?.auth);
-  const branchId = authState?.user?.branch; // Lấy branchId từ auth reducer
+  const branchId = authState?.user?.branch;
 
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [originalProducts, setOriginalProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [isModalVisible, setIsModalVisible] = useState(false);
+
+  const [selectedType, setSelectedType] = useState<string>('Hàng hóa');
+  const [selectedStock, setSelectedStock] = useState<string>('Tất cả');
+  const [customStockMin, setCustomStockMin] = useState<string>('');
+  const [customStockTarget, setCustomStockTarget] = useState<string>('');
+  const [selectedBrand, setSelectedBrand] = useState<string>('');
+  const [selectedDirectSale, setSelectedDirectSale] = useState<string>('Tất cả');
+  const [brandModalVisible, setBrandModalVisible] = useState(false);
+  const [showCreatedFromDatePicker, setShowCreatedFromDatePicker] = useState(false);
+  const [showCreatedToDatePicker, setShowCreatedToDatePicker] = useState(false);
+  const [createdFromDate, setCreatedFromDate] = useState<Date | null>(null);
+  const [createdToDate, setCreatedToDate] = useState<Date | null>(null);
+  const [selectedCreatedTime, setSelectedCreatedTime] = useState('Toàn thời gian');
+  const [selectedLocation, setSelectedLocation] = useState<string>('Tất cả');
+  const [selectedDisplayOption, setSelectedDisplayOption] = useState<string>('Tất cả');
+  const [searchName, setSearchName] = useState<string>('');
+
+  const productHeaderRef = useRef<{
+    resetFilters: () => void;
+    applyDefault: () => void;
+    openFilterModal: () => void;
+  } | null>(null);
 
   const [sortState, setSortState] = useState<{
     id: 'asc' | 'desc' | 'none';
@@ -35,27 +63,16 @@ export const ListOfGoods = () => {
         setError('Không tìm thấy branchId trong thông tin người dùng');
         return;
       }
-
-      console.log('Giá trị branchId từ auth reducer:', branchId); // Log giá trị branchId
-
       setLoading(true);
       try {
         const fetchedProducts = await productService.getAllProducts(branchId);
-        console.log('Danh sách sản phẩm:', fetchedProducts);
-
-        if (fetchedProducts.length === 0) {
-          setError(`Không tìm thấy sản phẩm cho chi nhánh: ${branchId}`);
-          setProducts([]);
-          return;
-        }
-
         const validProducts = fetchedProducts.map((product) => ({
           ...product,
           sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
           costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
         }));
-
         setProducts(validProducts);
+        setOriginalProducts(validProducts);
       } catch (error) {
         console.error('Lỗi khi fetch sản phẩm:', error);
         setError('Lỗi khi lấy dữ liệu sản phẩm');
@@ -63,7 +80,6 @@ export const ListOfGoods = () => {
         setLoading(false);
       }
     };
-
     fetchProducts();
   }, [branchId]);
 
@@ -87,39 +103,153 @@ export const ListOfGoods = () => {
     }));
   };
 
+  const resetFilters = () => {
+    setSelectedType('Hàng hóa');
+    setSelectedStock('Tất cả');
+    setCustomStockMin('');
+    setCustomStockTarget('');
+    setSelectedBrand('');
+    setSelectedDirectSale('Tất cả');
+    setSelectedCreatedTime('Toàn thời gian');
+    setCreatedFromDate(null);
+    setCreatedToDate(null);
+    setSelectedLocation('Tất cả');
+    setSelectedDisplayOption('Tất cả');
+    setSearchName('');
+    setProducts(originalProducts);
+  };
+
+  const handleApplyFilters = async (options: InventoryFilterOptions) => {
+    if (!branchId) {
+      setError('Không tìm thấy branchId trong thông tin người dùng');
+      return;
+    }
+    setLoading(true);
+    try {
+      // Áp dụng tất cả các bộ lọc cùng lúc
+      const filterOptions: InventoryFilterOptions = {
+        name: options.name || undefined,
+        stockStatus: options.stockStatus,
+        customStockRange: options.customStockRange,
+        expectedOutOfStock: options.expectedOutOfStock,
+        createdAt: options.createdAt,
+        brandId: options.brandId,
+        locationId: options.locationId,
+        productType: options.productType,
+        directSales: options.directSales,
+        isActive: options.isActive,
+      };
+
+      const filteredProducts = await productService.filterProductsByUIOptions(
+        branchId,
+        filterOptions
+      );
+      const validProducts = filteredProducts.map((product) => ({
+        ...product,
+        sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
+        costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
+      }));
+
+      if (validProducts.length === 0) {
+        Alert.alert(
+          'Không tìm thấy sản phẩm',
+          'Không có sản phẩm nào khớp với bộ lọc bạn đã chọn.',
+          [
+            {
+              text: 'OK',
+              onPress: () => {
+                setProducts(originalProducts);
+              },
+            },
+          ]
+        );
+      } else {
+        setProducts(validProducts);
+      }
+      setError(null);
+    } catch (error) {
+      console.error('Lỗi khi áp dụng bộ lọc:', error);
+      setError('Lỗi khi áp dụng bộ lọc');
+    } finally {
+      setLoading(false);
+      setIsModalVisible(false);
+    }
+  };
+
+  const applyDefault = () => {
+    setProducts(originalProducts);
+  };
+
+  const handleDeleteProduct = async (productId: string) => {
+    if (!branchId) {
+      setError('Không tìm thấy branchId trong thông tin người dùng');
+      return;
+    }
+    Alert.alert('Xác nhận xóa', 'Bạn có chắc chắn muốn xóa sản phẩm này không?', [
+      {
+        text: 'Hủy',
+        style: 'cancel',
+      },
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await productService.deleteProduct(branchId, productId);
+            setProducts(products.filter((product) => product.id !== productId));
+            setOriginalProducts(originalProducts.filter((product) => product.id !== productId));
+            Alert.alert('Thành công', 'Sản phẩm đã được xóa.');
+          } catch (error) {
+            console.error('Lỗi khi xóa sản phẩm:', error);
+            Alert.alert('Lỗi', 'Không thể xóa sản phẩm. Vui lòng thử lại.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleUpdateProduct = async (productId: string, updatedData: Partial<Product>) => {
+    if (!branchId) {
+      setError('Không tìm thấy branchId trong thông tin người dùng');
+      return;
+    }
+    try {
+      await productService.updateProduct(productId, updatedData);
+      const updatedProducts = products.map((product) =>
+        product.id === productId ? { ...product, ...updatedData } : product
+      );
+      setProducts(updatedProducts);
+      setOriginalProducts(updatedProducts);
+      Alert.alert('Thành công', 'Sản phẩm đã được cập nhật.');
+    } catch (error) {
+      console.error('Lỗi khi cập nhật sản phẩm:', error);
+      Alert.alert('Lỗi', 'Không thể cập nhật sản phẩm. Vui lòng thử lại.');
+    }
+  };
+
   const sortedProducts = useMemo(() => {
     let updatedProducts = [...products];
-
-    if (sortState.star === 'asc') {
-      updatedProducts.sort((a, b) => (a.star || 0) - (b.star || 0));
-    } else if (sortState.star === 'desc') {
+    if (sortState.star === 'asc') updatedProducts.sort((a, b) => (a.star || 0) - (b.star || 0));
+    else if (sortState.star === 'desc')
       updatedProducts.sort((a, b) => (b.star || 0) - (a.star || 0));
-    } else if (sortState.star === 'favoritesFirst') {
+    else if (sortState.star === 'favoritesFirst')
       updatedProducts.sort((a, b) => {
-        const aIsFavorite = favorites.includes(a.id) ? -1 : 1;
-        const bIsFavorite = favorites.includes(b.id) ? -1 : 1;
+        const aIsFavorite = favorites.includes(a.id || '') ? -1 : 1;
+        const bIsFavorite = favorites.includes(b.id || '') ? -1 : 1;
         return aIsFavorite - bIsFavorite;
       });
-    }
-
-    if (sortState.id === 'asc') {
-      updatedProducts.sort((a, b) => a.id.localeCompare(b.id));
-    } else if (sortState.id === 'desc') {
-      updatedProducts.sort((a, b) => b.id.localeCompare(a.id));
-    }
-
-    if (sortState.name === 'asc') {
-      updatedProducts.sort((a, b) => a.name.localeCompare(b.name));
-    } else if (sortState.name === 'desc') {
-      updatedProducts.sort((a, b) => b.name.localeCompare(a.name));
-    }
-
-    if (sortState.sellingPrice === 'desc') {
+    if (sortState.id === 'asc')
+      updatedProducts.sort((a, b) => (a.id || '').localeCompare(b.id || ''));
+    else if (sortState.id === 'desc')
+      updatedProducts.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+    if (sortState.name === 'asc')
+      updatedProducts.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    else if (sortState.name === 'desc')
+      updatedProducts.sort((a, b) => (b.name || '').localeCompare(a.name || ''));
+    if (sortState.sellingPrice === 'desc')
       updatedProducts.sort((a, b) => b.sellingPrice - a.sellingPrice);
-    } else if (sortState.sellingPrice === 'asc') {
+    else if (sortState.sellingPrice === 'asc')
       updatedProducts.sort((a, b) => a.sellingPrice - b.sellingPrice);
-    }
-
     return updatedProducts;
   }, [sortState, favorites, products]);
 
@@ -133,10 +263,13 @@ export const ListOfGoods = () => {
     sortState,
   });
 
-  const renderRowDetail = (row: Product) => {
-    console.log('Chi tiết sản phẩm:', row.id);
-    return <ProductDetail row={row} />;
-  };
+  const renderRowDetail = (row: Product) => (
+    <ProductDetail
+      row={row}
+      onDelete={() => handleDeleteProduct(row.id || '')}
+      onUpdate={(updatedData: Partial<Product>) => handleUpdateProduct(row.id || '', updatedData)}
+    />
+  );
 
   if (!branchId) {
     return (
@@ -166,32 +299,66 @@ export const ListOfGoods = () => {
     );
   }
 
-  if (!loading && !error && sortedProducts.length === 0) {
-    return (
-      <Block className="flex-1 items-center justify-center">
-        <Text type="medium14" className="text-gray-600">
-          Không có sản phẩm nào để hiển thị.
-        </Text>
-      </Block>
-    );
-  }
-
   return (
-    <Block className="flex-1 bg-white">
-      <Block className="mt-2 flex-1">
-        <ProductHeader products={sortedProducts} setProducts={setProducts} />
-        <Table
-          columns={columns}
-          data={sortedProducts}
-          containerClassName="px-2"
-          headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
-          headerCellClassName="text-xs font-bold text-gray-700 px-2"
-          rowClassName="border-b border-gray-200 py-2"
-          cellClassName="text-xs text-gray-800 px-2"
-          itemsPerPage={15}
-          renderRowDetail={renderRowDetail}
+    <Block className="mt-14 flex-1 bg-white">
+      <Table
+        columns={columns}
+        data={sortedProducts}
+        containerClassName="px-2 z-0"
+        headerRowClassName="bg-blue-100 mt-2 border-b border-gray-300 py-2"
+        headerCellClassName="text-xs font-bold text-gray-700 px-2"
+        rowClassName="border-b border-gray-200 py-2"
+        cellClassName="text-xs text-gray-800 px-2"
+        itemsPerPage={15}
+        renderRowDetail={renderRowDetail}
+      />
+      <Block className="absolute left-0 right-0 top-[-50] items-center justify-between px-4">
+        <ProductHeader
+          ref={productHeaderRef}
+          products={products}
+          setProducts={setProducts}
+          openFilterModal={() => setIsModalVisible(true)}
         />
       </Block>
+      <FilterModal
+        visible={isModalVisible}
+        onClose={() => setIsModalVisible(false)}
+        onApplyFilters={handleApplyFilters}
+        onApplyDefault={applyDefault}
+        onResetFilters={resetFilters}
+        selectedType={selectedType}
+        setSelectedType={setSelectedType}
+        selectedStock={selectedStock}
+        setSelectedStock={setSelectedStock}
+        customStockMin={customStockMin}
+        setCustomStockMin={setCustomStockMin}
+        customStockTarget={customStockTarget}
+        setCustomStockTarget={setCustomStockTarget}
+        selectedBrand={selectedBrand}
+        setSelectedBrand={setSelectedBrand}
+        selectedDirectSale={selectedDirectSale}
+        setSelectedDirectSale={setSelectedDirectSale}
+        brandModalVisible={brandModalVisible}
+        setBrandModalVisible={setBrandModalVisible}
+        showCreatedFromDatePicker={showCreatedFromDatePicker}
+        setShowCreatedFromDatePicker={setShowCreatedFromDatePicker}
+        showCreatedToDatePicker={showCreatedToDatePicker}
+        setShowCreatedToDatePicker={setShowCreatedToDatePicker}
+        createdFromDate={createdFromDate}
+        setCreatedFromDate={setCreatedFromDate}
+        createdToDate={createdToDate}
+        setCreatedToDate={setCreatedToDate}
+        selectedCreatedTime={selectedCreatedTime}
+        setSelectedCreatedTime={setSelectedCreatedTime}
+        selectedLocation={selectedLocation}
+        setSelectedLocation={setSelectedLocation}
+        selectedDisplayOption={selectedDisplayOption}
+        setSelectedDisplayOption={setSelectedDisplayOption}
+        searchName={searchName}
+        setSearchName={setSearchName}
+      />
     </Block>
   );
 };
+
+export default ListOfGoods;

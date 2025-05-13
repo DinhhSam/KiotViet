@@ -11,8 +11,11 @@ export interface TransactionDTO {
   branchId: string;
   fundSource: FundSource;
   expenseType?: ExpenseType;
+  phone?: string;
+  address?: string;
+  employee?: string;
   relatedPerson?: Recipient;
-  recipientName?: string;
+  recipient?: PersonSendOrReceive;
   note?: string;
   isAccounted: boolean;
   status: TransactionStatus;
@@ -66,4 +69,17 @@ export interface FundSummary {
   totalRevenue: number;
   totalExpense: number;
   currentFund: number;
+}
+
+export interface PersonSendOrReceive{
+  id: string;
+  name: string;             // Tên người nộp (bắt buộc)
+  type: 'PersonSend' | 'PersonReceive';
+  phone?: string;           // Điện thoại (tùy chọn)
+  address?: string;         // Địa chỉ (tùy chọn)
+  region?: string;          // Tỉnh/Thành phố - Quận/Huyện
+  ward?: string;            // Phường/Xã
+  note?: string;            // Ghi chú
+  createdAt: Date;
+  createdBy: string;
 }

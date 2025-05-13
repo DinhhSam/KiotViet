@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
 import RNFS from 'react-native-fs';
 import Share from 'react-native-share';
-import { Alert, Platform, PermissionsAndroid, TouchableOpacity } from 'react-native';
+import { Alert, Platform, TouchableOpacity } from 'react-native';
 import { Block, Text } from '@components';
 import ExportModal from './ModalFile';
 import Fontisto from '@expo/vector-icons/Fontisto';
@@ -10,27 +10,6 @@ import Fontisto from '@expo/vector-icons/Fontisto';
 const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) => {
   const [exportModalVisible, setExportModalVisible] = useState(false);
   const [fileName, setFileName] = useState('');
-
-  const requestStoragePermission = async () => {
-    if (Platform.OS !== 'android') return true;
-    try {
-      const granted = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
-        {
-          title: 'Cho phép truy cập bộ nhớ',
-          message: 'Ứng dụng cần quyền truy cập bộ nhớ để lưu file Excel.',
-          buttonNeutral: 'Hỏi lại sau',
-          buttonNegative: 'Hủy',
-          buttonPositive: 'Đồng ý',
-        }
-      );
-      console.log('Storage permission granted:', granted);
-      return granted === PermissionsAndroid.RESULTS.GRANTED;
-    } catch (err) {
-      console.error('Lỗi khi yêu cầu quyền:', err);
-      return false;
-    }
-  };
 
   const handleExportWithFileName = async (customFileName: string) => {
     console.log('handleExportWithFileName called, fileName:', customFileName);
@@ -41,33 +20,21 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
         return;
       }
 
-      if (Platform.OS === 'android') {
-        const hasPermission = await requestStoragePermission();
-        if (!hasPermission) {
-          Alert.alert('Lỗi', 'Quyền truy cập bộ nhớ bị từ chối.');
-          return;
-        }
-      }
-
       const exportData = products.map((product: any) => ({
         ID: product.id || '',
         Name: product.name || '',
-        SalePrice: product.salePrice || 0,
-        CapitalPrice: product.capitalPrice || 0,
-        Stock: product.stock || 0,
-        CreatedAt: product.createdAt || '',
-        OutOfStockDate: product.outOfStockDate || '',
-        Group: product.group || '',
+        'Selling Price': product.sellingPrice || 0,
+        'Cost Price': product.costPrice || 0,
+        Stock: product.inventory?.current || 0,
         Type: product.type || '',
-        Note: product.note || '',
-        StockLimit: product.stockLimit || '',
-        Weight: product.weight || '',
-        Supplier: product.supplier || '',
-        Position: product.position || '',
-        Brand: product.brand || '',
-        Description: product.description || '',
-        IsDirectSale: product.isDirectSale ? 'Yes' : 'No',
-        IsPointAccumulated: product.isPointAccumulated ? 'Yes' : 'No',
+        'Brand ID': product.brandId || '',
+        'Is Direct Sales': product.isDirectSales ? 'Yes' : 'No',
+        'Is Active': product.isActive ? 'Yes' : 'No',
+        'Created At': product.createdAt ? new Date(product.createdAt).toLocaleString() : '',
+        'Expected Out Of Stock Date': product.inventory?.expectedOutDate
+          ? new Date(product.inventory.expectedOutDate).toLocaleString()
+          : '',
+        'Branch Specific': product.branchSpecific || '',
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(exportData);
@@ -88,12 +55,12 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
 
       await RNFS.writeFile(tempFilePath, excelBuffer, 'base64');
 
+      // Handle iOS and Android share without saving to external storage
       if (Platform.OS === 'ios') {
         const isSimulator = (await RNFS.exists('/Applications')) === false;
         console.log('isSimulator:', isSimulator);
 
         if (isSimulator) {
-          console.log('Đang chạy trên iOS simulator, lưu file vào DocumentDirectoryPath...');
           const destinationPath = `${RNFS.DocumentDirectoryPath}/${finalFileName}`;
 
           const fileExistsOnIOS = await RNFS.exists(destinationPath);
@@ -110,7 +77,6 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
           await RNFS.copyFile(tempFilePath, destinationPath);
           console.log('Đã sao chép file trên iOS simulator');
           await RNFS.unlink(tempFilePath);
-          console.log('Đã xóa file tạm trên iOS');
           Alert.alert(
             'Thành công',
             `File "${finalFileName}" đã được lưu vào DocumentDirectory trên simulator.`
@@ -125,32 +91,21 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
           await Share.open(shareOptions);
           console.log('Đã mở menu chia sẻ trên iOS');
           await RNFS.unlink(tempFilePath);
-          console.log('Đã xóa file tạm trên iOS');
           Alert.alert('Thành công', `File "${finalFileName}" đã được lưu hoặc chia sẻ.`);
         }
       } else {
-        const downloadPath = `${RNFS.DownloadDirectoryPath}/${finalFileName}`;
-        console.log('Kiểm tra file trong thư mục Download trên Android:', downloadPath);
+        const shareOptions = {
+          url: `file://${tempFilePath}`,
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          filename: finalFileName,
+        };
 
-        const fileExists = await RNFS.exists(downloadPath);
-        if (fileExists) {
-          await RNFS.unlink(tempFilePath);
-          Alert.alert(
-            'Trùng tên file',
-            `File "${finalFileName}" đã tồn tại trong thư mục Download. Vui lòng đặt lại tên.`,
-            [{ text: 'OK', onPress: () => setExportModalVisible(true) }]
-          );
-          return;
-        }
-
-        await RNFS.copyFile(tempFilePath, downloadPath);
-        console.log('Đã sao chép file trên Android');
+        await Share.open(shareOptions);
+        console.log('Đã mở menu chia sẻ trên Android');
         await RNFS.unlink(tempFilePath);
-        console.log('Đã xóa file tạm trên Android');
-        Alert.alert('Thành công', `File "${finalFileName}" đã được lưu vào thư mục Download.`);
+        Alert.alert('Thành công', `File "${finalFileName}" đã được chia sẻ.`);
       }
 
-      // Chỉ gọi onExport sau khi export thành công
       onExport();
     } catch (error) {
       console.error('Lỗi chi tiết khi export file Excel:', error);

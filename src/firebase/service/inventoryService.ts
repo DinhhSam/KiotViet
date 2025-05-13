@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import { setDocument, queryCollection, updateDocument, addDocument } from './firestoreService';
 import { Product } from 'firebase/types';
-import { InventoryTransaction, InventoryTransactionDraft, InventoryTransactionStatus, InventoryTransactionType } from 'firebase/types/inventory-transactions.ts';
+import { ExcelRow, InventoryTransaction, InventoryTransactionDraft, InventoryTransactionStatus, InventoryTransactionType } from 'firebase/types/inventory-transactions.ts';
 
 class InventoryService {
   private async generateTransactionCode(type: InventoryTransactionType, itemIndex: number, branchId: string): Promise<string> {
@@ -110,7 +110,7 @@ class InventoryService {
         branchId: sourceBranchId,
         staffId,
         relatedBranchIds: [sourceBranchId, destinationBranchId],
-        status: status === InventoryTransactionStatus.COMPLETED ? InventoryTransactionStatus.TRANSFERING : status,
+        status: status,
         isMismatched: false, // Mặc định không không khớp
       };
 
@@ -126,7 +126,10 @@ class InventoryService {
         await updateDocument(
           `inventoryTransactions/${sourceBranchId}/inventoryTransactions`,
           docId,
-          { status: InventoryTransactionStatus.RECEIVED, updatedAt: new Date() }
+          {
+            status: InventoryTransactionStatus.RECEIVED,
+            updatedAt: new Date(),
+          }
         );
       }
     }
@@ -147,6 +150,7 @@ class InventoryService {
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const product = await this.getProduct(item.productId, branchId);
+      const discrepancy = (item.stockAfter || 0) - (item.stockBefore || 0);
 
       const docId = await this.generateTransactionCode(InventoryTransactionType.CHECK, i + 1, branchId);
 
@@ -160,11 +164,11 @@ class InventoryService {
         type: InventoryTransactionType.CHECK,
         stockBefore: item.stockBefore || 0,
         stockAfter: item.stockAfter || 0,
-        discrepancy: (item.stockAfter || 0) - (item.stockBefore || 0),
+        discrepancy,
         branchId,
         staffId,
         relatedBranchIds: [branchId],
-        status,
+        status: status,
         reason: item.reason,
       };
 
@@ -174,7 +178,16 @@ class InventoryService {
         transaction
       );
 
-      if (status === InventoryTransactionStatus.COMPLETED && item.stockAfter !== undefined) {
+      if (status === InventoryTransactionStatus.COMPLETED && discrepancy === 0) {
+        await updateDocument(
+          `inventoryTransactions/${branchId}/inventoryTransactions`,
+          docId,
+          {
+            status: InventoryTransactionStatus.BALANCED,
+            updatedAt: new Date(),
+          }
+        );
+      } else if (status === InventoryTransactionStatus.COMPLETED && item.stockAfter !== undefined) {
         const inventories = await queryCollection<BranchInventory>(
           `branchInventories/${branchId}/branchInventories`,
           [
@@ -235,7 +248,7 @@ class InventoryService {
         type: InventoryTransactionType.DESTROY,
         branchId,
         staffId,
-        destroyerId: staffId, // Giả định người tạo cũng là người xuất hủy
+        destroyerId: staffId,
         relatedBranchIds: [branchId],
         status,
         reason: item.reason,
@@ -294,6 +307,27 @@ class InventoryService {
             updatedAt: new Date(),
           }
         );
+
+        // Kiểm tra cân bằng kho sau khi chuyển
+        const sourceInventories = await queryCollection<BranchInventory>(
+          `branchInventories/${transaction.sourceBranchId}/branchInventories`,
+          [{ field: 'productId', operator: '==', value: transaction.productId }]
+        );
+        const destInventories = await queryCollection<BranchInventory>(
+          `branchInventories/${transaction.destinationBranchId}/branchInventories`,
+          [{ field: 'productId', operator: '==', value: transaction.productId }]
+        );
+
+        if (sourceInventories.length > 0 && destInventories.length > 0) {
+          await updateDocument(
+            `inventoryTransactions/${branchId}/inventoryTransactions`,
+            transaction.id,
+            {
+              status: InventoryTransactionStatus.BALANCED,
+              updatedAt: new Date(),
+            }
+          );
+        }
       } else if (transaction.type === InventoryTransactionType.CHECK) {
         const inventories = await queryCollection<BranchInventory>(
           `branchInventories/${branchId}/branchInventories`,
@@ -327,7 +361,7 @@ class InventoryService {
           `inventoryTransactions/${branchId}/inventoryTransactions`,
           transaction.id,
           {
-            status: InventoryTransactionStatus.COMPLETED,
+            status: transaction.discrepancy === 0 ? InventoryTransactionStatus.BALANCED : InventoryTransactionStatus.COMPLETED,
             updatedAt: new Date(),
           }
         );
@@ -376,8 +410,9 @@ class InventoryService {
         quantity,
         unitCost: product.costPrice,
         stockBefore,
-        stockAfter,
+        stockAfter, 
         reason,
+        createdBy: '',
       };
 
       items.push(item);
@@ -417,7 +452,7 @@ class InventoryService {
     return { data: transferData, lastDoc: null };
   }
 
-  async getStockCheckTransactions(branchId: string): Promise<{ data: { id: string; createdAt: Date; updatedAt: Date; stockBefore: number; stockAfter: number; discrepancy: number; reason: string; totalActual: number; branchId: string; increaseDiscrepancy: number; decreaseDiscrepancy: number }[]; lastDoc: any }> {
+  async getStockCheckTransactions(branchId: string): Promise<{ data: { id: string; createdAt: Date; updatedAt: Date; stockBefore: number; stockAfter: number; discrepancy: number; reason: string; totalActual: number; branchId: string; increaseDiscrepancy: number; decreaseDiscrepancy: number, status: InventoryTransactionStatus, staffId: string  }[]; lastDoc: any }> {
     const transactions = await queryCollection<InventoryTransaction>(
       `inventoryTransactions/${branchId}/inventoryTransactions`,
       [{ field: 'type', operator: '==', value: InventoryTransactionType.CHECK }]
@@ -437,6 +472,8 @@ class InventoryService {
         discrepancy: transaction.discrepancy || 0,
         reason: transaction.reason || '',
         branchId: transaction.branchId,
+        status: transaction.status,
+        staffId: transaction.staffId || '',
         totalActual: totalActual,
         increaseDiscrepancy: increaseDiscrepancy,
         decreaseDiscrepancy: decreaseDiscrepancy,
@@ -473,55 +510,168 @@ class InventoryService {
     filters: {
       sourceBranchId?: string;
       destinationBranchId?: string;
-      status?: InventoryTransactionStatus;
+      statuses?: InventoryTransactionStatus[]; // Thêm mảng statuses
       startDate?: Date;
       endDate?: Date;
       staffId?: string;
       destroyerId?: string;
-      matchStatus?: 'ALL' | 'MISMATCH';
+      matchStatus?: 'ALL' | 'MISMATCH' | 'MATCH';
+      limit?: number;
+      lastDoc?: InventoryTransaction;
     }
-  ): Promise<{ data: InventoryTransaction[]; lastDoc: any }> {
-    
+  ): Promise<{ data: InventoryTransaction[]; lastDoc: InventoryTransaction | null }> {
+    const limit = filters.limit || 50;
+    const queryParams = [{ field: 'type', operator: '==', value: type }];
+
+    // Xây dựng query ban đầu
     const transactions = await queryCollection<InventoryTransaction>(
       `inventoryTransactions/${branchId}/inventoryTransactions`,
-      [{ field: 'type', operator: '==', value: type }]
+      queryParams
     );
 
-    let filteredData = transactions;
-
-    if (filters.startDate || filters.endDate) {
+    // Lọc dữ liệu
+    const filteredData = transactions.filter((transaction) => {
+      // Kiểm tra ngày
+      const transactionDate = transaction.createdAt || transaction.updatedAt;
+      if (!transactionDate) return false; // Bỏ qua nếu không có ngày hợp lệ
       const start = filters.startDate || new Date(0);
       const end = filters.endDate || new Date();
-      filteredData = filteredData.filter((transaction) => {
-        const transactionDate = transaction.createdAt || transaction.updatedAt || new Date();
-        return transactionDate >= start && transactionDate <= end;
-      });
-    }
+      if (transactionDate < start || transactionDate > end) return false;
 
-    if (filters.status) {      
-      filteredData = filteredData.filter((transaction) => transaction.status === filters.status);
-    }
+      // Kiểm tra trạng thái
+      if (
+        filters.statuses &&
+        filters.statuses.length > 0 &&
+        !filters.statuses.includes(transaction.status)
+      )
+        return false;
 
-    if (filters.staffId) {
-      filteredData = filteredData.filter((transaction) => transaction.staffId === filters.staffId);
-    }
+      // Kiểm tra staffId (creatorId được xử lý như staffId)
+      if (filters.staffId && transaction.staffId !== filters.staffId) return false;
 
-    if (filters.destroyerId) {
-      filteredData = filteredData.filter((transaction) => transaction.destroyerId === filters.destroyerId);
-    }
+      // Kiểm tra destroyerId
+      if (filters.destroyerId && transaction.destroyerId !== filters.destroyerId) return false;
 
-    if (type === InventoryTransactionType.TRANSFER) {
-      if (filters.sourceBranchId) {
-        filteredData = filteredData.filter((transaction) => transaction.sourceBranchId === filters.sourceBranchId);
+      // Xử lý riêng cho TRANSFER
+      if (type === InventoryTransactionType.TRANSFER) {
+        if (filters.sourceBranchId && transaction.sourceBranchId !== filters.sourceBranchId)
+          return false;
+        if (
+          filters.destinationBranchId &&
+          transaction.destinationBranchId !== filters.destinationBranchId
+        )
+          return false;
+
+        // Xử lý matchStatus
+        if (filters.matchStatus) {
+          if (
+            filters.matchStatus === 'MISMATCH' &&
+            (!transaction.matchStatus || transaction.matchStatus !== 'MISMATCH')
+          )
+            return false;
+          if (
+            filters.matchStatus === 'MATCH' &&
+            (!transaction.matchStatus || transaction.matchStatus !== 'MATCH')
+          )
+            return false;
+          if (filters.matchStatus === 'ALL') return true;
+        }
       }
-      if (filters.destinationBranchId) {
-        filteredData = filteredData.filter((transaction) => transaction.destinationBranchId === filters.destinationBranchId);
+
+      return true; // Đáp ứng tất cả điều kiện
+    });
+
+    // Trả về dữ liệu phân trang
+    const paginatedData = filteredData.slice(0, limit);
+    const newLastDoc = filteredData.length > limit ? filteredData[limit - 1] : null;
+
+    return { data: paginatedData, lastDoc: newLastDoc };
+  }
+
+  async importFromExcel(
+    file: File,
+    sourceBranchId: string,
+    destinationBranchId: string,
+    staffId: string,
+    type: InventoryTransactionType,
+    status: InventoryTransactionStatus = InventoryTransactionStatus.DRAFT
+  ): Promise<string> {
+    try {
+      // Đọc file Excel
+      const arrayBuffer = await file.arrayBuffer();
+      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const jsonData: ExcelRow[] = XLSX.utils.sheet_to_json(sheet);
+
+      if (!jsonData || jsonData.length === 0) {
+        throw new Error('File Excel trống hoặc không hợp lệ.');
       }
-      if (filters.matchStatus === 'MISMATCH') {
-        filteredData = filteredData.filter((transaction) => transaction.isMismatched === true);
+
+      const items: InventoryTransactionDraft[] = [];
+
+      // Phân tích dữ liệu Excel và xử lý từng dòng
+      for (const row of jsonData) {
+        const productId = row['Mã hàng'] || row['MaHang'] || row['ProductId'];
+        const quantity = Number(row['Số lượng'] || row['SoLuong'] || row['Quantity']) || 0;
+
+        if (!productId || quantity <= 0) {
+          continue;
+        }
+
+        let product: Product;
+        try {
+          product = await this.getProduct(productId, sourceBranchId);
+        } catch (error) {
+          continue;
+        }
+
+        const item: InventoryTransactionDraft = {
+          productId,
+          quantity,
+          unitCost: product.costPrice,
+          createdBy: staffId,
+        };
+
+        if (type === InventoryTransactionType.CHECK) {
+          item.stockBefore = Number(row['Tồn kho'] || row['TonKho'] || row['StockBefore']) || undefined;
+          item.stockAfter = Number(row['Thực tế'] || row['ThucTe'] || row['StockAfter']) || undefined;
+          item.reason = row['Lý do'] || row['LyDo'] || row['Reason'] || undefined;
+        } else if (type === InventoryTransactionType.DESTROY) {
+          item.reason = row['Lý do'] || row['LyDo'] || row['Reason'] || undefined;
+        }
+
+        items.push(item);
       }
-    }    
-    return { data: filteredData, lastDoc: null };
+
+      if (items.length === 0) {
+        throw new Error('Không có dữ liệu hợp lệ để import sau khi kiểm tra sản phẩm.');
+      }
+
+      if (type === InventoryTransactionType.TRANSFER && sourceBranchId === destinationBranchId) {
+        throw new Error('Chi nhánh nguồn và chi nhánh đích phải khác nhau.');
+      }
+
+      let result: string;
+      switch (type) {
+        case InventoryTransactionType.TRANSFER:
+          result = await this.createTransfer(sourceBranchId, destinationBranchId, staffId, items, status);
+          break;
+        case InventoryTransactionType.CHECK:
+          result = await this.createStockCheck(sourceBranchId, staffId, items, status);
+          break;
+        case InventoryTransactionType.DESTROY:
+          result = await this.createDestroy(sourceBranchId, staffId, items, status);
+          break;
+        default:
+          throw new Error(`Loại giao dịch ${type} không được hỗ trợ.`);
+      }
+
+      return `Đã import thành công ${items.length} giao dịch với mã: ${result}`;
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Lỗi không xác định';
+      throw new Error(`Lỗi khi import từ Excel: ${errorMessage}`);
+    }
   }
 }
 

@@ -11,11 +11,10 @@ export enum Sexual {
 }
 
 export enum CustomerStatus {
-  ACTIVE = 'ACTIVE',
-  INACTIVE = 'INACTIVE',
-  ALL = 'ALL',
+  ACTIVE = 'ACTIVE',       // Khách hàng đang hoạt động
+  SUSPENDED = 'SUSPENDED', // Khách hàng tạm ngưng hoạt động
+  INACTIVE = 'INACTIVE', // Khách hàng đã bị xóa (vẫn lưu trong hệ thống nhưng không hoạt động)
 }
-
 export interface Customer {
   id?: string;
   fullName: string;

@@ -3,17 +3,17 @@ import {
     Modal,
     ScrollView,
     TouchableOpacity,
-    StyleSheet,
     Platform,
     View,
     KeyboardAvoidingView,
+    StyleSheet,
 } from 'react-native';
 import { Text, TextField } from '@components';
 import { Ionicons, MaterialCommunityIcons, AntDesign } from '@expo/vector-icons';
 import DateTimePickerModal from "react-native-modal-datetime-picker";
+import clsx from 'clsx';
 
-
-
+// --- Interfaces and Constants  ---
 export interface CashBookFilters {
     ledgerType?: 'cash' | 'bank' | 'ewallet' | null;
     accountId?: string | null;
@@ -30,7 +30,7 @@ export interface CashBookFilters {
     partnerFilterMode?: 'all' | 'specific';
     partnerSearchTerm?: string;
     partnerPhone?: string;
-    includeInDebt?: boolean | null;
+    includeInDebt?: boolean | null; 
     itemsPerPage?: number;
 }
 
@@ -41,21 +41,19 @@ interface FilterModalProps {
     initialFilters: CashBookFilters;
 }
 
-// --- Constants  ---
 const LEDGER_TYPES = [
-    { key: 'cash', label: 'Tiền mặt' }, { key: 'bank', label: 'Ngân hàng' },
-    { key: 'ewallet', label: 'Ví điện tử' }, { key: null, label: 'Tổng quỹ' },
+    { key: 'cash' as const, label: 'Tiền mặt' }, { key: 'bank' as const, label: 'Ngân hàng' },
+    { key: 'ewallet' as const, label: 'Ví điện tử' }, { key: null, label: 'Tổng quỹ' },
 ];
-const VOUCHER_TYPES = [{ key: 'receipt', label: 'Phiếu thu' }, { key: 'payment', label: 'Phiếu chi' }];
-const STATUSES = [{ key: 'completed', label: 'Đã thanh toán' }, { key: 'cancelled', label: 'Đã hủy' }];
+const VOUCHER_TYPES = [{ key: 'receipt' as const, label: 'Phiếu thu' }, { key: 'payment' as const, label: 'Phiếu chi' }];
+const STATUSES = [{ key: 'completed' as const, label: 'Đã thanh toán' }, { key: 'cancelled' as const, label: 'Đã hủy' }];
 const BUSINESS_RESULT_TYPES = [
-    { key: 'accounted', label: 'Có hạch toán' }, { key: 'unaccounted', label: 'Không hạch toán' },
+    { key: 'accounted' as const, label: 'Có hạch toán' }, { key: 'unaccounted' as const, label: 'Không hạch toán' },
     { key: null, label: 'Tất cả' },
 ];
-const INCLUDE_IN_DEBT_OPTIONS = [{ key: true, label: 'Có' }, { key: false, label: 'Không' }];
+const INCLUDE_IN_DEBT_OPTIONS = [{ key: true as const, label: 'Có' }, { key: false as const, label: 'Không' }]; // Thêm as const để TypeScript hiểu rõ hơn
 const DEFAULT_ITEMS_PER_PAGE = 15;
 
-// --- Default Filters ---
 const createDefaultFilters = (): CashBookFilters => ({
     ledgerType: null,
     accountId: null,
@@ -72,7 +70,7 @@ const createDefaultFilters = (): CashBookFilters => ({
     partnerFilterMode: 'all',
     partnerSearchTerm: '',
     partnerPhone: '',
-    includeInDebt: null,
+    includeInDebt: null, // Khởi tạo là null để không có nút nào được chọn ban đầu
     itemsPerPage: DEFAULT_ITEMS_PER_PAGE,
 });
 
@@ -84,7 +82,6 @@ export const FilterModal: React.FC<FilterModalProps> = ({
     onApply,
     initialFilters,
 }) => {
-
     const [filters, setFilters] = useState<CashBookFilters>(() => ({
         ...createDefaultFilters(),
         ...initialFilters,
@@ -94,6 +91,8 @@ export const FilterModal: React.FC<FilterModalProps> = ({
 
     useEffect(() => {
         if (isVisible) {
+            // Khi modal hiển thị, cập nhật filters từ initialFilters
+            // Điều này đảm bảo rằng nếu initialFilters thay đổi từ bên ngoài, modal sẽ phản ánh
             setFilters({ ...createDefaultFilters(), ...initialFilters });
         }
     }, [isVisible, initialFilters]);
@@ -113,7 +112,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
 
     const handleSelectAccount = useCallback(() => {
         alert('Placeholder: Mở màn hình chọn Tài khoản...');
-    }, [handleFilterChange]);
+    }, []);
 
     const handleAddAccount = useCallback(() => {
         alert('Placeholder: Mở màn hình thêm Tài khoản mới...');
@@ -140,15 +139,26 @@ export const FilterModal: React.FC<FilterModalProps> = ({
         hideDatePicker();
     }, [handleFilterChange, datePickerMode, hideDatePicker]);
 
+    // Sửa đổi cho voucherTypes: Chỉ cho phép chọn một hoặc không chọn
     const handleVoucherTypeToggle = useCallback((typeKey: 'receipt' | 'payment') => {
-        const current = filters.voucherTypes || [];
-        handleFilterChange('voucherTypes', current.includes(typeKey) ? current.filter(t => t !== typeKey) : [...current, typeKey]);
+        const currentSelected = filters.voucherTypes?.[0];
+        if (currentSelected === typeKey) {
+            handleFilterChange('voucherTypes', []); // Bỏ chọn nếu nhấn lại
+        } else {
+            handleFilterChange('voucherTypes', [typeKey]); // Chọn mới
+        }
     }, [filters.voucherTypes, handleFilterChange]);
 
+    // Sửa đổi cho statuses: Chỉ cho phép chọn một hoặc không chọn
     const handleStatusToggle = useCallback((statusKey: 'completed' | 'cancelled') => {
-        const current = filters.statuses || [];
-        handleFilterChange('statuses', current.includes(statusKey) ? current.filter(s => s !== statusKey) : [...current, statusKey]);
+        const currentSelected = filters.statuses?.[0];
+        if (currentSelected === statusKey) {
+            handleFilterChange('statuses', []); 
+        } else {
+            handleFilterChange('statuses', [statusKey]); 
+        }
     }, [filters.statuses, handleFilterChange]);
+
 
     const handleBusinessResultSelect = useCallback((typeKey: 'accounted' | 'unaccounted' | null) => {
         handleFilterChange('businessResultAccounting', typeKey);
@@ -163,9 +173,15 @@ export const FilterModal: React.FC<FilterModalProps> = ({
         }
     }, [filters.partnerFilterMode, handleFilterChange]);
 
-    const handleIncludeInDebtToggle = useCallback((value: boolean) => {
-        handleFilterChange('includeInDebt', filters.includeInDebt === value ? null : value);
+    // Sửa đổi cho includeInDebt: Chỉ cho phép chọn một hoặc không chọn (null)
+    const handleIncludeInDebtToggle = useCallback((valueToSet: boolean) => {
+        if (filters.includeInDebt === valueToSet) {
+            handleFilterChange('includeInDebt', null); 
+        } else {
+            handleFilterChange('includeInDebt', valueToSet); 
+        }
     }, [filters.includeInDebt, handleFilterChange]);
+
 
     const handleItemsPerPageChange = useCallback((text: string) => {
         const num = parseInt(text.replace(/[^0-9]/g, ''), 10);
@@ -182,9 +198,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
             itemsPerPage: filters.itemsPerPage || DEFAULT_ITEMS_PER_PAGE,
         };
         onApply(finalFilters);
-        onClose();
-    }, [filters, onApply, onClose]);
-
+    }, [filters, onApply]);
 
     // --- Main Render ---
     return (
@@ -197,43 +211,47 @@ export const FilterModal: React.FC<FilterModalProps> = ({
         >
             <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : "height"}
-                style={styles.overlay}
+                className="flex-1 justify-end bg-black/40"
             >
-                {/* Background mờ */}
                 <TouchableOpacity
                     style={StyleSheet.absoluteFill}
                     onPress={onClose}
                     activeOpacity={1}
                 />
-
-                {/* Modal Content Container */}
-                <View style={styles.modalContainer}>
-                    {/* Header */}
-                    <View style={styles.header}>
-                        <TouchableOpacity onPress={handleReset} style={styles.headerButton}>
-                            <Text type='bold12' style={styles.resetText}>Đặt lại</Text>
+                <View className="bg-gray-50 rounded-t-2xl max-h-[90%] overflow-hidden">
+                    <View className="flex-row justify-between items-center px-4 py-3 border-b border-gray-200 bg-white rounded-t-2xl">
+                        <TouchableOpacity onPress={handleReset} className="p-1.5">
+                            <Text type='bold12' className="text-blue-600 font-semibold">Đặt lại</Text>
                         </TouchableOpacity>
-                        <Text type='bold16' style={styles.headerTitle}>Bộ lọc</Text>
-                        <TouchableOpacity onPress={onClose} style={styles.headerButton}>
+                        <Text type='bold16' className="font-semibold text-gray-800 text-base">Bộ lọc</Text>
+                        <TouchableOpacity onPress={onClose} className="p-1.5">
                             <Ionicons name="close" size={26} color="#555" />
                         </TouchableOpacity>
                     </View>
 
-                    {/* Scrollable Filter Sections */}
                     <ScrollView
-                        style={styles.scrollView}
-                        contentContainerStyle={styles.scrollContent}
+                        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 }}
                         showsVerticalScrollIndicator={false}
                         keyboardShouldPersistTaps="handled"
                     >
                         {/* Section: Quỹ tiền */}
-                        <Text type='bold12' style={styles.sectionTitle}>Quỹ tiền</Text>
-                        <View style={styles.sectionContent}>
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Quỹ tiền</Text>
+                        <View className="bg-white rounded-xl border border-gray-200 px-3 mb-5 shadow-sm">
                             {LEDGER_TYPES.map((item, index) => {
                                 const isSelected = filters.ledgerType === item.key;
                                 return (
-                                    <TouchableOpacity key={item.label} onPress={() => handleLedgerTypeSelect(item.key)} style={[styles.optionRow, index < LEDGER_TYPES.length - 1 && styles.optionBorder]}>
-                                        <Text type='regular14' style={[styles.optionText, isSelected && styles.optionSelectedText]}>{item.label}</Text>
+                                    <TouchableOpacity
+                                        key={item.label}
+                                        onPress={() => handleLedgerTypeSelect(item.key)}
+                                        className={clsx(
+                                            "flex-row justify-between items-center py-3.5",
+                                            index < LEDGER_TYPES.length - 1 && "border-b border-gray-100"
+                                        )}
+                                    >
+                                        <Text type='regular14' className={clsx(
+                                            "text-gray-700 text-sm",
+                                            isSelected && "text-blue-600 font-medium"
+                                        )}>{item.label}</Text>
                                         {isSelected && <Ionicons name="checkmark-circle" size={20} color="#3B82F6" />}
                                     </TouchableOpacity>
                                 );
@@ -243,14 +261,19 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                         {/* Section: Tài khoản (Conditional) */}
                         {(filters.ledgerType === 'bank' || filters.ledgerType === 'ewallet') && (
                             <>
-                                <View style={styles.conditionalSectionHeader}>
-                                    <Text type='bold12' style={styles.sectionTitle}>Tài khoản</Text>
-                                    <TouchableOpacity onPress={handleAddAccount} style={styles.addButton}>
+                                <View className="flex-row justify-between items-center mb-2">
+                                    <Text type='bold12' className="font-semibold text-gray-500 uppercase tracking-[0.5px] text-xs">Tài khoản</Text>
+                                    <TouchableOpacity onPress={handleAddAccount} className="p-1">
                                         <Ionicons name="add-circle-outline" size={22} color="#3B82F6" />
                                     </TouchableOpacity>
                                 </View>
-                                <TouchableOpacity onPress={handleSelectAccount} style={styles.selectPlaceholder}>
-                                    <Text type='regular14' style={filters.accountId ? styles.selectPlaceholderSelectedText : styles.selectPlaceholderText}>
+                                <TouchableOpacity
+                                    onPress={handleSelectAccount}
+                                    className="bg-white rounded-xl border border-gray-200 py-3.5 px-3 mb-5 flex-row justify-between items-center shadow-sm"
+                                >
+                                    <Text type='regular14' className={clsx(
+                                        filters.accountId ? "text-gray-800 text-sm" : "text-gray-500 text-sm",
+                                    )}>
                                         {filters.accountName || '---Chọn---'}
                                     </Text>
                                     <Ionicons name="chevron-down" size={18} color="#9CA3AF" />
@@ -259,27 +282,27 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                         )}
 
                         {/* Section: Thời gian */}
-                        <Text type='bold12' style={styles.sectionTitle}>Thời gian</Text>
-                        <View style={styles.sectionContent}>
-                            <TouchableOpacity onPress={() => handleTimePresetSelect('thisMonth')} style={styles.radioRow}>
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Thời gian</Text>
+                        <View className="bg-white rounded-xl border border-gray-200 px-3 mb-5 shadow-sm">
+                            <TouchableOpacity onPress={() => handleTimePresetSelect('thisMonth')} className="flex-row items-center py-2.5">
                                 <Ionicons name={filters.timeRangePreset === 'thisMonth' ? 'radio-button-on' : 'radio-button-off'} size={20} color={filters.timeRangePreset === 'thisMonth' ? '#3B82F6' : '#6B7280'} />
-                                <Text type='regular14' style={styles.radioLabel}>Tháng này</Text>
+                                <Text type='regular14' className="ml-3 text-gray-700 text-sm">Tháng này</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity onPress={() => handleTimePresetSelect('custom')} style={styles.radioRow}>
+                            <TouchableOpacity onPress={() => handleTimePresetSelect('custom')} className="flex-row items-center py-2.5">
                                 <Ionicons name={filters.timeRangePreset === 'custom' ? 'radio-button-on' : 'radio-button-off'} size={20} color={filters.timeRangePreset === 'custom' ? '#3B82F6' : '#6B7280'} />
-                                <Text type='regular14' style={styles.radioLabel}>Lựa chọn khác</Text>
+                                <Text type='regular14' className="ml-3 text-gray-700 text-sm">Lựa chọn khác</Text>
                             </TouchableOpacity>
                             {filters.timeRangePreset === 'custom' && (
-                                <View style={styles.dateInputContainer}>
-                                    <TouchableOpacity onPress={() => showDatePicker('startDate')} style={styles.dateInputButton}>
+                                <View className="flex-row justify-around mt-3 pl-7 pb-2">
+                                    <TouchableOpacity onPress={() => showDatePicker('startDate')} className="flex-1 flex-row items-center justify-center border border-gray-300 rounded-lg py-2.5 px-2 bg-gray-50 mx-1">
                                         <MaterialCommunityIcons name="calendar-arrow-right" size={18} color="#4B5563" />
-                                        <Text type='regular12' style={styles.dateInputText}>
+                                        <Text type='regular12' className="ml-1.5 text-gray-600 text-[13px]">
                                             {filters.startDate ? filters.startDate.toLocaleDateString('vi-VN') : 'Từ ngày'}
                                         </Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity onPress={() => showDatePicker('endDate')} style={styles.dateInputButton}>
+                                    <TouchableOpacity onPress={() => showDatePicker('endDate')} className="flex-1 flex-row items-center justify-center border border-gray-300 rounded-lg py-2.5 px-2 bg-gray-50 mx-1">
                                         <MaterialCommunityIcons name="calendar-arrow-left" size={18} color="#4B5563" />
-                                        <Text type='regular12' style={styles.dateInputText}>
+                                        <Text type='regular12' className="ml-1.5 text-gray-600 text-[13px]">
                                             {filters.endDate ? filters.endDate.toLocaleDateString('vi-VN') : 'Đến ngày'}
                                         </Text>
                                     </TouchableOpacity>
@@ -287,44 +310,73 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                             )}
                         </View>
 
-                        {/* Section: Loại chứng từ */}
-                        <Text type='bold12' style={styles.sectionTitle}>Loại chứng từ</Text>
-                        <View style={styles.buttonGroup}>
+                        {/* Section: Loại chứng từ (Cập nhật style) */}
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Loại chứng từ</Text>
+                        <View className="flex-row gap-3 mb-5">
                             {VOUCHER_TYPES.map(item => {
                                 const isSelected = filters.voucherTypes?.includes(item.key);
-                                return (<TouchableOpacity key={item.key} onPress={() => handleVoucherTypeToggle(item.key)} style={[styles.toggleButton, isSelected && styles.toggleButtonSelected]}>
-                                    <Text type='regular14' style={[styles.toggleButtonText, isSelected && styles.toggleButtonSelectedText]}>{item.label}</Text>
+                                return (<TouchableOpacity
+                                    key={item.key}
+                                    onPress={() => handleVoucherTypeToggle(item.key)}
+                                    className={clsx(
+                                        "flex-1 py-2.5 px-3 rounded-lg border bg-white items-center justify-center",
+                                        isSelected ? "border-blue-500 bg-blue-50" : "border-gray-300" 
+                                    )}>
+                                    <Text type='regular14' className={clsx(
+                                        isSelected ? "text-blue-600 font-medium" : "text-gray-700", 
+                                        "text-sm"
+                                    )}>{item.label}</Text>
                                 </TouchableOpacity>);
                             })}
                         </View>
 
                         {/* Section: Loại thu chi (TextField) */}
-                        <Text type='bold12' style={styles.sectionTitle}>Loại thu chi</Text>
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Loại thu chi</Text>
                         <TextField
                             placeholder="Nhập tên loại thu chi để tìm..."
                             value={filters.categorySearchTerm || ''}
                             onChangeText={(text) => handleFilterChange('categorySearchTerm', text)}
+                            containerClassName="mb-5"
                         />
 
-                        {/* Section: Trạng thái */}
-                        <Text type='bold12' style={styles.sectionTitle}>Trạng thái</Text>
-                        <View style={styles.buttonGroup}>
+                        {/* Section: Trạng thái (Cập nhật style) */}
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Trạng thái</Text>
+                        <View className="flex-row gap-3 mb-5">
                             {STATUSES.map(item => {
                                 const isSelected = filters.statuses?.includes(item.key);
-                                return (<TouchableOpacity key={item.key} onPress={() => handleStatusToggle(item.key)} style={[styles.toggleButton, isSelected && styles.toggleButtonSelected]}>
-                                    <Text type='regular14' style={[styles.toggleButtonText, isSelected && styles.toggleButtonSelectedText]}>{item.label}</Text>
+                                return (<TouchableOpacity
+                                    key={item.key}
+                                    onPress={() => handleStatusToggle(item.key)}
+                                    className={clsx(
+                                        "flex-1 py-2.5 px-3 rounded-lg border bg-white items-center justify-center",
+                                        isSelected ? "border-blue-500 bg-blue-50" : "border-gray-300"
+                                    )}>
+                                    <Text type='regular14' className={clsx(
+                                        isSelected ? "text-blue-600 font-medium" : "text-gray-700",
+                                        "text-sm"
+                                    )}>{item.label}</Text>
                                 </TouchableOpacity>);
                             })}
                         </View>
 
                         {/* Section: Kết quả kinh doanh */}
-                        <Text type='bold12' style={styles.sectionTitle}>Kết quả kinh doanh</Text>
-                        <View style={styles.sectionContent}>
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Kết quả kinh doanh</Text>
+                        <View className="bg-white rounded-xl border border-gray-200 px-3 mb-5 shadow-sm">
                             {BUSINESS_RESULT_TYPES.map((item, index) => {
                                 const isSelected = filters.businessResultAccounting === item.key;
                                 return (
-                                    <TouchableOpacity key={item.label} onPress={() => handleBusinessResultSelect(item.key)} style={[styles.optionRow, index < BUSINESS_RESULT_TYPES.length - 1 && styles.optionBorder]}>
-                                        <Text type='regular14' style={[styles.optionText, isSelected && styles.optionSelectedText]}>{item.label}</Text>
+                                    <TouchableOpacity
+                                        key={item.label}
+                                        onPress={() => handleBusinessResultSelect(item.key)}
+                                        className={clsx(
+                                            "flex-row justify-between items-center py-3.5",
+                                            index < BUSINESS_RESULT_TYPES.length - 1 && "border-b border-gray-100"
+                                        )}
+                                    >
+                                        <Text type='regular14' className={clsx(
+                                            "text-gray-700 text-sm",
+                                            isSelected && "text-blue-600 font-medium"
+                                        )}>{item.label}</Text>
                                         {isSelected && <Ionicons name="checkmark-circle" size={20} color="#3B82F6" />}
                                     </TouchableOpacity>
                                 );
@@ -332,79 +384,94 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                         </View>
 
                         {/* Section: Người tạo */}
-                        <Text type='bold12' style={styles.sectionTitle}>Người tạo</Text>
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Người tạo</Text>
                         <TextField
                             placeholder="Nhập tên hoặc mã người tạo..."
                             value={filters.creatorSearchTerm || ''}
                             onChangeText={(text) => handleFilterChange('creatorSearchTerm', text)}
+                            containerClassName="mb-5"
                         />
 
                         {/* Section: Nhân viên */}
-                        <Text type='bold12' style={styles.sectionTitle}>Nhân viên</Text>
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Nhân viên</Text>
                         <TextField
                             placeholder="Nhập tên..."
                             value={filters.employeeSearchTerm || ''}
                             onChangeText={(text) => handleFilterChange('employeeSearchTerm', text)}
+                            containerClassName="mb-5"
                         />
 
                         {/* Section: Đối tượng nộp/nhận */}
-                        <Text type='bold12' style={styles.sectionTitle}>Đối tượng nộp/nhận</Text>
-                        <View style={styles.sectionContent}>
-                            <TouchableOpacity onPress={handlePartnerFilterModeChange} style={styles.partnerModeToggle}>
-                                <Text type='regular14' style={styles.optionText}>
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Đối tượng nộp/nhận</Text>
+                        <View className="bg-white rounded-xl border border-gray-200 px-3 mb-5 shadow-sm">
+                            <TouchableOpacity
+                                onPress={handlePartnerFilterModeChange}
+                                className="flex-row justify-between items-center py-2.5 mb-2"
+                            >
+                                <Text type='regular14' className="text-gray-700 text-sm">
                                     {filters.partnerFilterMode === 'all' ? 'Tất cả đối tượng' : 'Tìm đối tượng cụ thể'}
                                 </Text>
                                 <Ionicons name={filters.partnerFilterMode === 'all' ? "chevron-down" : "chevron-up"} size={18} color="#6B7280" />
                             </TouchableOpacity>
                             {filters.partnerFilterMode === 'specific' && (
-                                <View style={styles.partnerInputContainer}>
+                                <View className="pt-3 border-t border-gray-100">
                                     <TextField
                                         placeholder="Tên, mã người nộp/nhận" value={filters.partnerSearchTerm || ''}
                                         onChangeText={(text) => handleFilterChange('partnerSearchTerm', text)}
-                                        containerClassName="mb-2 border border-gray-300 rounded-md" // Ví dụ className trực tiếp
+                                        containerClassName="mb-2"
                                     />
                                     <TextField
                                         placeholder="Điện thoại" value={filters.partnerPhone || ''}
                                         onChangeText={(text) => handleFilterChange('partnerPhone', text)}
                                         keyboardType="phone-pad"
-                                        containerClassName="border border-gray-300 rounded-md"
                                     />
                                 </View>
                             )}
                         </View>
 
-                        {/* Section: Tính vào công nợ */}
-                        <Text type='bold12' style={styles.sectionTitle}>Tính vào công nợ</Text>
-                        <View style={styles.buttonGroup}>
+                        {/* Section: Tính vào công nợ (Cập nhật style) */}
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Tính vào công nợ</Text>
+                        <View className="flex-row gap-3 mb-5">
                             {INCLUDE_IN_DEBT_OPTIONS.map(item => {
                                 const isSelected = filters.includeInDebt === item.key;
-                                return (<TouchableOpacity key={item.label} onPress={() => handleIncludeInDebtToggle(item.key)} style={[styles.toggleButton, isSelected && styles.toggleButtonSelected]}>
-                                    <Text type='regular14' style={[styles.toggleButtonText, isSelected && styles.toggleButtonSelectedText]}>{item.label}</Text>
+                                return (<TouchableOpacity
+                                    key={item.label} onPress={() => handleIncludeInDebtToggle(item.key)}
+                                    className={clsx(
+                                        "flex-1 py-2.5 px-3 rounded-lg border bg-white items-center justify-center",
+                                        isSelected ? "border-blue-500 bg-blue-50" : "border-gray-300"
+                                    )}>
+                                    <Text type='regular14' className={clsx(
+                                        isSelected ? "text-blue-600 font-medium" : "text-gray-700",
+                                        "text-sm"
+                                    )}>{item.label}</Text>
                                 </TouchableOpacity>);
                             })}
                         </View>
 
                         {/* Section: Số bản ghi (TextField) */}
-                        <Text type='bold12' style={styles.sectionTitle}>Số bản ghi / trang</Text>
+                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Số bản ghi / trang</Text>
                         <TextField
                             value={filters.itemsPerPage?.toString() ?? ''}
                             onChangeText={handleItemsPerPageChange}
                             placeholder={`Mặc định: ${DEFAULT_ITEMS_PER_PAGE}`}
                             keyboardType="number-pad"
                             maxLength={3}
+                            containerClassName="mb-5"
                         />
 
                     </ScrollView>
 
-                    {/* Footer: Nút Hoàn tất */}
-                    <View style={styles.footer}>
-                        <TouchableOpacity onPress={handleApply} activeOpacity={0.8} style={styles.applyButton}>
-                            <Text type='bold16' style={styles.applyButtonText}>Hoàn tất</Text>
+                    <View className="p-4 border-t border-gray-200 bg-white">
+                        <TouchableOpacity
+                            onPress={handleApply}
+                            activeOpacity={0.8}
+                            className="bg-green-500 rounded-[10px] py-3.5 items-center shadow-md"
+                        >
+                            <Text type='bold16' className="text-white font-semibold text-base">Hoàn tất</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
 
-                {/* --- Date Time Picker Modal --- */}
                 <DateTimePickerModal
                     isVisible={isDatePickerVisible} mode="date"
                     onConfirm={handleDateConfirm} onCancel={hideDatePicker}
@@ -416,217 +483,3 @@ export const FilterModal: React.FC<FilterModalProps> = ({
         </Modal>
     );
 };
-
-// --- StyleSheet ---
-const styles = StyleSheet.create({
-    overlay: {
-        flex: 1,
-        justifyContent: 'flex-end',
-        backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    },
-    modalContainer: {
-        backgroundColor: '#F9FAFB',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        maxHeight: '90%',
-        overflow: 'hidden',
-    },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: '#E5E7EB',
-        backgroundColor: 'white',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-    },
-    headerButton: { padding: 6 },
-    resetText: {
-        color: '#3B82F6',
-        fontWeight: '600'
-    },
-    headerTitle: {
-        fontWeight: '600',
-        color: '#1F2937',
-        fontSize: 16
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingTop: 16,
-        paddingBottom: 20
-    },
-    sectionTitle: {
-        fontWeight: '600',
-        color: '#6B7280',
-        marginBottom: 8,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-        fontSize: 12
-    },
-    sectionContent: {
-        backgroundColor: 'white',
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-        paddingHorizontal: 12,
-        marginBottom: 20,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-        elevation: 1
-    },
-    optionRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 14
-    },
-    optionBorder: {
-        borderBottomWidth: 1,
-        borderBottomColor: '#F3F4F6'
-    },
-    optionText: {
-        color: '#374151',
-        fontSize: 14
-    },
-    optionSelectedText: {
-        color: '#2563EB',
-        fontWeight: '500'
-    },
-    radioRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 10
-    },
-    radioLabel: {
-        marginLeft: 12,
-        color: '#374151',
-        fontSize: 14
-    },
-    dateInputContainer: {
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        marginTop: 12,
-        paddingLeft: 28,
-        paddingBottom: 8
-    },
-    dateInputButton: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#D1D5DB',
-        borderRadius: 8,
-        paddingVertical: 10,
-        paddingHorizontal: 8,
-        backgroundColor: '#F9FAFB',
-        marginHorizontal: 4
-    },
-    dateInputText: {
-        marginLeft: 6,
-        color: '#4B5563',
-        fontSize: 13
-    },
-    buttonGroup: {
-        flexDirection: 'row',
-        gap: 12,
-        marginBottom: 20
-    },
-    toggleButton: {
-        flex: 1,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#D1D5DB',
-        backgroundColor: 'white',
-        alignItems: 'center',
-        justifyContent: 'center'
-    },
-    toggleButtonSelected: {
-        backgroundColor: '#DBEAFE',
-        borderColor: '#93C5FD'
-    },
-    toggleButtonText: {
-        color: '#374151',
-        fontSize: 14
-    },
-    toggleButtonSelectedText: {
-        color: '#1D4ED8',
-        fontWeight: '500'
-    },
-    selectPlaceholder: {
-        backgroundColor: 'white',
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-        paddingVertical: 14,
-        paddingHorizontal: 12,
-        marginBottom: 20,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-        elevation: 1
-    },
-    selectPlaceholderText: {
-        color: '#6B7280',
-        fontSize: 14
-    },
-    selectPlaceholderSelectedText: {
-        color: '#1F2937',
-        fontSize: 14
-    },
-    conditionalSectionHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 8
-    },
-    addButton: {
-        padding: 4
-    },
-    partnerModeToggle: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 10,
-        marginBottom: 8
-    },
-    partnerInputContainer: {
-        paddingTop: 12,
-        borderTopWidth: 1,
-        borderTopColor: '#F3F4F6'
-    },
-    footer: {
-        padding: 16,
-        borderTopWidth: 1,
-        borderTopColor: '#E5E7EB',
-        backgroundColor: 'white'
-    },
-    applyButton: {
-        backgroundColor: '#10B981',
-        borderRadius: 10,
-        paddingVertical: 14,
-        alignItems: 'center',
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3
-    },
-    applyButtonText: {
-        color: 'white',
-        fontWeight: '600',
-        fontSize: 16
-    },
-});
-

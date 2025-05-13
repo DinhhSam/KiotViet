@@ -183,3 +183,18 @@ export const filterUsers = async (
       };
     }
 };
+
+// Lấy tất cả người dùng theo branchId
+export const getUsersByBranchId = async (branchId: string): Promise<(User & { id: string })[] | AppError> => {
+  try {
+    const queryParams = [{ field: 'branch', operator: '==', value: branchId }];
+    const users = await queryCollection<User>(COLLECTIONS.USERS, queryParams);
+    return users.map(user => ({ ...user, id: user.username })); // Giả sử id là username
+  } catch (error) {
+    console.error('Error getting users by branchId:', error);
+    return {
+      success: false,
+      code: ErrorCode.UNKNOWN_ERROR,
+    };
+  }
+};

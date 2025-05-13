@@ -1,31 +1,29 @@
-// src/components/AddPartnerModal.tsx
 import React, { useState, useEffect } from 'react';
-import { TouchableOpacity, ScrollView, StyleSheet, Platform, Keyboard } from 'react-native';
-import { Ionicons, AntDesign, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Modal, Block, Text, Button, TextField } from '@components'; // Điều chỉnh đường dẫn nếu cần
-import { colors, spacing } from '@themes'; // Điều chỉnh đường dẫn nếu cần
+import { TouchableOpacity, ScrollView, StyleSheet, Keyboard } from 'react-native';
+import { Ionicons, Feather } from '@expo/vector-icons';
+import { Modal, Block, Text, TextField } from '@components';
+import { colors, spacing } from '@themes';
+import TransactionService from '../../../../firebase/service/transactionService';
+import { PersonSendOrReceive } from '../../../../firebase/types/transaction';
 
-export interface PartnerData {
-  name: string;
-  phone: string;
-  address: string;
-  area: string;
-  ward: string;
-  notes: string;
-}
 
 export interface AddPartnerModalProps {
   isVisible: boolean;
   onClose: () => void;
-  onSave: (partnerData: PartnerData) => void;
-  type: 'receipt' | 'payment'; // Để biết là "người nộp" hay "người nhận"
+  type: 'receipt' | 'payment';
+  branchId: string;
+  createdBy: string;
+  onPartnerAdded?: (person: PersonSendOrReceive) => void;
 }
 
 export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
   isVisible,
   onClose,
-  onSave,
   type,
+  branchId,
+  createdBy,
+  onPartnerAdded,
+
 }) => {
   const modalTitle = type === 'receipt' ? 'Thêm người nộp' : 'Thêm người nhận';
   const partnerLabel = type === 'receipt' ? 'Người nộp' : 'Người nhận';
@@ -34,9 +32,10 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
-  const [area, setArea] = useState(''); // Khu vực
-  const [ward, setWard] = useState('');   // Phường xã
-  const [notes, setNotes] = useState('');
+  const [region, setRegion] = useState('');
+  const [ward, setWard] = useState('');
+  const [note, setNote] = useState('');
+
 
   useEffect(() => {
     if (isVisible) {
@@ -44,26 +43,56 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
       setName('');
       setPhone('');
       setAddress('');
-      setArea('');
+      setRegion('');
       setWard('');
-      setNotes('');
+      setNote('');
     }
   }, [isVisible]);
 
-  const handleSavePartner = () => {
+  const handleSavePartner = async () => {
     if (name.trim() === '') {
       alert(`${partnerLabel} không được để trống.`);
       return;
     }
-    Keyboard.dismiss();
-    onSave({
+
+    const personData: PersonSendOrReceive = {
+      id: '', // ID sẽ được sinh tự động trong TransactionService
       name: name.trim(),
-      phone: phone.trim(),
-      address: address.trim(),
-      area: area.trim(),
-      ward: ward.trim(),
-      notes: notes.trim(),
-    });
+      type: type === 'receipt' ? 'PersonSend' : 'PersonReceive',
+      phone: phone.trim() || undefined,
+      address: address.trim() || undefined,
+      region: region.trim() || undefined,
+      ward: ward.trim() || undefined,
+      note: note.trim() || undefined,
+      createdAt: new Date(),
+      createdBy,
+    };
+
+    try {
+      // Lưu PersonSendOrReceive vào Firestore
+      const result = await TransactionService.addPersonSendOrReceive(branchId, personData, createdBy);
+      if (!result.success) {
+        alert(`Lỗi khi lưu ${partnerLabel}: ${result.code}`);
+        return;
+      }
+
+      // Tạo object PersonSendOrReceive với ID vừa sinh
+      const savedPerson: PersonSendOrReceive = {
+        ...personData,
+        id: result.personId,
+      };
+
+      // Trả dữ liệu về component cha
+      onPartnerAdded?.(savedPerson);
+
+      // Thông báo thành công
+      alert(`Đã thêm ${partnerLabel} với ID: ${result.personId}`);
+      Keyboard.dismiss();
+      onClose();
+    } catch (error) {
+      console.error('Lỗi khi lưu PersonSendOrReceive:', error);
+      alert('Đã xảy ra lỗi khi lưu, vui lòng thử lại!');
+    }
   };
 
   const handleClose = () => {
@@ -77,7 +106,6 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
       onBackdropPress={handleClose}
       position="top"
       containerStyle={styles.modalContainer}
-
     >
       <Block className="bg-white rounded-lg shadow-lg w-full max-w-md max-h-[90vh]">
         {/* Header */}
@@ -96,13 +124,15 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
         >
           {/* Người nộp/nhận */}
           <Block className="mb-4">
-            <Text type="regular14" className="text-gray-600 mb-1">{partnerLabel} <Text className="text-red-500">*</Text></Text>
+            <Text type="regular14" className="text-gray-600 mb-1">
+              {partnerLabel} <Text className="text-red-500">*</Text>
+            </Text>
             <TextField
               placeholder={partnerNamePlaceholder}
               value={name}
               onChangeText={setName}
               className="text-black py-2"
-              containerClassName="border-b border-green-500 h-10" // Viền xanh khi focus
+              containerClassName="border-b border-green-500 h-10"
               autoFocus
             />
           </Block>
@@ -137,12 +167,10 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
             <Text type="regular14" className="text-gray-600 mb-1">Khu vực</Text>
             <TextField
               placeholder="Nhập Tỉnh/TP - Quận/Huyện"
-              value={area}
-              onChangeText={setArea}
+              value={region}
+              onChangeText={setRegion}
               className="text-black py-2"
               containerClassName="border-b border-gray-200 h-10"
-              // Bỏ leftIcon nếu không muốn icon search ở đây
-              // leftIcon={<Ionicons name="search" size={20} color="#9CA3AF" style={{marginRight: spacing.xs}}/>}
             />
           </Block>
 
@@ -155,8 +183,6 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
               onChangeText={setWard}
               className="text-black py-2"
               containerClassName="border-b border-gray-200 h-10"
-              // Bỏ leftIcon nếu không muốn icon search ở đây
-              // leftIcon={<Ionicons name="search" size={20} color="#9CA3AF" style={{marginRight: spacing.xs}}/>}
             />
           </Block>
 
@@ -165,33 +191,45 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
             <Text type="regular14" className="text-gray-600 mb-1">Ghi chú</Text>
             <TextField
               placeholder="Nhập ghi chú..."
-              value={notes}
-              onChangeText={setNotes}
+              value={note}
+              onChangeText={setNote}
               multiline
-              numberOfLines={3} // Bạn có thể điều chỉnh số dòng
+              numberOfLines={3}
               containerClassName="border border-gray-300 rounded-md p-2 items-start"
-              className="text-black h-20" // Chiều cao cố định cho text area
+              className="text-black h-20"
               style={{ textAlignVertical: 'top' }}
-              leftIcon={<Feather name="edit-3" size={18} color={colors.black} style={{ marginTop: 8, marginRight: spacing.xs }} />}
+              leftIcon={
+                <Feather
+                  name="edit-3"
+                  size={18}
+                  color={colors.black}
+                  style={{ marginTop: 8, marginRight: spacing.xs }}
+                />
+              }
             />
           </Block>
         </ScrollView>
 
         {/* Footer Buttons */}
         <Block className="flex-col items-stretch gap-2 p-4 border-t border-gray-200">
-          <Button
-            title="Lưu"
-            onTap={handleSavePartner}
-            buttonClassName="bg-green-500"
-            textClassName="text-white"
-          />
-          <Button
-            title="Bỏ qua"
-            onTap={handleClose}
-            buttonClassName="bg-gray-500"
-            textClassName="text-white"
-            
-          />
+          <TouchableOpacity
+            onPress={handleSavePartner}
+            style={styles.button}
+            activeOpacity={0.7}
+          >
+            <Text type="regular16" className="text-white text-center">
+              Lưu
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleClose}
+            style={styles.cancelButton}
+            activeOpacity={0.7}
+          >
+            <Text type="regular16" className="text-white text-center">
+              Bỏ qua
+            </Text>
+          </TouchableOpacity>
         </Block>
       </Block>
     </Modal>
@@ -202,10 +240,22 @@ const styles = StyleSheet.create({
   modalContainer: {
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: spacing.iv, 
-    marginTop: 50
+    paddingHorizontal: spacing.iv,
+    marginTop: 50,
   },
   scrollContent: {
     padding: spacing.iv,
+  },
+  button: {
+    backgroundColor: colors.green[500],
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  cancelButton: {
+    backgroundColor: colors.gray[500],
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
   },
 });

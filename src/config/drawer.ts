@@ -33,34 +33,10 @@ export const rightDrawerMenuItems: RightDrawerItemConfig[] = [
     pressType: RightDrawerPressTypes.NAVIGATE_ACCOUNT,
   },
   {
-    key: 'storeSettings',
-    iconName: 'cog-outline',
-    title: 'Thiết lập cửa hàng',
-    pressType: RightDrawerPressTypes.NAVIGATE_STORE_SETTINGS,
-  },
-  {
-    key: 'printTemplates',
-    iconName: 'printer-outline',
-    title: 'Quản lý mẫu in',
-    pressType: RightDrawerPressTypes.NAVIGATE_PRINT_TEMPLATES,
-  },
-  {
-    key: 'userManagement',
-    iconName: 'account-multiple-outline',
-    title: 'Quản lý người dùng',
-    pressType: RightDrawerPressTypes.NAVIGATE_USER_MANAGEMENT,
-  },
-  {
     key: 'branchManagement',
     iconName: 'map-marker-outline',
     title: 'Quản lý chi nhánh',
     pressType: RightDrawerPressTypes.NAVIGATE_BRANCH_MANAGEMENT,
-  },
-  {
-    key: 'actionHistory',
-    iconName: 'history',
-    title: 'Lịch sử thao tác',
-    pressType: RightDrawerPressTypes.NAVIGATE_ACTION_HISTORY,
   },
   {
     key: 'logout',

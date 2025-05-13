@@ -4,18 +4,20 @@ import { TransactionType } from "firebase/enums/transaction";
 export interface SaleReport {
   transactionId: string;
   createdAt: Date;
-  quantity: number;
+  quantity: number; 
   revenue: number; // Doanh thu
   customerPayment: number; // Thu khách
   vat: number;
-  returnAmount: number; // Phiếu trả hàng
+  returnAmount: number; // Phis trả hàng
   netRevenue: number; // Thực thu
+  type: 'RETURN' | 'RECEIPT';
 }
 
 // Báo cáo thu chi
 export interface ReceiptPaymentReport {
-  receiptId: string;
-  source: string; // Nguồn nhập/nhận
+  transactionId: string;
+  source: string;
+  amount: number;
   type: TransactionType; // Thu/Chi
   createdAt: Date;
   voucherId?: string; // Mã chứng từ
@@ -77,11 +79,41 @@ export interface InventoryReport {
   exportQuantity: number; // Xuất
   closingStock: number; // Tồn cuối kỳ
 }
-export interface ReportFilters {
-  startDate: Date; // Ngày bắt đầu
-  endDate: Date; // Ngày kết thúc
-  branchId: string; // Chi nhánh
-  concern: ReportConcern; // Mối quan tâm
+export interface BaseReportFilters {
+  startDate: Date;
+  endDate: Date;
+  branchId: string;
+  concern: ReportConcern;
+}
+
+export interface SaleReportFilters extends BaseReportFilters {
+  customerName?: string; // Theo mã, tên, sđt
+  employeeId?: string; // Nhân viên
+  creatorId?: string; // Người tạo
+  paymentMethod?: string; // Phương thức thanh toán
+  salesMethod?: string; // Phương thức bán hàng
+}
+
+export interface ReceiptPaymentReportFilters extends BaseReportFilters {
+  employeeId?: string; // Nhân viên
+  creatorId?: string; // Người tạo
+  source?: string; // Nguồn tạo (Khách lẻ, Nhà cung cấp, v.v.)
+  paymentMethod?: string; // Phương thức thanh toán
+  transactionType?: TransactionType; // Loại thu chi (REVENUE hoặc EXPENSE)
+}
+
+export interface ProductReportFilters extends BaseReportFilters {
+  customerName?: string; // Theo mã, tên, sđt
+  productId?: string; // Hàng hóa
+  productName?: string;
+  categoryId?: string; // Loại hàng
+  groupId?: string; // Thuộc nhóm
+  employeeId?: string; // Nhân viên
+}
+
+export interface SummaryReportFilters extends BaseReportFilters {
+  employeeId?: string; // Nhân viên
+  creatorId?: string; // Người tạo
 }
 export enum ReportConcern {
   SALE = 'SALE', // Báo cáo bán hàng

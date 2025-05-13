@@ -5,14 +5,16 @@ import * as XLSX from 'xlsx';
 import RNFS from 'react-native-fs';
 import { Block, Text } from '@components';
 import Fontisto from '@expo/vector-icons/Fontisto';
+import { useAppSelector } from '@hooks';
+import CustomerService from '../../../../firebase/service/customerService';
+import { Customer, CustomerType, Sexual, CustomerStatus, CustomerUpdateOption } from '../../../../firebase/types/customer';
 
-// Component để nhập dữ liệu Excel vào ứng dụng
 const ImportExcel = ({ onImport, setCustomers, renderAsDropdownItem = false }: any) => {
+  const user = useAppSelector((state) => state.root.auth.user);
+  const branchId = user?.branch || 'branch10';
 
-  // Hàm xử lý nhập file Excel
   const handleImportExcel = async () => {
     try {
-      // Mở Document Picker để chọn file Excel
       const result = await DocumentPicker.getDocumentAsync({
         type: [
           'application/vnd.ms-excel',
@@ -21,82 +23,96 @@ const ImportExcel = ({ onImport, setCustomers, renderAsDropdownItem = false }: a
         copyToCacheDirectory: true,
       });
 
-      // Nếu người dùng hủy hoặc không chọn file
-      if (!result.assets || result.canceled) {
-        Alert.alert('Hủy', 'Bạn đã hủy chọn file.');
-        return;
-      }
+      if (!result.assets || result.canceled) return;
 
-      // Lấy URI của file được chọn
-      const file = result.assets[0];
-      const fileUri = file.uri;
-      console.log('File URI:', fileUri);
-
-      // Đọc nội dung file
-      let fileContent;
-      if (Platform.OS === 'android' || Platform.OS === 'ios') {
-        fileContent = await RNFS.readFile(fileUri, 'base64');
-      } else {
-        throw new Error('Nền tảng không được hỗ trợ để đọc file.');
-      }
-
-      // Đọc và xử lý file Excel
+      const fileUri = result.assets[0].uri;
+      const fileContent = await RNFS.readFile(fileUri, 'base64');
       const workbook = XLSX.read(fileContent, { type: 'base64' });
-      const sheetName = workbook.SheetNames[0]; // Lấy tên sheet đầu tiên
+      const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-      const jsonData = XLSX.utils.sheet_to_json(worksheet);
+      const rawData = XLSX.utils.sheet_to_json(worksheet);
 
-      console.log('Dữ liệu từ file Excel:', jsonData);
+      const customersToCreate = rawData.map((item: any): Customer => {
+        const gender = item.Gender === 'Nam' ? Sexual.MALE : Sexual.FEMALE;
+        return {
+          fullName: item.FullName?.trim() || 'Tên khách hàng chưa xác định',
+          branchId,
+          cardId: item.CardId || '',
+          taxCode: item.TaxCode || '',
+          avatar: item.Avatar || '',
+          phone: typeof item.Phone === 'string' ? item.Phone.split(',').map(p => p.trim()) : [],
+          email: item.Email || '',
+          facebook: item.Facebook || '',
+          dob: item.Dob ? new Date(item.Dob) : undefined,
+          gender,
+          address: {
+            street: item.Street || '',
+            ward: item.Ward || '',
+            district: item.District || '',
+            city: item.City || '',
+            country: item.Country || 'Vietnam',
+          },
+          customerSegment: {
+            type: CustomerType[item.CustomerType as keyof typeof CustomerType] || CustomerType.PERSONAL,
+            companyName: item.Company || '',
+          },
+          customerGroup: item.CustomerGroup ? {
+            id: item.CustomerGroup,
+            name: item.CustomerGroup,
+            discount: 0,
+            type: 'VND',
+            note: '',
+            setting: [],
+            customerUpdateOption: CustomerUpdateOption.AddToGroupByCondition,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: user?.username || 'system',
+            updatedBy: user?.username || 'system',
+            branchId,
+            isAuto: false,
+          } : undefined,
+          noted: item.Note || '',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: user?.username || 'system',
+          updatedBy: user?.username || 'system',
+          status: CustomerStatus[item.Status as keyof typeof CustomerStatus] || CustomerStatus.ACTIVE,
+          totalPurchases: item.TotalPurchases || 0,
+          debt: item.Debt || 0,
+        };
+      });
 
-      // Ánh xạ dữ liệu từ file vào khách hàng
-      const importedCustomers = jsonData.map((item) => ({
-        id: item.ID || `KH${Math.random().toString(36).substr(2, 9)}`,  // Đảm bảo mỗi khách hàng có id duy nhất
-        customerType: item.CustomerType || 'Cá nhân',  // Loại khách
-        branch: item.Branch || 'Chi nhánh Hà Nội',    // Chi nhánh
-        name: item.Name || 'Tên khách hàng',           // Tên khách hàng
-        phone: item.Phone || '',                       // Số điện thoại
-        address: item.Address || '',                   // Địa chỉ
-        area: item.Area || 'Khu vực 1',                // Khu vực
-        ward: item.Ward || '',                        // Phường/Xã
-        company: item.Company || '',                   // Công ty
-        taxCode: item.TaxCode || '',                   // Mã số thuế
-        identity: item.Identity || '',                 // Số CMND/CCCD
-        dob: item.Dob || '',                           // Ngày sinh
-        gender: item.Gender || 'Nam',                  // Giới tính
-        email: item.Email || '',                       // Email
-        facebook: item.Facebook || '',                 // Facebook
-        group: item.Group || 'Khách hàng mới',         // Nhóm khách hàng
-        note: item.Note || '',                         // Ghi chú
-        createdBy: item.CreatedBy || 'admin',          // Người tạo
-        createdAt: item.CreatedAt || new Date().toISOString(),  // Ngày tạo
-        lastTransaction: item.LastTransaction || '',   // Ngày giao dịch cuối
-        debt: item.Debt || 0,                          // Nợ cần thu
-        totalSales: item.TotalSales || 0,              // Tổng bán
-        totalNet: item.TotalNet || 0,                  // Tổng bán trừ trả hàng
-        status: item.Status || 'Đang hoạt động',       // Trạng thái
-      }));
+      const successfullyCreated: Customer[] = [];
 
-      console.log('Khách hàng đã ánh xạ:', importedCustomers.length);
+      for (const customer of customersToCreate) {
+        try {
+          const res = await CustomerService.createCustomer(customer);
+          if (res.success) {
+            console.log('✅ Đã tạo:', customer.fullName);
+            successfullyCreated.push(customer);
+          } else {
+            console.warn('⚠️ Không tạo được:', customer.fullName, res.code);
+          }
+        } catch (err: any) {
+          console.error('❌ Lỗi khi tạo:', customer.fullName, err.message);
+        }
+      }
 
-      // Cập nhật danh sách khách hàng
-      setCustomers((prevCustomers) => [...prevCustomers, ...importedCustomers]);  // Giữ lại dữ liệu cũ và thêm dữ liệu mới
-      Alert.alert('Thành công', `Đã nhập ${importedCustomers.length} khách hàng từ file Excel.`);
-      onImport();
-    } catch (error) {
-      console.error('Lỗi khi import file Excel:', error);
-      Alert.alert('Lỗi', `Không thể import file Excel: ${error.message}`);
+      setCustomers((prev: Customer[]) => [...prev, ...successfullyCreated]);
+      Alert.alert('✅ Thành công', `Đã tạo ${successfullyCreated.length} khách hàng mới.`);
+      onImport?.();
+    } catch (error: any) {
+      console.error('❌ Lỗi khi import file Excel:', error);
+      Alert.alert('Lỗi', error.message || 'Không thể xử lý file Excel');
     }
   };
 
-  // Nếu component này được render như một dropdown item
   if (renderAsDropdownItem) {
     return (
       <TouchableOpacity
         className="flex-row border-b border-gray-200 px-4 py-3"
         onPress={handleImportExcel}>
-        <Text className="mr-2 text-sm text-gray-800" type="regular14">
-          Import file
-        </Text>
+        <Text className="mr-2 text-sm text-gray-800" type="regular14">Import file</Text>
         <Fontisto name="import" size={18} color="black" />
       </TouchableOpacity>
     );
@@ -104,11 +120,8 @@ const ImportExcel = ({ onImport, setCustomers, renderAsDropdownItem = false }: a
 
   return (
     <Block className="mb-2">
-      {/* Nút bấm để thực hiện import file Excel */}
       <TouchableOpacity onPress={handleImportExcel} className="rounded bg-blue-500 px-4 py-2">
-        <Text type="bold12" className="text-white">
-          Import Excel
-        </Text>
+        <Text type="bold12" className="text-white">Import Excel</Text>
       </TouchableOpacity>
     </Block>
   );

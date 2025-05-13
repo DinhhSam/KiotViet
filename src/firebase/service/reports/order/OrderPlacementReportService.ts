@@ -5,7 +5,7 @@ import { DiscountType, Receipt, ReceiptItem } from 'firebase/types/receipt';
 import { OrderByProductReport, OrderListReport, OrderReportConcern, ReportFilters } from './type';
 
 class OrderReportService {
-  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | Date | string | undefined, docId: string): Date {
+  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | FirebaseFirestoreTypes.FieldValue| Date | string | undefined, docId: string): Date {
     let createdAt: Date;
     if (value instanceof Timestamp) {
       createdAt = value.toDate();
@@ -109,7 +109,8 @@ class OrderReportService {
 
     const filteredReceipts = this.applyItemFilters(receipts, filters);
 
-    const orderReports: OrderListReport[] = filteredReceipts.map(receipt => {
+    const orderReports: any = filteredReceipts.map(receipt => {
+      if (!receipt.id) return
       const createdAt = this.getValidDate(receipt.createdAt?.toString(), receipt.id);
 
       // Tính tổng số lượng và tổng tiền trước giảm giá
@@ -163,7 +164,7 @@ class OrderReportService {
     });
 
     // Không có salesChannelDetail trong dữ liệu, bỏ qua bộ lọc này
-    orderReports.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    orderReports.sort((a: any, b: any) => a.createdAt.getTime() - b.createdAt.getTime());
 
     return orderReports;
   }
@@ -194,7 +195,7 @@ class OrderReportService {
         if (!productMap[productId]) {
           productMap[productId] = {
             productId,
-            productName: 'Unknown', // Cần truy vấn thêm từ productId nếu có
+            productName: item.productName || 'Unknown', // Cần truy vấn thêm từ productId nếu có
             orderedQuantity: 0,
             listedValue: 0,
             orderedValue: 0,

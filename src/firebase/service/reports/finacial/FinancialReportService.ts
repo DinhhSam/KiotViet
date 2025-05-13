@@ -8,7 +8,7 @@ import { TransactionDTO, ExpenseType } from 'firebase/types/transaction';
 
 class FinancialReportService {
   // Chuyển đổi và chuẩn hóa ngày tháng
-  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | Date | string | undefined, docId: string): Date {
+  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | FirebaseFirestoreTypes.FieldValue | Date | string | undefined, docId: string): Date {
     let createdAt: Date;
     if (value instanceof Timestamp) {
       createdAt = value.toDate();
@@ -183,7 +183,9 @@ console.log('otherExpenseTypes', otherExpenseTypes);
       const receiptIds: string[] = [];
 
       for (const receipt of receipts) {
-        receiptIds.push(receipt.id);
+        if (receipt.id) {
+          receiptIds.push(receipt.id);
+        }
         salesRevenue += Math.max(0, receipt.paymentInfo.total || 0);
 
         // Tính chiết khấu thương mại
@@ -203,7 +205,7 @@ console.log('otherExpenseTypes', otherExpenseTypes);
         ...periodQueryParams,
         { field: 'status', operator: '==', value: 'returned' },
       ];
-      const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, returnQueryParams));
+      const returnsSnap = await getDocs(this.buildQuery(`receipts/${branchId}/returns`, returnQueryParams));
       for (const doc of returnsSnap.docs) {
         const returnData = doc.data() as Receipt;
         salesReturns += Math.max(0, returnData.paymentInfo.total || 0);

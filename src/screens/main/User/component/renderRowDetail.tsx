@@ -2,10 +2,17 @@ import React, { useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Block } from '@components';
 import CustomerInfoTab from './detail-tabs/CustomerInfoTab';
-import SaleHistoryTab from './detail-tabs/SaleHistoryTab';
+import SaleHistoryTab from './detail-tabs/SaleHistoryTab';  // Import đúng file
 import DebtTab from './detail-tabs/DebtTab';
 import DetailTab from './detail-tabs/DetailTab';
-export const CustomerDetail = ({ row }: { row: any }) => {
+
+type CustomerDetailProps = {
+  row: any;
+  onCustomerUpdated?: () => Promise<void>; 
+};
+
+export const CustomerDetail: React.FC<CustomerDetailProps> = ({ row, onCustomerUpdated }) => {
+
   const [tab, setTab] = useState<'info' | 'history' | 'debt' | 'detail'>('info');
 
   const tabOptions = [
@@ -33,8 +40,8 @@ export const CustomerDetail = ({ row }: { row: any }) => {
       </View>
 
       {/* Nội dung theo từng tab */}
-      {tab === 'info' && <CustomerInfoTab customer={row} />}
-      {tab === 'history' && <SaleHistoryTab customer={row} />}
+      {tab === 'info' && <CustomerInfoTab customer={row} onCustomerUpdated={onCustomerUpdated} />}
+      {tab === 'history' && <SaleHistoryTab customerId={row.id} />}  
       {tab === 'debt' && <DebtTab customer={row} />}
       {tab === 'detail' && <DetailTab customer={row} />}
     </Block>
