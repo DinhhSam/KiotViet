@@ -1,6 +1,6 @@
 import { collection, getDocs, query, where, FirebaseFirestoreTypes, FieldValue, Timestamp } from '@react-native-firebase/firestore';
 import { db } from 'firebase/config/firebase';
-import { SalesData, TopCustomer, TopProduct } from './type';
+import { ActivityLog, SalesData, TopCustomer, TopProduct } from './type';
 import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
 import { Product } from 'firebase/types';
 import { Customer } from 'firebase/types/customer';
@@ -33,6 +33,8 @@ class KiotVietService {
 
   // Lấy dữ liệu bán hàng theo ngày
   async getSalesData(startDate: Date, endDate: Date, branchId: string): Promise<SalesData[]> {
+    console.log('startDate', startDate, 'endDate', endDate, 'branchId', branchId);
+    
     const currentBranchId = branchId
     const queryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
@@ -72,31 +74,30 @@ class KiotVietService {
       if (receipt.status !== ReceiptStatus.PAID) continue;
       const dateStr = this.getValidDate(receipt.createdAt?.toString(), receipt.id ?? '').toISOString().split('T')[0];
       if (salesData[dateStr]) {
-        salesData[dateStr].grossSales += receipt.paymentInfo.total || 0;
+        salesData[dateStr].grossSales += Number(receipt.paymentInfo.total) || 0;
       }
     }
     for (const returnItem of returns) {
       if (returnItem.status !== ReceiptStatus.RETURNED) continue;
       const dateStr = this.getValidDate(returnItem.createdAt?.toString(), returnItem.id ?? '').toISOString().split('T')[0];
       if (salesData[dateStr]) {
-        salesData[dateStr].returns += returnItem.paymentInfo.total || 0;
+        salesData[dateStr].returns += Number(returnItem.paymentInfo.total) || 0;
       }
     }
 
     // Tính doanh thu thuần
     for (const dateStr in salesData) {
-      salesData[dateStr].netRevenue = salesData[dateStr].grossSales - salesData[dateStr].returns;
+      salesData[dateStr].netRevenue = Number(salesData[dateStr].grossSales) - Number(salesData[dateStr].returns);
     }
 
     return Object.values(salesData);
   }
 
   // Lấy dữ liệu doanh thu theo giờ (cho một ngày cụ thể)
-  async getHourlySales(date: string, branchId: string): Promise<number[]> {
-    const currentBranchId = branchId
-    const startDate = new Date(date);
-    const endDate = new Date(date);
-    endDate.setHours(23, 59, 59, 999);
+  async getHourlySales(startDate: Date, endDate: Date, branchId: string): Promise<number[]> {
+    const currentBranchId = branchId;
+
+    // Xác định khoảng thời gian
     const queryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
@@ -118,16 +119,27 @@ class KiotVietService {
       returns.push(data);
     }
 
+    // Khởi tạo mảng dữ liệu theo giờ (0-23) với giá trị ban đầu là 0
     const hourlyData: number[] = Array(24).fill(0);
+
+    // Tính tổng doanh thu theo giờ
     for (const receipt of receipts) {
       if (receipt.status !== ReceiptStatus.PAID) continue;
-      const hour = this.getValidDate(receipt.createdAt?.toString(), receipt.id ?? '').getHours();
-      hourlyData[hour] += receipt.paymentInfo.total || 0;
+      const createdAt = this.getValidDate(receipt.createdAt?.toString(), receipt.id ?? '');
+      if (createdAt >= startDate && createdAt <= endDate) {
+        const hour = createdAt.getHours();
+        hourlyData[hour] += Number(receipt.paymentInfo.total) || 0;
+      }
     }
+
+    // Trừ đi doanh thu từ trả hàng
     for (const returnItem of returns) {
       if (returnItem.status !== ReceiptStatus.RETURNED) continue;
-      const hour = this.getValidDate(returnItem.createdAt?.toString(), returnItem.id ?? '').getHours();
-      hourlyData[hour] -= returnItem.paymentInfo.total || 0;
+      const createdAt = this.getValidDate(returnItem.createdAt?.toString(), returnItem.id ?? '');
+      if (createdAt >= startDate && createdAt <= endDate) {
+        const hour = createdAt.getHours();
+        hourlyData[hour] -= Number(returnItem.paymentInfo.total) || 0;
+      }
     }
 
     return hourlyData;
@@ -160,12 +172,12 @@ class KiotVietService {
     for (const receipt of receipts) {
       if (receipt.status !== ReceiptStatus.PAID) continue;
       const day = this.getValidDate(receipt.createdAt?.toString(), receipt.id ?? '').getDay();
-      weeklyData[day] += receipt.paymentInfo.total || 0;
+      weeklyData[day] += Number(receipt.paymentInfo.total) || 0;
     }
     for (const returnItem of returns) {
       if (returnItem.status !== ReceiptStatus.RETURNED) continue;
       const day = this.getValidDate(returnItem.createdAt?.toString(), returnItem.id ?? '').getDay();
-      weeklyData[day] -= returnItem.paymentInfo.total || 0;
+      weeklyData[day] -= Number(returnItem.paymentInfo.total) || 0;
     }
 
     return weeklyData;
@@ -327,6 +339,147 @@ class KiotVietService {
 
     return topCustomers.sort((a, b) => b.purchaseAmount - a.purchaseAmount).slice(0, 10);
   }
+
+  // Lấy lịch sử hoạt động 
+async getActivityHistory(branchId: string, limit: number = 100): Promise<ActivityLog[]> {
+  const currentBranchId = branchId;
+  const endDate = new Date();
+  const startDate = new Date(endDate.getTime() - 24 * 60 * 60 * 1000);
+
+  const queryParams = [
+    { field: 'createdAt', operator: '>=', value: startDate },
+    { field: 'createdAt', operator: '<=', value: endDate },
+  ];
+
+  const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
+  const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
+  const inventorySnap = await getDocs(this.buildQuery(`inventoryTransactions/${currentBranchId}/transactions`, queryParams));
+  const transactionsSnap = await getDocs(this.buildQuery(`transactions/${currentBranchId}/transactions`, queryParams));
+
+  const activityLogs: ActivityLog[] = [];
+
+  // 1. Đơn bán
+  for (const doc of receiptsSnap.docs) {
+    const data = doc.data() as Receipt;
+    const timestamp = this.getValidDate(data.createdAt, doc.id);
+    const total = Number(data.paymentInfo.total) || 0;
+    const actor = data.createdBy || 'Ai đó';
+
+    activityLogs.push({
+      id: doc.id,
+      type: 'receipt',
+      description: `${actor} vừa bán hàng với giá trị ${total.toLocaleString('vi-VN')}₫`,
+      timestamp,
+      details: {
+        branchId: currentBranchId,
+        amount: total,
+        customerId: data.customerId || 'unknown',
+        customerName: data.customerId ? 'Khách hàng' : 'Khách vãng lai',
+        productIds: data.items.map(item => item.productId),
+        status: data.status,
+      },
+    });
+  }
+
+  // 2. Trả hàng
+  for (const doc of returnsSnap.docs) {
+    const data = doc.data() as Receipt;
+    const timestamp = this.getValidDate(data.createdAt, doc.id);
+    const total = Number(data.paymentInfo.total) || 0;
+    const actor = data.createdBy || 'Ai đó';
+
+    activityLogs.push({
+      id: doc.id,
+      type: 'return',
+      description: `${actor} vừa trả hàng với giá trị ${total.toLocaleString('vi-VN')}₫`,
+      timestamp,
+      details: {
+        branchId: currentBranchId,
+        amount: total,
+        customerId: data.customerId || 'unknown',
+        customerName: data.customerId ? 'Khách hàng' : 'Khách vãng lai',
+        productIds: data.items.map(item => item.productId),
+        status: data.status,
+      },
+    });
+  }
+
+  // 3. Giao dịch kho
+  for (const doc of inventorySnap.docs) {
+    const data = doc.data() as {
+      createdAt: any;
+      type: string;
+      totalValue?: number;
+      productIds?: string[];
+      createdBy?: string;
+    };
+
+    const timestamp = this.getValidDate(data.createdAt, doc.id);
+    const amount = Number(data.totalValue) || 0;
+    const count = data.productIds?.length || 0;
+    const actor = data.createdBy || 'Ai đó';
+
+    let action: string;
+    switch (data.type) {
+      case 'TRANSFER':
+        action = `chuyển kho ${count} sản phẩm`;
+        break;
+      case 'CHECK':
+        action = `kiểm kê ${count} sản phẩm`;
+        break;
+      case 'DESTROY':
+        action = `hủy hàng ${count} sản phẩm`;
+        break;
+      case 'EXPORT':
+        action = `xuất kho ${count} sản phẩm`;
+        break;
+      case 'IMPORT':
+        action = `nhập kho ${count} sản phẩm`;
+        break;
+      default:
+        action = `thực hiện giao dịch kho loại ${data.type}`;
+    }
+
+    activityLogs.push({
+      id: doc.id,
+      type: 'inventory',
+      description: `${actor} vừa ${action} với giá trị ${amount.toLocaleString('vi-VN')}₫`,
+      timestamp,
+      details: {
+        branchId: currentBranchId,
+        amount,
+        productIds: data.productIds || [],
+        transactionType: data.type,
+      },
+    });
+  }
+
+  // 4. Giao dịch tài chính
+  for (const doc of transactionsSnap.docs) {
+    const data = doc.data() as { createdAt: any; type: string; amount?: number; createdBy?: string };
+    const timestamp = this.getValidDate(data.createdAt, doc.id);
+    const amount = Number(data.amount) || 0;
+    const actor = data.createdBy || 'Ai đó';
+
+    activityLogs.push({
+      id: doc.id,
+      type: 'transaction',
+      description: `${actor} vừa thực hiện giao dịch tài chính (${data.type}) với giá trị ${amount.toLocaleString('vi-VN')}₫`,
+      timestamp,
+      details: {
+        branchId: currentBranchId,
+        amount,
+        transactionType: data.type,
+      },
+    });
+  }
+
+  return activityLogs
+    .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+    .slice(0, limit);
+}
+
+
 }
 
 export default new KiotVietService();
