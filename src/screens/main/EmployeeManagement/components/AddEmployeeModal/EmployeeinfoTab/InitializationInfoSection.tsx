@@ -31,13 +31,6 @@ export const InitializationInfoSection: React.FC<InitializationInfoSectionProps>
                         <AntDesign name="camerao" size={30} color="#9CA3AF" />
                     )}
                 </TouchableOpacity>
-                <Button
-                    mode="outlined"
-                    title="Chọn ảnh"
-                    onTap={handleChoosePhoto}
-                    buttonClassName="p-2 mt-2 border-gray-400 w-full h-9"
-                    textClassName="text-xs text-gray-700"
-                />
             </Block>
             <Block className="flex-1">
                 <Text type="semiBold16" className="mb-3 text-gray-700">
@@ -111,8 +104,6 @@ export const InitializationInfoSection: React.FC<InitializationInfoSectionProps>
     );
 };
 
-// Styles riêng cho Section này - Giữ lại các style dùng cho component RN gốc (TouchableOpacity, Image)
-// Hoặc các style phức tạp/không có trong Tailwind được dùng qua prop `style`
 const styles = StyleSheet.create({
     avatarPlaceholder: {
         width: 100,

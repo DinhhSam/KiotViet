@@ -43,15 +43,15 @@ export const EmployeeManagementScreen = () => {
 
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
-  const branchId = user?.branch || 'branch10'; // Fallback to 'branch10' if branch is undefined
-  const limitPerPage = 100;
+  const branchId = user?.branch || 'branch10'; 
+  const limitPerPage = 1000;
 
   // Hàm lấy danh sách nhân viên với filterEmployees
   const fetchEmployees = async (pageNum: number, lastDocParam?: any) => {
     setIsLoading(true);
     try {
       const filters: EmployeeFilter = {
-        status: true, // Chỉ lấy nhân viên đang hoạt động
+        status: true, 
       };
 
       const result = await EmployeeService.filterEmployees(branchId, filters, pageNum, limitPerPage, lastDocParam);
@@ -204,8 +204,8 @@ export const EmployeeManagementScreen = () => {
     setIsUploading(true);
     try {
       console.log('Saved employee:', employee);
-      setEmployeeData(prev => [employee, ...prev]); // Thêm vào đầu danh sách
-      await fetchEmployees(1); // Làm mới danh sách để đồng bộ
+      setEmployeeData(prev => [employee, ...prev]); 
+      await fetchEmployees(1);
       Alert.alert('Thành công', `Đã thêm nhân viên ${employee.name}`);
     } catch (error: any) {
       console.error('Error saving employee:', error);
@@ -307,6 +307,7 @@ export const EmployeeManagementScreen = () => {
             />
           </View>
         </ScrollView>
+        
       </Block>
       {isUploading && (
         <View style={styles.loadingOverlay}>

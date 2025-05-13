@@ -170,20 +170,26 @@ export const AddGenericItemModal: React.FC<AddGenericItemModalProps> = ({
 
                             {/* --- Action Buttons --- */}
                             <Block className="flex-row justify-end gap-x-3 pt-4 border-t border-gray-200">
-                                <Button
-                                    title="Bỏ qua"
-                                    onTap={handleInternalClose}
-                                    mode="outlined"
-                                    buttonClassName="px-4 py-2 bg-gray-100 border border-gray-300" // Style nút bỏ qua
-                                    textClassName="text-gray-700 font-medium"
-                                />
-                                <Button
-                                    title="Lưu"
-                                    onTap={handleSave}
-                                    mode="contained"
-                                    buttonClassName="px-5 py-2 bg-green-600 border border-green-600" // Style nút lưu
-                                    textClassName="text-white font-medium"
-                                />
+                                 <TouchableOpacity
+                                    onPress={handleInternalClose}
+                                    className="px-4 py-2 bg-gray-100 border border-gray-300 rounded" 
+                                    activeOpacity={0.7} 
+                                >
+                                    <Text type='bold12' className="text-gray-700 font-medium text-sm text-center">
+                                        Bỏ qua
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {/* Nút Lưu */}
+                                <TouchableOpacity
+                                    onPress={handleSave}
+                                    className="px-5 py-2 bg-green-600 border border-green-600 rounded" 
+                                    activeOpacity={0.7} 
+                                >
+                                    <Text type='bold12' className="text-white font-medium text-sm text-center" >
+                                        Lưu
+                                    </Text>
+                                </TouchableOpacity>
                             </Block>
                         </View>
                     </View>
