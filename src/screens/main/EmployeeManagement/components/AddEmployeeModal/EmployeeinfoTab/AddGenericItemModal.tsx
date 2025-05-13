@@ -7,11 +7,10 @@ import {
     Platform,
     KeyboardAvoidingView,
     ScrollView,
-    TouchableWithoutFeedback, // Thêm để đóng keyboard
-    Keyboard // Thêm để đóng keyboard
+    TouchableWithoutFeedback, 
+    Keyboard 
 } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
-// import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'; // Bỏ nếu không dùng icon nút
 import { Block, Text, TextField, Button } from '@components';
 
 // --- RadioButton Component (Giữ nguyên) ---
@@ -40,14 +39,14 @@ export interface GenericItemData {
 // --- Định nghĩa Props cho Modal chung ---
 interface AddGenericItemModalProps {
     visible: boolean;
-    itemType: 'position' | 'department'; // Prop mới để xác định loại item
+    itemType: 'position' | 'department'; 
     onClose: () => void;
-    onSave: (data: GenericItemData) => void; // Callback với dữ liệu chung
+    onSave: (data: GenericItemData) => void; 
 }
 
 export const AddGenericItemModal: React.FC<AddGenericItemModalProps> = ({
     visible,
-    itemType, // Nhận prop itemType
+    itemType, 
     onClose,
     onSave
 }) => {
@@ -62,14 +61,14 @@ export const AddGenericItemModal: React.FC<AddGenericItemModalProps> = ({
     const namePlaceholder = itemType === 'position' ? 'Nhập tên chức danh' : 'Nhập tên phòng ban';
     const validationMessage = `Vui lòng nhập ${itemType === 'position' ? 'Tên chức danh' : 'Tên phòng ban'}.`;
 
-    // Reset form khi modal hiển thị hoặc itemType thay đổi (phòng trường hợp dùng lại modal ngay)
+    // Reset form khi modal hiển thị hoặc itemType thay đổi
     useEffect(() => {
         if (visible) {
             setItemName('');
             setDescription('');
             setStatus('active');
         }
-    }, [visible, itemType]); // Thêm itemType vào dependency
+    }, [visible, itemType]); 
 
     const handleInternalClose = () => {
         Keyboard.dismiss();
@@ -80,7 +79,7 @@ export const AddGenericItemModal: React.FC<AddGenericItemModalProps> = ({
         Keyboard.dismiss();
         const trimmedName = itemName.trim();
         if (!trimmedName) {
-            alert(validationMessage); // Sử dụng thông báo động
+            alert(validationMessage); 
             return;
         }
 
@@ -90,7 +89,6 @@ export const AddGenericItemModal: React.FC<AddGenericItemModalProps> = ({
             status: status,
         };
         onSave(dataToSave);
-        // onClose(); // Nên để component cha gọi onClose sau khi xử lý onSave thành công
     };
 
     return (
@@ -107,12 +105,9 @@ export const AddGenericItemModal: React.FC<AddGenericItemModalProps> = ({
                 {/* Thêm TouchableWithoutFeedback để đóng bàn phím */}
                 <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
                     <View style={styles.modalOverlay}>
-                        {/* Dùng View thường thay vì ScrollView nếu nội dung luôn cố định và không dài */}
-                        {/* Nếu nội dung có thể dài (ví dụ mô tả dài), giữ ScrollView */}
                         <View style={styles.modalContainer}>
                              {/* --- Header --- */}
                             <Block className="flex-row justify-between items-center pb-3 border-b border-gray-200 mb-5">
-                                {/* Tiêu đề động */}
                                 <Text type="semiBold18" className="text-gray-800">
                                     {modalTitle}
                                 </Text>
@@ -124,21 +119,21 @@ export const AddGenericItemModal: React.FC<AddGenericItemModalProps> = ({
                             {/* --- Form Fields --- */}
                             <Block className="mb-4">
                                 <TextField
-                                    label={nameLabel} // Nhãn động
+                                    label={nameLabel}
                                     value={itemName}
-                                    onChangeText={setItemName} // Cập nhật state itemName
-                                    placeholder={namePlaceholder} // Placeholder động
+                                    onChangeText={setItemName} 
+                                    placeholder={namePlaceholder} 
                                     labelProps={{ className: "text-xs mb-1 text-gray-600" }}
-                                    containerClassName="border-b border-blue-500 px-0" // Ví dụ border xanh khi focus (cần logic focus)
+                                    containerClassName="border-b border-blue-500 px-0" 
                                     className="bg-transparent px-0 pb-1 text-sm text-gray-800"
                                     style={styles.inputStyle}
-                                    autoFocus={true} // Tự động focus vào trường tên khi mở modal
+                                    autoFocus={true} 
                                 />
                             </Block>
 
                             <Block className="mb-4">
                                 <TextField
-                                    label="Mô tả" // Mô tả giữ nguyên
+                                    label="Mô tả"
                                     value={description}
                                     onChangeText={setDescription}
                                     placeholder="Nhập mô tả (không bắt buộc)"
@@ -199,10 +194,10 @@ export const AddGenericItemModal: React.FC<AddGenericItemModalProps> = ({
     );
 };
 
-// --- StyleSheet (Giữ các style cần thiết) ---
+// --- StyleSheet ---
 const styles = StyleSheet.create({
      keyboardAvoidingView: {
-        flex: 1, // Quan trọng cho KAV
+        flex: 1, 
     },
     modalOverlay: {
         flex: 1,
@@ -210,7 +205,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    // Bỏ scrollViewContainer nếu không dùng ScrollView
     modalContainer: {
         width: Platform.OS === 'web' ? 500 : '90%',
         maxWidth: 500,
@@ -224,7 +218,7 @@ const styles = StyleSheet.create({
         elevation: 5,
     },
     closeButton: { padding: 5 },
-    inputStyle: { /* ... Giữ nguyên ... */
+    inputStyle: { 
         minHeight: 35,
         fontSize: 14,
         color: '#1F2937',
@@ -232,18 +226,17 @@ const styles = StyleSheet.create({
         paddingBottom: Platform.OS === 'android' ? 6 : 4,
         paddingTop: Platform.OS === 'android' ? 2 : 4,
     },
-    radioGroup: { /* ... Giữ nguyên ... */
+    radioGroup: { 
         flexDirection: 'row',
         alignItems: 'center',
         marginTop: 4,
     },
-    // --- Styles for RadioButton (Giữ nguyên) ---
-    radioButtonContainer: { /* ... */
+    radioButtonContainer: { 
         flexDirection: 'row',
         alignItems: 'center',
         marginRight: 24,
     },
-    radioButton: { /* ... */
+    radioButton: { 
         height: 20, width: 20, borderRadius: 10, borderWidth: 2, borderColor: '#6B7280',
         alignItems: 'center', justifyContent: 'center', marginRight: 8,
     },

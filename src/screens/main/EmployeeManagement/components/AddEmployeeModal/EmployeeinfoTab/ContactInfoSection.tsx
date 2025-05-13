@@ -1,7 +1,6 @@
 import React from 'react';
-import { StyleSheet } from 'react-native'; // Chỉ cần StyleSheet nếu còn dùng style object
+import { StyleSheet } from 'react-native'; 
 import { Block, Text, TextField } from '@components';
-// Đảm bảo đường dẫn đúng
 import { EmployeeFormData } from '@screens/main/EmployeeManagement/types/EmployeeTypes';
 
 interface ContactInfoSectionProps {
@@ -24,27 +23,26 @@ export const ContactInfoSection: React.FC<ContactInfoSectionProps> = ({
                 <Block className="flex-1">
                     <TextField
                         label="Địa Chỉ"
-                        value={formData.address || ''} // <<< SỬA Ở ĐÂY
+                        value={formData.address || ''} 
                         onChangeText={(text) => handleInputChange('address', text)}
                         placeholder="Nhập địa chỉ"
-                        // Sử dụng className nếu TextField hỗ trợ
                         labelProps={{ className: "text-xs mb-1 text-gray-600" }}
                         containerClassName="border-b border-gray-300 mb-4 px-0"
                         className="bg-transparent px-0 pb-1 text-sm text-gray-800"
-                        style={styles.textFieldMinHeight} // Dùng style object
+                        style={styles.textFieldMinHeight} 
                     />
                 </Block>
                 {/* Khu vực */}
                 <Block className="flex-1">
                      <TextField
                         label="Khu vực"
-                        value={formData.area || ''} // <<< SỬA Ở ĐÂY
+                        value={formData.area || ''} 
                         onChangeText={(text) => handleInputChange('area', text)}
                         placeholder="Nhập Tỉnh/TP - Quận/Huyện"
                         labelProps={{ className: "text-xs mb-1 text-gray-600" }}
                         containerClassName="border-b border-gray-300 mb-4 px-0"
                         className="bg-transparent px-0 pb-1 text-sm text-gray-800"
-                        style={styles.textFieldMinHeight} // Dùng style object
+                        style={styles.textFieldMinHeight} 
                     />
                 </Block>
             </Block>
@@ -55,27 +53,27 @@ export const ContactInfoSection: React.FC<ContactInfoSectionProps> = ({
                 <Block className="flex-1">
                     <TextField
                         label="Email"
-                        value={formData.email || ''} // <<< SỬA Ở ĐÂY
+                        value={formData.email || ''} 
                         onChangeText={(text) => handleInputChange('email', text)}
                         keyboardType="email-address"
                         placeholder="Nhập email"
                         labelProps={{ className: "text-xs mb-1 text-gray-600" }}
                         containerClassName="border-b border-gray-300 mb-4 px-0"
                         className="bg-transparent px-0 pb-1 text-sm text-gray-800"
-                        style={styles.textFieldMinHeight} // Dùng style object
+                        style={styles.textFieldMinHeight} 
                     />
                 </Block>
                 {/* Phường xã */}
                 <Block className="flex-1">
                     <TextField
                         label="Phường xã"
-                        value={formData.ward || ''} // <<< SỬA Ở ĐÂY
+                        value={formData.ward || ''} 
                         onChangeText={(text) => handleInputChange('ward', text)}
                         placeholder="Nhập Phường/Xã"
                         labelProps={{ className: "text-xs mb-1 text-gray-600" }}
                         containerClassName="border-b border-gray-300 mb-4 px-0"
                         className="bg-transparent px-0 pb-1 text-sm text-gray-800"
-                        style={styles.textFieldMinHeight} // Dùng style object
+                        style={styles.textFieldMinHeight} 
                     />
                 </Block>
             </Block>
@@ -84,26 +82,21 @@ export const ContactInfoSection: React.FC<ContactInfoSectionProps> = ({
             <Block className="mb-4">
                 <TextField
                     label="Facebook"
-                    value={formData.facebook || ''} // <<< SỬA Ở ĐÂY
+                    value={formData.facebook || ''} 
                     onChangeText={(text) => handleInputChange('facebook', text)}
                     placeholder="Nhập link facebook"
                     labelProps={{ className: "text-xs mb-1 text-gray-600" }}
-                    containerClassName="border-b border-gray-300 mb-4 px-0" // Đã bỏ mb-4 nếu không cần
+                    containerClassName="border-b border-gray-300 mb-4 px-0" 
                     className="bg-transparent px-0 pb-1 text-sm text-gray-800"
-                    style={styles.textFieldMinHeight} // Dùng style object
+                    style={styles.textFieldMinHeight} 
                 />
             </Block>
         </Block>
     );
 };
 
-// Styles riêng cho Section này - Chỉ giữ lại style object cần thiết
 const styles = StyleSheet.create({
      textFieldMinHeight: {
          minHeight: 35
      },
-    // Bỏ các style đã chuyển sang className
-    // labelStyle: "...",
-    // inputContainerStyle: "...",
-    // inputTextStyle: "...",
 });

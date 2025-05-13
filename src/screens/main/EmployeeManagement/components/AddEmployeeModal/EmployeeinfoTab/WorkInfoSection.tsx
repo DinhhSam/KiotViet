@@ -2,7 +2,6 @@ import React from 'react';
 import { TouchableOpacity, StyleSheet, View, Platform } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Block, Text, TextField } from '@components';
-// Đảm bảo đường dẫn đúng
 import { EmployeeFormData } from '@screens/main/EmployeeManagement/types/EmployeeTypes';
 
 interface WorkInfoSectionProps {
@@ -14,7 +13,7 @@ interface WorkInfoSectionProps {
     onOpenLoginAccountModal: () => void;
 }
 
-// Helper function to format date (Giữ nguyên)
+// Helper function to format date
 const formatDateForDisplay = (dateString: string | undefined | null) => {
     if (!dateString) return 'Chọn ngày';
     try {
@@ -45,7 +44,7 @@ export const WorkInfoSection: React.FC<WorkInfoSectionProps> = ({
 
             {/* Hàng 1 */}
             <Block className="flex-row gap-4 mb-4">
-                {/* Ngày bắt đầu làm việc (DatePicker, không cần sửa value) */}
+                {/* Ngày bắt đầu làm việc  */}
                 <Block className="flex-1">
                     <Text type="medium14" className="text-xs mb-1 text-gray-600"> 
                         Ngày bắt đầu làm việc
@@ -67,13 +66,12 @@ export const WorkInfoSection: React.FC<WorkInfoSectionProps> = ({
                     <Block className="flex-row items-end">
                         <Block className="flex-1 mr-2">
                             <TextField
-                                value={formData.department || ''} // <<< SỬA Ở ĐÂY
+                                value={formData.department || ''} 
                                 onChangeText={(text) => handleInputChange('department', text)}
                                 placeholder="Nhập phòng ban"
-                                // Sử dụng className cho styling nếu TextField hỗ trợ
-                                containerClassName="border-b border-gray-300 px-0" // Bỏ mb-4 nếu không cần, bỏ border-0, rounded-none
+                                containerClassName="border-b border-gray-300 px-0" 
                                 className="bg-transparent px-0 pb-1 text-sm text-gray-800"
-                                style={styles.textFieldMinHeight} // Dùng style object cho minHeight
+                                style={styles.textFieldMinHeight} 
                             />
                         </Block>
                         <TouchableOpacity onPress={onOpenDepartmentModal} style={[styles.iconWrapper, styles.plusIconAdjust]}>
@@ -93,7 +91,7 @@ export const WorkInfoSection: React.FC<WorkInfoSectionProps> = ({
                      <Block className="flex-row items-end">
                         <Block className="flex-1 mr-2">
                             <TextField
-                                value={formData.position || ''} // <<< SỬA Ở ĐÂY
+                                value={formData.position || ''} 
                                 onChangeText={(text) => handleInputChange('position', text)}
                                 placeholder="Nhập chức danh"
                                 containerClassName="border-b border-gray-300 px-0"
@@ -114,7 +112,7 @@ export const WorkInfoSection: React.FC<WorkInfoSectionProps> = ({
                     <Block className="flex-row items-end">
                          <Block className="flex-1 mr-2">
                             <TextField
-                                value={formData.loginAccount || ''} // <<< SỬA Ở ĐÂY
+                                value={formData.loginAccount || ''}
                                 onChangeText={(text) => handleInputChange('loginAccount', text)}
                                 placeholder="Nhập tài khoản"
                                 containerClassName="border-b border-gray-300 px-0"
@@ -133,33 +131,29 @@ export const WorkInfoSection: React.FC<WorkInfoSectionProps> = ({
             <Block className="mb-4">
                 <TextField
                     label="Ghi chú"
-                    value={formData.note || ''} // <<< SỬA Ở ĐÂY (An toàn)
+                    value={formData.note || ''} 
                     onChangeText={(text) => handleInputChange('note', text)}
                     multiline
                     placeholder="Nhập ghi chú..."
-                    labelProps={{ className: "text-xs mb-1 text-gray-600" }} // Dùng className cho label
-                    containerClassName="border-b border-gray-300 px-0" // Style cho container
-                    className="bg-transparent px-0 pb-1 text-sm text-gray-800" // Style cho input
-                    style={styles.textAreaStyle} // Dùng style object riêng cho textarea
+                    labelProps={{ className: "text-xs mb-1 text-gray-600" }} 
+                    containerClassName="border-b border-gray-300 px-0" 
+                    className="bg-transparent px-0 pb-1 text-sm text-gray-800" 
+                    style={styles.textAreaStyle} 
                 />
             </Block>
         </Block>
     );
 };
 
-// Styles riêng cho Section này - Chỉ giữ lại các style object cần thiết
 const styles = StyleSheet.create({
      textFieldMinHeight: {
          minHeight: 35
      },
-     textAreaStyle: { // Style riêng cho multiline input
+     textAreaStyle: {
          minHeight: 60,
-         textAlignVertical: 'top', // Căn text lên trên trong Android
-         // Thêm các style khác nếu cần, ví dụ:
-         // paddingTop: 8,
-         // paddingBottom: 8,
+         textAlignVertical: 'top', 
      },
-     lineInputContainer: { // Style cho DatePicker Touchable
+     lineInputContainer: { 
         height: 40,
         borderBottomWidth: 1,
         borderColor: '#D1D5DB',
@@ -168,20 +162,14 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
-    // dropdownPlaceholderView: {}, // Bỏ nếu không dùng
      iconWrapper: {
         padding: 4,
         justifyContent: 'center',
         alignItems: 'center',
     },
     plusIconAdjust: {
-        height: 40, // Căn chỉnh icon '+'
-        justifyContent: 'flex-end', // Đẩy icon xuống dưới cùng của không gian
-        paddingBottom: 8, // Điều chỉnh thêm nếu cần để thẳng hàng với gạch chân input
+        height: 40, 
+        justifyContent: 'flex-end', 
+        paddingBottom: 8,
     },
-    // Bỏ các style đã chuyển sang className
-    // labelStyle: "...",
-    // inputContainerStyle: "...",
-    // inputContainerStyleNoMargin: "...",
-    // inputTextStyle: "...",
 });

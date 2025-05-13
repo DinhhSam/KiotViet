@@ -142,10 +142,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.iv, 
-<<<<<<< HEAD
-    marginTop: 80
-=======
     marginTop: 50
->>>>>>> main
   },
 });

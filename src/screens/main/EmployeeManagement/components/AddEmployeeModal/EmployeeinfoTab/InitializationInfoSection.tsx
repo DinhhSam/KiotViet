@@ -43,12 +43,10 @@ export const InitializationInfoSection: React.FC<InitializationInfoSectionProps>
                     value={formData.employeeCode}
                     onChangeText={(text) => handleInputChange('employeeCode', text)}
                     placeholder="Nhập mã hoặc bỏ trống"
-                    // Truyền trực tiếp chuỗi className
                     labelProps={{ className: "text-xs mb-1 text-gray-600" }}
-                    containerClassName="border-b border-gray-300 mb-4 px-0" // Bỏ border-0, rounded-none nếu không cần
-                    className="bg-transparent px-0 pb-1 text-sm text-gray-800" // className cho input bên trong
-                    // Vẫn có thể dùng prop `style` cho các style RN không có trong Tailwind hoặc để override
-                    style={styles.textFieldMinHeight} // Đổi tên style để rõ ràng hơn
+                    containerClassName="border-b border-gray-300 mb-4 px-0" 
+                    className="bg-transparent px-0 pb-1 text-sm text-gray-800"
+                    style={styles.textFieldMinHeight} 
                 />
 
                 {/* Số điện thoại */}
@@ -95,7 +93,7 @@ export const InitializationInfoSection: React.FC<InitializationInfoSectionProps>
                     onChangeText={(text) => handleInputChange('workingBranches', text)}
                     placeholder="Nhập chi nhánh làm việc"
                     labelProps={{ className: "text-xs mb-1 text-gray-600" }}
-                    containerClassName="border-b border-gray-300 mb-4 px-0" // Giữ mb-4 nếu đây không phải là field cuối cùng
+                    containerClassName="border-b border-gray-300 mb-4 px-0" 
                     className="bg-transparent px-0 pb-1 text-sm text-gray-800"
                     style={styles.textFieldMinHeight}
                 />
@@ -122,9 +120,7 @@ const styles = StyleSheet.create({
         height: '100%',
         borderRadius: 8,
     },
-    // Style này vẫn dùng cho prop `style` của TextField (nếu cần)
     textFieldMinHeight: {
         minHeight: 35,
     },
-    // Đã loại bỏ labelStyle, inputContainerStyle, inputTextStyle vì dùng className
 });

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, View, Platform } from 'react-native';
+import { ScrollView, StyleSheet, View, Platform, Alert } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useAppSelector } from '@hooks';
 import { Block } from '@components';
@@ -7,6 +7,8 @@ import { EmployeeFormData } from '@screens/main/EmployeeManagement/types/Employe
 import { AddGenericItemModal, GenericItemData } from './AddGenericItemModal';
 import { AddUserModal, UserFormData } from './AddUserModal';
 import EmployeeService from 'firebase/service/employeeService';
+import { createUser } from 'firebase/service/userService'; 
+import { User } from 'firebase/types/user'; 
 import { InitializationInfoSection } from './InitializationInfoSection';
 import { WorkInfoSection } from './WorkInfoSection';
 import { PersonalInfoSection } from './PersonalInfoSection';
@@ -27,6 +29,13 @@ interface Department {
   description: string;
   status: 'active' | 'inactive';
   updatedBy?: string;
+}
+
+// Định nghĩa kiểu Position 
+interface Position {
+  name: string;
+  description: string;
+  status: 'active' | 'inactive';
 }
 
 interface EmployeeInfoTabProps {
@@ -81,7 +90,7 @@ export const EmployeeInfoTab: React.FC<EmployeeInfoTabProps> = ({
     }
   };
 
-  // Hàm xử lý Modal Chung (Position/Department)
+  // Hàm xử lý Modal Chung
   const handleOpenModal = (type: 'position' | 'department') => {
     setModalItemType(type);
   };
@@ -93,31 +102,44 @@ export const EmployeeInfoTab: React.FC<EmployeeInfoTabProps> = ({
   const handleSaveItem = async (data: GenericItemData) => {
     console.log(`Đang lưu ${modalItemType}:`, data);
     try {
+      if (!branchId) {
+        Alert.alert('Lỗi', 'Không tìm thấy ID chi nhánh. Vui lòng đăng nhập lại.');
+        return;
+      }
+
       if (modalItemType === 'position') {
-        handleInputChange('position', data.name || '');
-      } else if (modalItemType === 'department') {
-        if (!branchId) {
-          alert('Không tìm thấy ID chi nhánh. Vui lòng đăng nhập lại.');
-          return;
+        const position: Position = {
+          name: data.name,
+          description: data.description,
+          status: data.status,
+        };
+        const result = await EmployeeService.addPosition(branchId, position);
+        if (result.success) {
+          handleInputChange('position', data.name);
+          Alert.alert('Thành công', `Thêm chức danh ${data.name} thành công với ID: ${result.positionId}`);
+          handleCloseModal();
+        } else {
+          Alert.alert('Lỗi', 'Thêm chức danh thất bại. Vui lòng thử lại.');
         }
+      } else if (modalItemType === 'department') {
         const department: Department = {
           name: data.name,
           description: data.description,
           status: data.status,
-          updatedBy, // Bỏ nếu Department không hỗ trợ
+          updatedBy,
         };
         const result = await EmployeeService.addDepartment(branchId, department);
         if (result.success) {
-          handleInputChange('department', data.name || '');
-          alert(`Thêm phòng ban thành công với ID: ${result.departmentId}`);
+          handleInputChange('department', data.name);
+          Alert.alert('Thành công', `Thêm phòng ban thành công với ID: ${result.departmentId}`);
+          handleCloseModal();
         } else {
-          alert('Thêm phòng ban thất bại. Vui lòng thử lại.');
+          Alert.alert('Lỗi', 'Thêm phòng ban thất bại. Vui lòng thử lại.');
         }
       }
-      handleCloseModal();
     } catch (error) {
       console.error('Lỗi khi lưu item:', error);
-      alert('Đã xảy ra lỗi không mong muốn.');
+      Alert.alert('Lỗi', 'Đã xảy ra lỗi không mong muốn.');
     }
   };
 
@@ -130,10 +152,47 @@ export const EmployeeInfoTab: React.FC<EmployeeInfoTabProps> = ({
     setIsUserModalVisible(false);
   };
 
-  const handleSaveUser = (userData: SavedUserData) => {
+  const handleSaveUser = async (userData: SavedUserData) => {
     console.log('Đang lưu người dùng mới:', userData);
-    handleInputChange('loginAccount', userData.username || '');
-    handleCloseUserModal();
+    try {
+      if (!branchId) {
+        Alert.alert('Lỗi', 'Không tìm thấy ID chi nhánh. Vui lòng đăng nhập lại.');
+        return;
+      }
+
+      // Tạo đối tượng User cho createUser
+      const newUser: User = {
+        username: userData.username,
+        password: userData.password,
+        fullName: userData.fullName,
+        branch: userData.branch || branchId, 
+        role: userData.roleName, 
+        status: 'active', 
+        phoneNumber: userData.phoneNumber,
+        email: userData.email,
+        address: userData.address,
+      };
+
+      // Gọi createUser
+      const result = await createUser(newUser);
+      if (result.success) {
+        Alert.alert('Thành công', `Người dùng ${userData.fullName} đã được tạo!`);
+        handleInputChange('loginAccount', userData.username || ''); 
+        handleCloseUserModal(); 
+      } else {
+        // Xử lý lỗi cụ thể từ createUser
+        let errorMessage = 'Không thể tạo người dùng.';
+        if (result.code === 'USER_NAME_EXISTED') {
+          errorMessage = 'Tên đăng nhập đã tồn tại.';
+        } else if (result.code === 'BRANCH_NOT_EXIST') {
+          errorMessage = 'Chi nhánh không tồn tại.';
+        }
+        Alert.alert('Lỗi', errorMessage);
+      }
+    } catch (error) {
+      console.error('Lỗi khi tạo người dùng:', error);
+      Alert.alert('Lỗi', 'Đã xảy ra lỗi không mong muốn.');
+    }
   };
 
   // Render giao diện

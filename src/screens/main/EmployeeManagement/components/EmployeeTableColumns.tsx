@@ -1,18 +1,16 @@
 import React from 'react';
 import { Block, CheckBox, Image, Text } from '@components';
 
-
 export type Column = {
   key: string;
   title: string | React.ReactNode;
   render?: (val: any, row?: any) => React.ReactNode;
-  width?: number; 
+  width?: number;
 };
-
 
 export const EmployeeColumnKeys = {
   CHECKBOX: 'checkbox',
-  AVATAR: 'avatar', 
+  AVATAR: 'avatar',
   EMPLOYEE_CODE: 'employeeCode',
   TIMEKEEPING_CODE: 'timekeepingCode',
   FULL_NAME: 'fullName',
@@ -36,11 +34,9 @@ export const EmployeeColumnKeys = {
 
 export type EmployeeColumnKey = typeof EmployeeColumnKeys[keyof typeof EmployeeColumnKeys];
 
-
 export interface FullEmployeeColumn extends Column {
   isDefaultVisible: boolean;
 }
-
 
 export const ALL_EMPLOYEE_COLUMNS_DEFINITION: FullEmployeeColumn[] = [
   {
@@ -52,26 +48,39 @@ export const ALL_EMPLOYEE_COLUMNS_DEFINITION: FullEmployeeColumn[] = [
   {
     key: EmployeeColumnKeys.AVATAR,
     title: 'Ảnh',
-    render: (_, row) => (
-      <Block className="flex-1 justify-center items-center h-full">
-        <Image
-          source={{ uri: row?.avatarUrl || 'https://via.placeholder.com/40' }}
-          className="w-8 h-8 rounded-full bg-gray-200" 
-          resizeMode="cover"
-        />
-      </Block>
-    ),
+    render: (_, row) => {
+      if (row?.avatarUrl && typeof row.avatarUrl === 'string' && row.avatarUrl.startsWith('http')) {
+        return (
+          <Block className="flex-1 justify-center items-center h-full">
+            <Image
+              source={{ uri: row.avatarUrl }}
+              className="w-8 h-8 rounded-full bg-gray-200"
+              resizeMode="cover"
+            />
+          </Block>
+        );
+      }
+      return (
+        <Block className="flex-1 justify-center items-center h-full">
+          <Image
+            source={require('../../../../../assets/icon.png')} 
+            className="w-8 h-8 rounded-full bg-gray-200"
+            resizeMode="cover"
+          />
+        </Block>
+      );
+    },
     isDefaultVisible: true,
-    width: 10, 
+    width: 10,
   },
   {
     key: EmployeeColumnKeys.FULL_NAME,
     title: 'Tên nhân viên',
-    render: (name) => ( 
+    render: (name) => (
       <Text type="medium14" className="flex-shrink" numberOfLines={2}>{name}</Text>
     ),
     isDefaultVisible: true,
-    width: 180, 
+    width: 180,
   },
   {
     key: EmployeeColumnKeys.EMPLOYEE_CODE,
@@ -183,4 +192,3 @@ export const ALL_EMPLOYEE_COLUMNS_DEFINITION: FullEmployeeColumn[] = [
     width: 150,
   },
 ];
-

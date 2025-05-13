@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { TouchableOpacity, View, Alert, Linking, StyleSheet } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import * as ImagePicker from 'expo-image-picker';
-import { Modal, Block, Text, Button } from '@components';
+import { Modal, Block, Text } from '@components';
 import { EmployeeFormData } from '../../types/EmployeeTypes';
 import { EmployeeInfoTab } from './EmployeeinfoTab';
 import EmployeeService from 'firebase/service/employeeService';
@@ -57,17 +57,31 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
   const updatedBy = user?.id || user?.name || 'admin';
 
   useEffect(() => {
-    if (isVisible && !initialData) {
-      console.log('Resetting formData for new employee');
-      setFormData(defaultFormData);
+    if (isVisible) {
+      console.log('Modal opened, resetting formData');
+      if (!initialData) {
+        console.log('No initialData, resetting to defaultFormData');
+        setFormData(defaultFormData);
+        // Tạo mã nhân viên tự động khi mở modal cho nhân viên mới
+        if (branchId) {
+          EmployeeService.generateEmployeeCode(branchId).then((code) => {
+            setFormData((prev) => ({ ...prev, employeeCode: code }));
+          }).catch((error) => {
+            console.error('Error generating employee code:', error);
+            Alert.alert('Lỗi', 'Không thể tạo mã nhân viên tự động.');
+          });
+        }
+      } else {
+        console.log('Using initialData:', initialData);
+        setFormData({ ...initialData, avatarUri: initialData.avatarUri || null });
+      }
     }
-  }, [isVisible, initialData]);
+  }, [isVisible, initialData, branchId]);
 
   useEffect(() => {
-    if (initialData) {
+    if (initialData && JSON.stringify(initialData) !== JSON.stringify(formData)) {
       console.log('Updating formData with initialData:', initialData);
-      const cleanedInitialData = { ...initialData };
-      setFormData(cleanedInitialData);
+      setFormData({ ...initialData, avatarUri: initialData.avatarUri || null });
     }
   }, [initialData]);
 
@@ -90,7 +104,6 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       return;
     }
     const pickerResult = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.7,
@@ -103,24 +116,31 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
   };
 
   const uploadAvatar = async (avatarUri: string): Promise<string> => {
-    if (!avatarUri || (!avatarUri.startsWith('file://') && !avatarUri.startsWith('content://'))) {
-      return avatarUri; // Không cần tải lên nếu đây không phải ảnh local.
+    if (!avatarUri) {
+      console.log('No avatarUri provided');
+      return '';
+    }
+    if (!avatarUri.startsWith('file://') && !avatarUri.startsWith('content://')) {
+      console.log('Non-local URI, returning as-is:', avatarUri);
+      return avatarUri;
     }
 
     try {
       console.log('Uploading avatar to Cloudinary:', avatarUri);
       const avatarUrl = await EmployeeService.uploadFileToCloudinary(avatarUri);
-
       if (!avatarUrl || !avatarUrl.startsWith('http')) {
         throw new Error('Invalid avatar URL returned from Cloudinary');
       }
-
       console.log('Avatar uploaded successfully:', avatarUrl);
       return avatarUrl;
     } catch (error: any) {
-      console.error('Failed to upload avatar:', error);
+      console.error('Failed to upload avatar:', {
+        message: error.message,
+        stack: error.stack,
+        response: error.response?.data ? JSON.stringify(error.response.data) : 'No response',
+      });
       Alert.alert('Lỗi Upload Ảnh', 'Không thể tải lên ảnh đại diện, nhưng thông tin nhân viên vẫn sẽ được lưu.');
-      return '';  // trả về giá trị mặc định nếu lỗi
+      return '';
     }
   };
 
@@ -149,9 +169,18 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       }
 
       const isNew = !initialData?.employeeCode;
+      console.log('Is new employee:', isNew, 'Employee code:', initialData?.employeeCode);
+
+      let employeeCode = formData.employeeCode;
+      if (isNew && !employeeCode) {
+        // Tạo mã nhân viên tự động nếu chưa có
+        employeeCode = await EmployeeService.generateEmployeeCode(branchId);
+        console.log('Generated employee code:', employeeCode);
+        setFormData((prev) => ({ ...prev, employeeCode }));
+      }
 
       const employeeData: Employee = {
-        id: formData.employeeCode || '',
+        id: employeeCode || '',
         name: formData.fullName,
         phone: formData.phoneNumber,
         email: formData.email || '',
@@ -172,30 +201,26 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
         branchId,
       };
 
-      // Xử lý upload ảnh
       let finalAvatarUrl = employeeData.avatarUrl;
       if (formData.avatarUri && formData.avatarUri !== initialData?.avatarUrl) {
-        try {
-          console.log('Uploading avatar:', formData.avatarUri);
-          finalAvatarUrl = await uploadAvatar(formData.avatarUri);
-        } catch (error: any) {
-          console.error('Avatar upload failed:', error);
-          Alert.alert('Lỗi Upload Ảnh', 'Không thể tải lên ảnh đại diện, nhưng thông tin nhân viên vẫn sẽ được lưu.');
-          finalAvatarUrl = initialData?.avatarUrl || '';
-        }
+        console.log('Processing avatar upload for URI:', formData.avatarUri);
+        finalAvatarUrl = await uploadAvatar(formData.avatarUri);
+        console.log('Final avatar URL:', finalAvatarUrl);
+      } else {
+        console.log('No new avatar to upload, using default:', finalAvatarUrl);
       }
-      employeeData.avatarUrl = finalAvatarUrl; // Cập nhật avatarUrl cuối cùng
+      employeeData.avatarUrl = finalAvatarUrl;
 
-      // Lưu nhân viên
-      let savedEmployeeId = formData.employeeCode;
+      let savedEmployeeId = employeeCode;
 
       if (isNew) {
-        const result = await EmployeeService.createEmployeeOnFirestore(employeeData);
-        if (result && typeof result === 'object' && 'success' in result && result.success) {
+        console.log('Creating new employee:', employeeData);
+        const result = await EmployeeService.createEmployeeOnFirestore(employeeData, formData.avatarUri);
+        if (result && 'success' in result && result.success) {
           savedEmployeeId = result.employeeId;
         } else {
           let errorMessage = 'Không thể thêm nhân viên. Vui lòng kiểm tra lại dữ liệu.';
-          if (result && typeof result === 'object' && 'code' in result) {
+          if (result && 'code' in result) {
             switch (result.code) {
               case ErrorCode.MISSING_REQUIRED_FIELD:
                 errorMessage = 'Thiếu các trường bắt buộc (tên, chi nhánh trả lương, chi nhánh làm việc).';
@@ -215,51 +240,34 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
           return;
         }
       } else {
-        if (!formData.employeeCode) {
+        if (!employeeCode) {
           Alert.alert('Lỗi', 'Không tìm thấy mã nhân viên để cập nhật.');
           return;
         }
-        try {
-          await EmployeeService.updateEmployeeOnFirestore(
-            formData.employeeCode,
-            employeeData,
-            updatedBy,
-            branchId
-          );
-        } catch (updateError: any) {
-          let errorMessage = 'Không thể cập nhật nhân viên.';
-          if (updateError.code) {
-            switch (updateError.code) {
-              case 'not-found':
-                errorMessage = 'Nhân viên không tồn tại để cập nhật.';
-                break;
-              case 'permission-denied':
-                errorMessage = 'Bạn không có quyền cập nhật nhân viên này.';
-                break;
-              case ErrorCode.BRANCH_NOT_EXIST:
-                errorMessage = 'Chi nhánh không tồn tại.';
-                break;
-              default:
-                errorMessage = `Lỗi cập nhật (${updateError.code}): ${updateError.message}`;
-            }
-          }
-          Alert.alert('Lỗi Cập Nhật', errorMessage);
-          return;
-        }
+        console.log('Updating employee:', employeeData);
+        await EmployeeService.updateEmployeeOnFirestore(
+          employeeCode,
+          employeeData,
+          updatedBy,
+          branchId
+        );
       }
 
       const savedEmployeeResult: Employee & { id: string } = {
         ...employeeData,
-        id: savedEmployeeId,
+        id: savedEmployeeId || '',
         createdAt: isNew ? new Date().toISOString() : initialData?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-
+      console.log('Saved employee result for onSuccess:', savedEmployeeResult);
       onSuccess?.(savedEmployeeResult);
       Alert.alert('Thành công', `Đã ${isNew ? 'thêm' : 'cập nhật'} nhân viên ${formData.fullName}`);
       onClose();
     } catch (error: any) {
-      console.error('Unhandled Error in handleSavePress:', error);
+      console.error('Unhandled Error in handleSavePress:', {
+        message: error.message,
+        stack: error.stack,
+      });
       Alert.alert('Lỗi Hệ Thống', 'Đã xảy ra lỗi không mong muốn khi lưu nhân viên.');
     }
   };
@@ -292,8 +300,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
         <Block className="flex-row justify-end gap-x-3 border-t border-gray-200 p-4 z-10">
           <TouchableOpacity
-            className={`px-5 py-2.5 border border-gray-300 rounded min-h-[40px] justify-center items-center z-20 ${isUploading ? 'opacity-50' : ''
-              }`}
+            className={`px-5 py-2.5 border border-gray-300 rounded min-h-[40px] justify-center items-center z-20 ${isUploading ? 'opacity-50' : ''}`}
             onPress={() => {
               console.log('Cancel button clicked, isUploading:', isUploading);
               onClose();
@@ -310,9 +317,8 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
             }}
             disabled={isUploading}
           >
-            <Text className="text-white text-sm text-center">
-              {isUploading ? 'Đang lưu...' : 'Lưu'}
-            </Text>
+            <Text type='bold12' className="text-white text-sm text-center">
+              {isUploading ? 'Đang lưu...' : 'Lưu'}</Text>
           </TouchableOpacity>
         </Block>
       </Block>
@@ -326,6 +332,6 @@ const styles = StyleSheet.create({
     paddingTop: 50,
     alignItems: 'center',
   },
-})
+});
 
 export default AddEmployeeModal;

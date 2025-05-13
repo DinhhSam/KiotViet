@@ -137,7 +137,7 @@ export const CashLedgerHeader: React.FC<CashLedgerHeaderProps> = ({
         </TouchableOpacity>
         <TouchableOpacity onPress={handleMoreActions} className="p-2 bg-green-500 rounded relative">
           <MaterialCommunityIcons name="view-grid-outline" size={24} color="white" />
-          <AntDesign name="down" size={10} color="white" style={{ position: 'absolute', bottom: 4, right: 4 }} />
+          <AntDesign name="down" size={10} color="white" />
         </TouchableOpacity>
       </Block>
 
