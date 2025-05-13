@@ -91,6 +91,7 @@ class KiotVietService {
     for (const dateStr in salesData) {
       salesData[dateStr].netRevenue = Number(salesData[dateStr].grossSales) - Number(salesData[dateStr].returns);
     }
+console.log(salesData);
 
     return Object.values(salesData);
   }
@@ -150,12 +151,15 @@ class KiotVietService {
   // Lấy dữ liệu doanh thu theo thứ (trong khoảng thời gian)
   async getWeeklySales(startDate: Date, endDate: Date, branchId: string): Promise<number[]> {
     const currentBranchId = branchId
+    console.log(startDate, endDate);
+    
     const queryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
       { field: 'createdAt', operator: '<=', value: endDate },
     ];
     const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
     const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
+console.log(receiptsSnap.docs.length);
 
     const receipts: Receipt[] = [];
     const returns: Receipt[] = [];
@@ -342,143 +346,146 @@ class KiotVietService {
   }
 
   // Lấy lịch sử hoạt động 
-async getActivityHistory(branchId: string, limit: number = 100): Promise<ActivityLog[]> {
-  const currentBranchId = branchId;
-  const endDate = new Date();
-  const startDate = new Date(endDate.getTime() - 24 * 60 * 60 * 1000);
+  async getActivityHistory(branchId: string, limit: number = 100): Promise<ActivityLog[]> {
+    const currentBranchId = branchId;
+    const endDate = new Date();
+    const startDate = new Date(endDate.getTime() - 24 * 60 * 60 * 1000);
+console.log(startDate, endDate);
 
-  const queryParams = [
-    { field: 'createdAt', operator: '>=', value: startDate },
-    { field: 'createdAt', operator: '<=', value: endDate },
-  ];
+    const queryParams = [
+      { field: 'createdAt', operator: '>=', value: startDate },
+      { field: 'createdAt', operator: '<=', value: endDate },
+    ];
 
-  const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
-  const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
-  const inventorySnap = await getDocs(this.buildQuery(`inventoryTransactions/${currentBranchId}/transactions`, queryParams));
-  const transactionsSnap = await getDocs(this.buildQuery(`transactions/${currentBranchId}/transactions`, queryParams));
+    const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
+    const inventorySnap = await getDocs(this.buildQuery(`inventoryTransactions/${currentBranchId}/inventoryTransactions`, queryParams));
+    const transactionsSnap = await getDocs(this.buildQuery(`transactions/${currentBranchId}/transactions`, queryParams));
 
-  const activityLogs: ActivityLog[] = [];
+    const activityLogs: ActivityLog[] = [];
 
-  // 1. Đơn bán
-  for (const doc of receiptsSnap.docs) {
-    const data = doc.data() as Receipt;
-    const timestamp = this.getValidDate(data.createdAt, doc.id);
-    const total = Number(data.paymentInfo.total) || 0;
-    const actor = data.createdBy || 'Ai đó';
+    // 1. Đơn bán
+    for (const doc of receiptsSnap.docs) {
+      const data = doc.data() as Receipt;
+      const timestamp = this.getValidDate(data.createdAt, doc.id);
+      const total = Number(data.paymentInfo.total) || 0;
+      const actor = data.createdBy || 'Ai đó';
 
-    activityLogs.push({
-      id: doc.id,
-      type: 'receipt',
-      description: `${actor} vừa bán hàng với giá trị ${total.toLocaleString('vi-VN')}₫`,
-      timestamp,
-      details: {
-        branchId: currentBranchId,
-        amount: total,
-        customerId: data.customerId || 'unknown',
-        customerName: data.customerId ? 'Khách hàng' : 'Khách vãng lai',
-        productIds: data.items.map(item => item.productId),
-        status: data.status,
-      },
-    });
-  }
-
-  // 2. Trả hàng
-  for (const doc of returnsSnap.docs) {
-    const data = doc.data() as Receipt;
-    const timestamp = this.getValidDate(data.createdAt, doc.id);
-    const total = Number(data.paymentInfo.total) || 0;
-    const actor = data.createdBy || 'Ai đó';
-
-    activityLogs.push({
-      id: doc.id,
-      type: 'return',
-      description: `${actor} vừa trả hàng với giá trị ${total.toLocaleString('vi-VN')}₫`,
-      timestamp,
-      details: {
-        branchId: currentBranchId,
-        amount: total,
-        customerId: data.customerId || 'unknown',
-        customerName: data.customerId ? 'Khách hàng' : 'Khách vãng lai',
-        productIds: data.items.map(item => item.productId),
-        status: data.status,
-      },
-    });
-  }
-
-  // 3. Giao dịch kho
-  for (const doc of inventorySnap.docs) {
-    const data = doc.data() as {
-      createdAt: any;
-      type: string;
-      totalValue?: number;
-      productIds?: string[];
-      createdBy?: string;
-    };
-
-    const timestamp = this.getValidDate(data.createdAt, doc.id);
-    const amount = Number(data.totalValue) || 0;
-    const count = data.productIds?.length || 0;
-    const actor = data.createdBy || 'Ai đó';
-
-    let action: string;
-    switch (data.type) {
-      case 'TRANSFER':
-        action = `chuyển kho ${count} sản phẩm`;
-        break;
-      case 'CHECK':
-        action = `kiểm kê ${count} sản phẩm`;
-        break;
-      case 'DESTROY':
-        action = `hủy hàng ${count} sản phẩm`;
-        break;
-      case 'EXPORT':
-        action = `xuất kho ${count} sản phẩm`;
-        break;
-      case 'IMPORT':
-        action = `nhập kho ${count} sản phẩm`;
-        break;
-      default:
-        action = `thực hiện giao dịch kho loại ${data.type}`;
+      activityLogs.push({
+        id: doc.id,
+        type: 'receipt',
+        description: `${actor} vừa bán hàng với giá trị ${total.toLocaleString('vi-VN')}₫`,
+        timestamp,
+        details: {
+          branchId: currentBranchId,
+          amount: total,
+          customerId: data.customerId || 'unknown',
+          customerName: data.customerId ? 'Khách hàng' : 'Khách vãng lai',
+          productIds: data.items.map(item => item.productId),
+          status: data.status,
+        },
+      });
     }
 
-    activityLogs.push({
-      id: doc.id,
-      type: 'inventory',
-      description: `${actor} vừa ${action} với giá trị ${amount.toLocaleString('vi-VN')}₫`,
-      timestamp,
-      details: {
-        branchId: currentBranchId,
-        amount,
-        productIds: data.productIds || [],
-        transactionType: data.type,
-      },
-    });
+    // 2. Trả hàng
+    for (const doc of returnsSnap.docs) {
+      const data = doc.data() as Receipt;
+      const timestamp = this.getValidDate(data.createdAt, doc.id);
+      const total = Number(data.paymentInfo.total) || 0;
+      const actor = data.createdBy || 'Ai đó';
+
+      activityLogs.push({
+        id: doc.id,
+        type: 'return',
+        description: `${actor} vừa trả hàng với giá trị ${total.toLocaleString('vi-VN')}₫`,
+        timestamp,
+        details: {
+          branchId: currentBranchId,
+          amount: total,
+          customerId: data.customerId || 'unknown',
+          customerName: data.customerId ? 'Khách hàng' : 'Khách vãng lai',
+          productIds: data.items.map(item => item.productId),
+          status: data.status,
+        },
+      });
+    }
+
+    // 3. Giao dịch kho
+    for (const doc of inventorySnap.docs) {
+      console.log(doc.data());
+      
+      const data = doc.data() as {
+        id: string;
+        createdAt: any;
+        type: string;
+        quantity: number;
+        totalValue?: number;
+        createdBy?: string;
+      };
+
+      const timestamp = this.getValidDate(data.createdAt, doc.id);
+      const amount = Number(data.totalValue) || 0;
+      const count = data.quantity || 0;
+      const actor = data.createdBy || 'Ai đó';
+
+      let action: string;
+      switch (data.type) {
+        case 'TRANSFER':
+          action = `chuyển kho ${count} sản phẩm`;
+          break;
+        case 'CHECK':
+          action = `kiểm kê ${count} sản phẩm`;
+          break;
+        case 'DESTROY':
+          action = `hủy hàng ${count} sản phẩm`;
+          break;
+        case 'EXPORT':
+          action = `xuất kho ${count} sản phẩm`;
+          break;
+        case 'IMPORT':
+          action = `nhập kho ${count} sản phẩm`;
+          break;
+        default:
+          action = `thực hiện giao dịch kho loại ${data.type}`;
+      }
+
+      activityLogs.push({
+        id: doc.id,
+        type: 'inventory',
+        description: `${actor} vừa ${action} với giá trị ${amount.toLocaleString('vi-VN')}₫`,
+        timestamp,
+        details: {
+          branchId: currentBranchId,
+          amount,
+          transactionType: data.type,
+        },
+      });
+    }
+
+    // 4. Giao dịch tài chính
+    for (const doc of transactionsSnap.docs) {
+      const data = doc.data() as { id: string; createdAt: any; type: string; amount?: number; createdBy?: string };
+      const timestamp = this.getValidDate(data.createdAt, doc.id);
+      const amount = Number(data.amount) || 0;
+      const actor = data.createdBy || 'Ai đó';
+
+      activityLogs.push({
+        id: doc.id,
+        type: 'transaction',
+        description: `${actor} vừa thực hiện giao dịch tài chính (${data.type}) với giá trị ${amount.toLocaleString('vi-VN')}₫`,
+        timestamp,
+        details: {
+          branchId: currentBranchId,
+          amount,
+          transactionType: data.type,
+        },
+      });
+    }
+
+    return activityLogs
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+      .slice(0, limit);
   }
-
-  // 4. Giao dịch tài chính
-  for (const doc of transactionsSnap.docs) {
-    const data = doc.data() as { createdAt: any; type: string; amount?: number; createdBy?: string };
-    const timestamp = this.getValidDate(data.createdAt, doc.id);
-    const amount = Number(data.amount) || 0;
-    const actor = data.createdBy || 'Ai đó';
-
-    activityLogs.push({
-      id: doc.id,
-      type: 'transaction',
-      description: `${actor} vừa thực hiện giao dịch tài chính (${data.type}) với giá trị ${amount.toLocaleString('vi-VN')}₫`,
-      timestamp,
-      details: {
-        branchId: currentBranchId,
-        amount,
-        transactionType: data.type,
-      },
-    });
-  }
-
-  return activityLogs
-    .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
-    .slice(0, limit);
-}
 
 
 }
