@@ -140,6 +140,7 @@ class KiotVietService {
   // Lấy dữ liệu doanh thu theo thứ (trong khoảng thời gian)
   async getWeeklySales(startDate: Date, endDate: Date, branchId: string): Promise<number[]> {
     const currentBranchId = branchId
+    console.log(startDate, endDate);
     
     const queryParams = [
       { field: 'createdAt', operator: '>=', value: startDate },
