@@ -6,6 +6,16 @@ import { colors, spacing } from '@themes';
 import TransactionService from '../../../../firebase/service/transactionService';
 import { PersonSendOrReceive } from '../../../../firebase/types/transaction';
 
+const removeUndefinedFields = (obj: any): any => {
+  const result: any = {};
+  Object.keys(obj).forEach((key) => {
+    if (obj[key] !== undefined) {
+      result[key] = obj[key];
+    }
+  });
+  return result;
+};
+
 export interface AddPartnerModalProps {
   isVisible: boolean;
   onClose: () => void;
@@ -33,6 +43,7 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
   const [region, setRegion] = useState('');
   const [ward, setWard] = useState('');
   const [note, setNote] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
     if (isVisible) {
@@ -43,29 +54,40 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
       setRegion('');
       setWard('');
       setNote('');
+      setErrorMessage('');
     }
   }, [isVisible]);
 
   const handleSavePartner = async () => {
+    setErrorMessage('');
+
     // Kiểm tra các trường bắt buộc
-    if (name.trim() === '') {
-      alert(`Bạn đang cần nhập trường ${partnerLabel}.`);
+    if (!name.trim()) {
+      setErrorMessage(`Vui lòng nhập ${partnerLabel}.`);
       return;
     }
-    if (phone.trim() === '') {
-      alert('Bạn đang cần nhập trường Điện thoại.');
+    if (!phone.trim()) {
+      setErrorMessage('Vui lòng nhập số điện thoại.');
       return;
     }
-    if (address.trim() === '') {
-      alert('Bạn đang cần nhập trường Địa chỉ.');
+    if (!address.trim()) {
+      setErrorMessage('Vui lòng nhập địa chỉ.');
       return;
     }
-    if (region.trim() === '') {
-      alert('Bạn đang cần nhập trường Khu vực.');
+    if (!region.trim()) {
+      setErrorMessage('Vui lòng nhập khu vực (Tỉnh/TP - Quận/Huyện).');
       return;
     }
-    if (ward.trim() === '') {
-      alert('Bạn đang cần nhập trường Phường xã.');
+    if (!ward.trim()) {
+      setErrorMessage('Vui lòng nhập phường/xã.');
+      return;
+    }
+    if (!branchId) {
+      setErrorMessage('Thiếu thông tin chi nhánh (branchId).');
+      return;
+    }
+    if (!createdBy) {
+      setErrorMessage('Thiếu thông tin người tạo (createdBy).');
       return;
     }
 
@@ -77,22 +99,25 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
       address: address.trim(),
       region: region.trim(),
       ward: ward.trim(),
-      note: note.trim() || undefined, // Ghi chú không bắt buộc
+      note: note.trim() || null, // Thay undefined bằng null
       createdAt: new Date(),
       createdBy,
     };
 
+    // Loại bỏ các trường undefined (đề phòng)
+    const cleanedPersonData = removeUndefinedFields(personData);
+
     try {
       // Lưu PersonSendOrReceive vào Firestore
-      const result = await TransactionService.addPersonSendOrReceive(branchId, personData, createdBy);
+      const result = await TransactionService.addPersonSendOrReceive(branchId, cleanedPersonData, createdBy);
       if (!result.success) {
-        alert(`Lỗi khi lưu ${partnerLabel}: ${result.code}`);
+        setErrorMessage(`Lỗi khi lưu ${partnerLabel}: ${result.code}`);
         return;
       }
 
       // Tạo object PersonSendOrReceive với ID vừa sinh
       const savedPerson: PersonSendOrReceive = {
-        ...personData,
+        ...cleanedPersonData,
         id: result.personId,
       };
 
@@ -105,7 +130,7 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
       onClose();
     } catch (error) {
       console.error('Lỗi khi lưu PersonSendOrReceive:', error);
-      alert('Đã xảy ra lỗi khi lưu, vui lòng thử lại!');
+      setErrorMessage(`Đã xảy ra lỗi khi lưu: ${error.message || 'Không rõ'}`);
     }
   };
 
@@ -136,6 +161,12 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {errorMessage ? (
+            <Text type="regular14" className="text-red-500 mb-4">
+              {errorMessage}
+            </Text>
+          ) : null}
+
           {/* Người nộp/nhận */}
           <Block className="mb-4">
             <Text type="regular14" className="text-gray-600 mb-1">
@@ -183,7 +214,7 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
           {/* Khu vực */}
           <Block className="mb-4">
             <Text type="regular14" className="text-gray-600 mb-1">
-              Khu vực <Text className="text-red-500">*</Text>
+              Khu vực (Tỉnh/TP - Quận/Huyện) <Text className="text-red-500">*</Text>
             </Text>
             <TextField
               placeholder="Nhập Tỉnh/TP - Quận/Huyện"
@@ -197,7 +228,7 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
           {/* Phường xã */}
           <Block className="mb-4">
             <Text type="regular14" className="text-gray-600 mb-1">
-              Phường xã <Text className="text-red-500">*</Text>
+              Phường/Xã <Text className="text-red-500">*</Text>
             </Text>
             <TextField
               placeholder="Nhập Phường/Xã"
@@ -210,7 +241,9 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
 
           {/* Ghi chú */}
           <Block className="mb-6">
-            <Text type="regular14" className="text-gray-600 mb-1">Ghi chú</Text>
+            <Text type="regular14" className="text-gray-600 mb-1">
+              Ghi chú (Tùy chọn)
+            </Text>
             <TextField
               placeholder="Nhập ghi chú..."
               value={note}

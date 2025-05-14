@@ -96,7 +96,12 @@ export const CashBookScreen = () => {
   const [filterType, setFilterType] = useState('Theo mã phiếu');
   const [isColumnSelectorVisible, setIsColumnSelectorVisible] = useState(false);
   const [visibleColumnKeys, setVisibleColumnKeys] = useState<string[]>([
-    'checkbox', 'star', 'voucherCode', 'time', 'transactionType', 'amount',
+    'checkbox',
+    'star',
+    'voucherCode',
+    'time',
+    'transactionType',
+    'amount',
   ]);
   const [isAddReceiptVisible, setIsAddReceiptVisible] = useState(false);
   const [isAddPaymentVisible, setIsAddPaymentVisible] = useState(false);
@@ -128,24 +133,20 @@ export const CashBookScreen = () => {
   const authState = useAppSelector((state) => state.root?.auth);
   const branchId = authState?.user?.branch;
 
-  const applyFilters = useCallback((newFilters: CashBookFilters) => {
-    console.log('Applying filters:', newFilters);
-    setActiveFilters(newFilters);
-    setTransactions([]);
-    setPage(1);
-    setLastDoc(null);
-    setHasMore(true);
-    setSearchTerm('');
-    fetchData(newFilters, true);
-  }, []);
+  const applyFilters = useCallback(
+    (newFilters: CashBookFilters) => {
+      console.log('Applying filters:', newFilters);
+      setActiveFilters(newFilters);
+      setTransactions([]);
+      setPage(1);
+      setLastDoc(null);
+      setHasMore(true);
+      setSearchTerm('');
+      fetchData(newFilters, true);
+    },
+    []
+  );
 
-  const handleSearch = useCallback((text: string) => {
-    setSearchTerm(text);
-    setPage(1);
-    setLastDoc(null);
-    setHasMore(true);
-    fetchData(activeFilters, true);
-  }, [activeFilters]);
 
   const handleTriggerExport = () => {
     if (!transactions.length) {
@@ -275,12 +276,39 @@ export const CashBookScreen = () => {
         const currentPage = reset ? 1 : page;
 
         if (searchTerm.trim()) {
-          const transaction = await TransactionService.searchTransactionById(searchTerm.trim(), branchId);
-          if (transaction) {
-            allTransactions = [mapTransactionToTableData(transaction)];
-            newLastDoc = null;
+          // Tìm kiếm linh hoạt trên nhiều trường
+          const transactionFilter = mapCashBookFiltersToTransactionFilter(filters, branchId);
+          const { data, lastDoc: fetchedLastDoc } = await TransactionService.filterTransactionsFromFirestore(
+            branchId,
+            transactionFilter,
+            currentPage,
+            limitPerPage,
+            newLastDoc
+          );
+
+          if (!data || !Array.isArray(data)) {
+            console.warn('Dữ liệu trả về từ Firestore không hợp lệ:', data);
+            allTransactions = [];
+          } else {
+            // Lọc client-side theo searchTerm trên nhiều trường
+            const searchLower = searchTerm.trim().toLowerCase();
+            const mappedData = data
+              .map(mapTransactionToTableData)
+              .filter((tx) =>
+                [
+                  tx.voucherCode,
+                  tx.recipientName,
+                  tx.note,
+                  tx.phone,
+                  tx.transactionType,
+                ].some((field) => field?.toLowerCase().includes(searchLower))
+              );
+            allTransactions = reset ? mappedData : [...transactions, ...mappedData];
+            newLastDoc = fetchedLastDoc;
+            setHasMore(data.length === limitPerPage);
           }
         } else {
+          // Logic hiện tại khi không có searchTerm
           const transactionFilter = mapCashBookFiltersToTransactionFilter(filters, branchId);
           console.log('Fetching with TransactionFilter:', transactionFilter);
           const { data, lastDoc: fetchedLastDoc } = await TransactionService.filterTransactionsFromFirestore(
@@ -317,6 +345,16 @@ export const CashBookScreen = () => {
       }
     },
     [branchId, activeFilters, isLoading, lastDoc, page, hasMore, searchTerm, transactions]
+  );
+  const handleSearch = useCallback(
+    (text: string) => {
+      setSearchTerm(text);
+      setPage(1);
+      setLastDoc(null);
+      setHasMore(true);
+      fetchData(activeFilters, true);
+    },
+    [activeFilters, fetchData]
   );
 
   const handleLoadMore = useCallback(() => {
@@ -371,7 +409,10 @@ export const CashBookScreen = () => {
   };
 
   const renderTransactionDetail = (transaction: Transaction) => (
-    <TransactionDetailView transaction={transaction} />
+    <TransactionDetailView
+      transaction={transaction}
+      onTransactionUpdated={handleTransactionCreated} // Truyền callback
+    />
   );
 
   const handleSearchResult = useCallback((transaction: any) => {

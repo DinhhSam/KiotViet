@@ -42,9 +42,9 @@ interface FilterModalProps {
 }
 
 const LEDGER_TYPES = [
-    { key: 'cash' as const, label: 'Tiền mặt' },
-    { key: 'bank' as const, label: 'Ngân hàng' },
-    { key: 'ewallet' as const, label: 'Ví điện tử' },
+    // { key: 'cash' as const, label: 'Tiền mặt' },
+    // { key: 'bank' as const, label: 'Ngân hàng' },
+    // { key: 'ewallet' as const, label: 'Ví điện tử' },
     { key: null, label: 'Tổng quỹ' },
 ];
 const VOUCHER_TYPES = [
@@ -266,7 +266,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                         </View>
 
                         {/* Section: Tài khoản (Conditional) */}
-                        {(filters.ledgerType === 'bank' || filters.ledgerType === 'ewallet') && (
+                        {/* {(filters.ledgerType === 'bank' || filters.ledgerType === 'ewallet') && (
                             <>
                                 <View className="flex-row justify-between items-center mb-2">
                                     <Text type='bold12' className="font-semibold text-gray-500 uppercase tracking-[0.5px] text-xs">Tài khoản</Text>
@@ -286,7 +286,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                                     <Ionicons name="chevron-down" size={18} color="#9CA3AF" />
                                 </TouchableOpacity>
                             </>
-                        )}
+                        )} */}
 
                         {/* Section: Thời gian */}
                         <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Thời gian</Text>
@@ -341,13 +341,13 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                         </View>
 
                         {/* Section: Loại thu chi */}
-                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Loại thu chi</Text>
+                        {/* <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Loại thu chi</Text>
                         <TextField
                             placeholder="Nhập tên loại thu chi để tìm..."
                             value={filters.categorySearchTerm || ''}
                             onChangeText={(text) => handleFilterChange('categorySearchTerm', text)}
                             containerClassName="mb-5"
-                        />
+                        /> */}
 
                         {/* Section: Trạng thái */}
                         <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Trạng thái</Text>
@@ -397,13 +397,13 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                         </View>
 
                         {/* Section: Người tạo */}
-                        <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Người tạo</Text>
+                        {/* <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Người tạo</Text>
                         <TextField
                             placeholder="Nhập tên hoặc mã người tạo..."
                             value={filters.creatorSearchTerm || ''}
                             onChangeText={(text) => handleFilterChange('creatorSearchTerm', text)}
                             containerClassName="mb-5"
-                        />
+                        /> */}
 
                         {/* Section: Nhân viên */}
                         <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Nhân viên</Text>

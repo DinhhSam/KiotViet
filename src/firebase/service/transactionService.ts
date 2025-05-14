@@ -79,6 +79,49 @@ class TransactionService {
     }
   }
 
+  // Cập nhật phiếu thu/chi
+  async updateTransaction(
+    branchId: string,
+    transactionId: string,
+    updatedData: Partial<TransactionDTO>,
+    updatedBy: string
+  ): Promise<{ success: true } | AppError> {
+    try {
+      const transaction = await getDocumentById<TransactionDTO>(
+        `transactions/${branchId}/transactions`,
+        transactionId
+      );
+      if (!transaction) {
+        return { success: false, code: ErrorCode.TRANSACTION_NOT_FOUND };
+      }
+
+      // Validate required fields
+      if (updatedData.amount !== undefined && updatedData.amount <= 0) {
+        return { success: false, code: ErrorCode.INVALID_AMOUNT };
+      }
+      if (updatedData.type && ![TransactionType.REVENUE, TransactionType.EXPENSE].includes(updatedData.type)) {
+        return { success: false, code: ErrorCode.INVALID_TYPE };
+      }
+
+      await updateDocument(
+        `transactions/${branchId}/transactions`,
+        transactionId,
+        {
+          ...updatedData,
+          updatedAt: serverTimestamp(),
+          updatedBy,
+        }
+      );
+      return { success: true };
+    } catch (error) {
+      console.error('Error updating transaction:', error);
+      return { success: false, code: ErrorCode.UNKNOWN_ERROR };
+    }
+  }
+
+
+
+  
   // Tính thu, chi, tồn khi có quỹ đầu kỳ
   async calculateFundSummaryFromFirestore(
     branchId: string,

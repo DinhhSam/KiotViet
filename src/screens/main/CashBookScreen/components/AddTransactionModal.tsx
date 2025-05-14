@@ -15,7 +15,10 @@ interface AddTransactionModalProps {
   isVisible: boolean;
   onClose: () => void;
   onTransactionCreated?: () => void;
+  onTransactionUpdated?: () => void; 
   type: 'receipt' | 'payment';
+  mode?: 'create' | 'edit'; 
+  transaction?: TransactionDTO; 
 }
 
 // Hàm helper để parse chuỗi dd/MM/yyyy HH:mm thành Date
@@ -55,49 +58,54 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   isVisible,
   onClose,
   onTransactionCreated,
+  onTransactionUpdated,
   type,
+  mode = 'create',
+  transaction,
 }) => {
-  // --- Xác định các giá trị động dựa trên type ---
   const isReceipt = type === 'receipt';
-  const modalTitle = isReceipt ? 'Lập phiếu thu (tiền mặt)' : 'Lập phiếu chi (tiền mặt)';
+  const modalTitle = mode === 'edit' ? (isReceipt ? 'Chỉnh sửa phiếu thu' : 'Chỉnh sửa phiếu chi') : (isReceipt ? 'Lập phiếu thu (tiền mặt)' : 'Lập phiếu chi (tiền mặt)');
   const codeLabel = 'Mã phiếu';
   const codePlaceholder = 'Mã phiếu tự động';
   const typeLabel = isReceipt ? 'Loại thu' : 'Loại chi';
   const typePlaceholder = isReceipt ? 'Nhập loại thu' : 'Nhập loại chi';
   const employeeLabel = isReceipt ? 'Nhân viên thu' : 'Nhân viên chi';
-  const employeePlaceholder = '--Chọn nhân viên--';
+  const employeePlaceholder = '--Nhập nhân viên--';
   const partnerLabel = isReceipt ? 'Đối tượng nộp' : 'Đối tượng nhận';
-  const partnerPlaceholder = '--Chọn đối tượng--';
+  const partnerPlaceholder = '--Nhập đối tượng--';
   const partnerNameLabel = isReceipt ? 'Tên người nộp' : 'Tên người nhận';
   const partnerSearchPlaceholder = 'Tìm kiếm hoặc thêm mới...';
   const notesPlaceholder = 'Nhập ghi chú...';
   const saveButtonText = 'Lưu';
-  const saveAndPrintButtonText = 'Lưu & In';
   const cancelButtonText = 'Bỏ qua';
 
-  // --- State ---
-  const [code, setCode] = useState('');
-  const [transactionType, setTransactionType] = useState<string | null>(null);
-  const [amount, setAmount] = useState('');
-  const [employee, setEmployee] = useState<string | null>(null);
-  const [partnerType, setPartnerType] = useState<string | null>('');
-  const [partner, setPartner] = useState<PersonSendOrReceive | null>(null);
-  const [notes, setNotes] = useState('');
-  const [isAccountingChecked, setIsAccountingChecked] = useState(true);
+  // State
+  const [code, setCode] = useState(transaction?.id || '');
+  const [transactionType, setTransactionType] = useState<string | null>(transaction?.expenseType?.name || null);
+  const [amount, setAmount] = useState(transaction?.amount?.toString() || '');
+  const [employee, setEmployee] = useState<string | null>(transaction?.employee || null);
+  const [partnerType, setPartnerType] = useState<string | null>(transaction?.relatedPerson || '');
+  const [partner, setPartner] = useState<PersonSendOrReceive | null>(transaction?.recipient || null);
+  const [notes, setNotes] = useState(transaction?.note || '');
+  const [isAccountingChecked, setIsAccountingChecked] = useState(transaction?.isAccounted ?? true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // State cho các modal con
+  // State cho modal con
   const [isAddCategoryModalVisible, setAddCategoryModalVisible] = useState(false);
   const [isAddPartnerModalVisible, setAddPartnerModalVisible] = useState(false);
 
-  // --- Lấy branchId và createdBy từ Redux ---
+  // Lấy branchId và createdBy từ Redux
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
   const branchId = user?.branch;
   const createdBy = user?.uid || 'unknown';
 
-  // DATE/TIME PICKER
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  // Date/Time Picker
+  const [selectedDate, setSelectedDate] = useState(
+    transaction?.date && transaction?.time
+      ? parseDateTimeString(`${transaction.date} ${transaction.time}`)
+      : new Date()
+  );
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
 
@@ -110,7 +118,103 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
     return `${day}/${month}/${year} ${hours}:${minutes}`;
   }, [selectedDate]);
 
-  // --- Hàm xử lý cho Modal Thêm Loại Thu/Chi ---
+  // Hàm xử lý lưu
+  const handleSave = async () => {
+    try {
+      // Validate dữ liệu
+      if (!amount || isNaN(parseFloat(amount))) {
+        setErrorMessage('Vui lòng nhập số tiền hợp lệ.');
+        return;
+      }
+      if (!partner) {
+        setErrorMessage(`Vui lòng chọn hoặc thêm ${partnerLabel}.`);
+        return;
+      }
+
+      if (mode === 'edit' && transaction?.id) {
+        // Chế độ chỉnh sửa
+        const updatedData: Partial<TransactionDTO> = {
+          amount: parseFloat(amount),
+          expenseType: transactionType
+            ? { id: transactionType, name: transactionType, description: '', type: isReceipt ? TransactionType.REVENUE : TransactionType.EXPENSE }
+            : undefined,
+          phone: partner.phone,
+          address: partner.address,
+          employee: employee || undefined,
+          relatedPerson: partnerType || undefined,
+          recipient: partner,
+          note: notes || undefined,
+          isAccounted: isAccountingChecked,
+          status: TransactionStatus.PENDING, // Hoặc giữ nguyên status cũ nếu cần
+          date: formattedDateTime.split(' ')[0],
+          time: formattedDateTime.split(' ')[1],
+        };
+
+        const cleanedData = removeUndefinedFields(updatedData);
+
+        const result = await TransactionService.updateTransaction(
+          branchId || '',
+          transaction.id,
+          cleanedData,
+          createdBy
+        );
+
+        if (result.success) {
+          Alert.alert('Thành công', `Cập nhật phiếu ${isReceipt ? 'thu' : 'chi'} thành công!`);
+          setErrorMessage('');
+          onTransactionUpdated?.();
+          onClose();
+        } else {
+          setErrorMessage(`Lỗi: ${result.code}`);
+        }
+      } else {
+        // Chế độ tạo mới
+        const newTransaction: TransactionDTO = {
+          id: code || '',
+          type: isReceipt ? TransactionType.REVENUE : TransactionType.EXPENSE,
+          amount: parseFloat(amount),
+          date: formattedDateTime.split(' ')[0],
+          time: formattedDateTime.split(' ')[1],
+          branchId: branchId || '',
+          fundSource: FundSource.CASH,
+          expenseType: transactionType
+            ? { id: transactionType, name: transactionType, description: '', type: isReceipt ? TransactionType.REVENUE : TransactionType.EXPENSE }
+            : undefined,
+          phone: partner.phone,
+          address: partner.address,
+          employee: employee || undefined,
+          relatedPerson: partnerType || undefined,
+          recipient: partner,
+          note: notes || undefined,
+          isAccounted: isAccountingChecked,
+          status: TransactionStatus.PENDING,
+          createdAt: parseDateTimeString(formattedDateTime),
+          createdBy,
+        };
+
+        const cleanedTransaction = removeUndefinedFields(newTransaction);
+
+        const result = await TransactionService.createTransaction(cleanedTransaction, branchId || '');
+
+        if (result.success) {
+          Alert.alert(
+            'Thành công',
+            `Tạo phiếu ${isReceipt ? 'thu' : 'chi'} thành công! Mã: ${result.transactionId}`
+          );
+          setErrorMessage('');
+          onTransactionCreated?.();
+          onClose();
+        } else {
+          setErrorMessage(`Lỗi: ${result.code}`);
+        }
+      }
+    } catch (error) {
+      console.error('Lỗi khi lưu phiếu:', error);
+      setErrorMessage(`Đã có lỗi xảy ra: ${error.message}`);
+    }
+  };
+
+  // Các hàm khác giữ nguyên
   const handleAddTransactionType = () => {
     setAddCategoryModalVisible(true);
   };
@@ -125,81 +229,10 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
     setAddCategoryModalVisible(false);
   };
 
-  // --- Hàm xử lý cho Modal Thêm Người Nộp/Nhận ---
   const handleAddPartner = () => {
     setAddPartnerModalVisible(true);
   };
 
-  // --- Hàm xử lý lưu phiếu thu/chi ---
-  const handleSave = async () => {
-    try {
-      // Validate dữ liệu
-      if (!amount || isNaN(parseFloat(amount))) {
-        setErrorMessage('Vui lòng nhập số tiền hợp lệ.');
-        return;
-      }
-      if (!partner) {
-        setErrorMessage(`Vui lòng chọn hoặc thêm ${partnerLabel}.`);
-        return;
-      }
-
-      // Chuẩn bị dữ liệu cho TransactionDTO
-      const transaction: TransactionDTO = {
-        id: code || '',
-        type: isReceipt ? TransactionType.REVENUE : TransactionType.EXPENSE,
-        amount: parseFloat(amount),
-        date: formattedDateTime.split(' ')[0],
-        time: formattedDateTime.split(' ')[1],
-        branchId: branchId || '',
-        fundSource: FundSource.CASH,
-        expenseType: transactionType
-          ? { id: transactionType, name: transactionType, description: '', type: isReceipt ? TransactionType.REVENUE : TransactionType.EXPENSE }
-          : undefined,
-        phone: partner.phone,
-        address: partner.address,
-        employee: employee || undefined,
-        relatedPerson: partnerType || undefined,
-        recipient: partner,
-        note: notes || undefined,
-        isAccounted: isAccountingChecked,
-        status: TransactionStatus.PENDING,
-        createdAt: parseDateTimeString(formattedDateTime),
-        createdBy,
-      };
-
-      // Loại bỏ các trường undefined khỏi transaction
-      const cleanedTransaction = removeUndefinedFields(transaction);
-
-      // Gửi dữ liệu lên Firestore
-      const result = await TransactionService.createTransaction(cleanedTransaction, branchId || '');
-
-      if (result.success) {
-        Alert.alert(
-          'Thành công',
-          `Tạo phiếu ${isReceipt ? 'thu' : 'chi'} thành công! Mã: ${result.transactionId}`
-        );
-        setErrorMessage('');
-        onTransactionCreated?.();
-        onClose();
-      } else {
-        setErrorMessage(`Lỗi: ${result.code}`);
-      }
-    } catch (error) {
-      console.error('Lỗi khi tạo phiếu:', error);
-      setErrorMessage(`Đã có lỗi xảy ra: ${error.message}`);
-    }
-  };
-
-  // --- Hàm xử lý lưu và in ---
-  const handleSaveAndPrint = async () => {
-    await handleSave();
-    if (!errorMessage) {
-      console.log(`In phiếu ${isReceipt ? 'thu' : 'chi'}`);
-      // TODO: Thêm logic in
-    }
-  };
-
-  // --- Các hàm xử lý DateTimePicker ---
   const onChangeDateTime = (event: DateTimePickerEvent, date?: Date) => {
     const currentDate = date || selectedDate;
     if (Platform.OS === 'android') {
@@ -220,33 +253,47 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
       setShowTimePicker(true);
     }
   };
-  const showDatepicker = () => {
-    showMode('date');
-  };
-  const showTimepicker = () => {
-    showMode('time');
-  };
 
-  // --- Reset form khi modal đóng ---
+  const showDatepicker = () => showMode('date');
+  const showTimepicker = () => showMode('time');
+
+  // Reset form khi modal đóng
   useEffect(() => {
     if (!isVisible) {
-      setCode('');
-      setTransactionType(null);
-      setAmount('');
-      setEmployee(null);
-      setPartnerType('');
-      setPartner(null);
-      setNotes('');
-      setIsAccountingChecked(true);
-      setSelectedDate(new Date());
-      setErrorMessage('');
+      if (mode === 'create') {
+        setCode('');
+        setTransactionType(null);
+        setAmount('');
+        setEmployee(null);
+        setPartnerType('');
+        setPartner(null);
+        setNotes('');
+        setIsAccountingChecked(true);
+        setSelectedDate(new Date());
+        setErrorMessage('');
+      } else if (mode === 'edit' && transaction) {
+        setCode(transaction.id || '');
+        setTransactionType(transaction.expenseType?.name || null);
+        setAmount(transaction.amount?.toString() || '');
+        setEmployee(transaction.employee || null);
+        setPartnerType(transaction.relatedPerson || '');
+        setPartner(transaction.recipient || null);
+        setNotes(transaction.note || '');
+        setIsAccountingChecked(transaction.isAccounted ?? true);
+        setSelectedDate(
+          transaction.date && transaction.time
+            ? parseDateTimeString(`${transaction.date} ${transaction.time}`)
+            : new Date()
+        );
+        setErrorMessage('');
+      }
     }
-  }, [isVisible]);
+  }, [isVisible, mode, transaction]);
 
-  // --- Tự động tạo mã phiếu ---
+  // Tự động tạo mã phiếu cho chế độ tạo mới
   useEffect(() => {
     const fetchAutoCode = async () => {
-      if (isVisible && branchId) {
+      if (isVisible && branchId && mode === 'create') {
         try {
           const type = isReceipt ? TransactionType.REVENUE : TransactionType.EXPENSE;
           const autoCode = await TransactionService.generateTransactionCode(type, branchId);
@@ -256,9 +303,8 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
         }
       }
     };
-
     fetchAutoCode();
-  }, [isVisible, branchId, isReceipt]);
+  }, [isVisible, branchId, mode, isReceipt]);
 
   return (
     <Modal
@@ -284,14 +330,12 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Hiển thị thông báo lỗi */}
           {errorMessage ? (
             <Text type="regular14" className="text-red-500 mb-4">
               {errorMessage}
             </Text>
           ) : null}
 
-          {/* Mã phiếu */}
           <Block className="mb-4">
             <Text type="regular14" className="text-gray-600 mb-1">
               {codeLabel}
@@ -302,10 +346,10 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
               onChangeText={setCode}
               className="text-black"
               containerClassName="border-b border-green-500 h-10"
+              editable={mode === 'create'} // Chỉ cho phép chỉnh sửa mã ở chế độ tạo mới
             />
           </Block>
 
-          {/* Thời gian */}
           <Block className="mb-4">
             <Text type="regular14" className="text-gray-600 mb-1">
               Thời gian
@@ -336,7 +380,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             </TouchableOpacity>
           </Block>
 
-          {/* Loại thu/chi */}
           <Block className="mb-4">
             <Block className="flex-row justify-between items-center mb-1">
               <Text type="regular14" className="text-gray-600">
@@ -352,7 +395,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             />
           </Block>
 
-          {/* Giá trị */}
           <Block className="mb-4">
             <Text type="regular14" className="text-gray-600 mb-1">
               Giá trị
@@ -366,7 +408,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             />
           </Block>
 
-          {/* Nhân viên */}
           <Block className="mb-4">
             <Text type="regular14" className="text-gray-600 mb-1">
               {employeeLabel}
@@ -380,7 +421,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             />
           </Block>
 
-          {/* Đối tượng nộp/nhận */}
           <Block className="mb-4">
             <Text type="regular14" className="text-gray-600 mb-1">
               {partnerLabel}
@@ -394,7 +434,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             />
           </Block>
 
-          {/* Tên người nộp/nhận */}
           <Block className="mb-4">
             <Block className="flex-row justify-between items-center mb-1">
               <Text type="regular14" className="text-gray-600">
@@ -422,7 +461,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             />
           </Block>
 
-          {/* Ghi chú */}
           <Block className="mb-4">
             <Text type="regular14" className="text-gray-600 mb-1">
               Ghi chú
@@ -446,7 +484,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             />
           </Block>
 
-          {/* Hạch toán */}
           <Block className="flex-row items-center mb-4">
             <CheckBox
               value={isAccountingChecked}
@@ -462,7 +499,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           </Block>
         </ScrollView>
 
-        {/* DateTime Pickers */}
         {showDatePicker && (
           <DateTimePicker
             testID="datePicker"
@@ -479,12 +515,11 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             value={selectedDate}
             mode={'time'}
             is24Hour={true}
-            onChange={onChangeText}
+            onChange={onChangeDateTime} // Sửa lỗi từ onChangeText
             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
           />
         )}
 
-        {/* Footer Buttons */}
         <Block className="flex-col items-stretch gap-2 p-4 border-t border-gray-200">
           <TouchableOpacity
             onPress={handleSave}
@@ -505,25 +540,23 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             </Text>
           </TouchableOpacity>
         </Block>
+
+        <AddTransactionCategoryModal
+          isVisible={isAddCategoryModalVisible}
+          onClose={() => setAddCategoryModalVisible(false)}
+          onSave={handleSaveTransactionCategory}
+          type={type}
+        />
+
+        <AddPartnerModal
+          isVisible={isAddPartnerModalVisible}
+          onClose={() => setAddPartnerModalVisible(false)}
+          type={type}
+          branchId={branchId || ''}
+          createdBy={createdBy}
+          onPartnerAdded={(person) => setPartner(person)}
+        />
       </Block>
-
-      {/* Add Transaction Category Modal */}
-      <AddTransactionCategoryModal
-        isVisible={isAddCategoryModalVisible}
-        onClose={() => setAddCategoryModalVisible(false)}
-        onSave={handleSaveTransactionCategory}
-        type={type}
-      />
-
-      {/* Add Partner Modal */}
-      <AddPartnerModal
-        isVisible={isAddPartnerModalVisible}
-        onClose={() => setAddPartnerModalVisible(false)}
-        type={type}
-        branchId={branchId || ''}
-        createdBy={createdBy}
-        onPartnerAdded={(person) => setPartner(person)}
-      />
     </Modal>
   );
 };

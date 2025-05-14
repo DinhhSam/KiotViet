@@ -93,7 +93,7 @@ export const CashLedgerHeader: React.FC<CashLedgerHeaderProps> = ({
   const handleApplyFilters = (appliedFilters: CashBookFilters) => {
     console.log('Applied Filters in Header:', appliedFilters);
     setCurrentAppliedFilters(appliedFilters);
-    handleSearch(''); // Reset searchTerm để ưu tiên bộ lọc
+    handleSearch(''); 
     if (onFiltersApplied) {
       onFiltersApplied(appliedFilters);
     }
@@ -113,12 +113,6 @@ export const CashLedgerHeader: React.FC<CashLedgerHeaderProps> = ({
             onChangeText={handleSearch}
             placeholder={filterType}
             placeholderTextColor="#9CA3AF"
-            leftIcon={<Ionicons name="search" size={20} color="#9CA3AF" />}
-            rightIcon={
-              <TouchableOpacity onPress={handleSearchTypePress} className="p-1">
-                <AntDesign name="down" size={16} color="#6B7280" />
-              </TouchableOpacity>
-            }
             onSubmitEditing={handleSearchById}
             editable={!isSearching}
             containerClassName="border border-gray-300 rounded-md bg-white h-10 px-0"
