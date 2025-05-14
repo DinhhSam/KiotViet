@@ -31,8 +31,8 @@ export interface Employee {
 
   status?: boolean;
   salary?: Salary;
-  createdAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
-  updatedAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+  createdAt?: Date;
+  updatedAt?: Date;
   createdBy?: string;
   updatedBy: string;
 }
@@ -75,6 +75,6 @@ export interface Position {
   name: string;
   description?: string;
   status: 'active' | 'inactive';
-  createdAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
-  updatedAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
