@@ -38,8 +38,6 @@ export const TableColumns = ({
   handleSort,
   sortState,
 }: TableColumnsProps): Column[] => {
-  console.log('Dữ liệu sản phẩm trong TableColumns:', products);
-
   const getStarIcon = () => {
     if (sortState.star === 'asc') return 'arrowup';
     if (sortState.star === 'desc') return 'arrowdown';

@@ -6,6 +6,7 @@ import { colors, spacing } from '@themes';
 import TransactionService from '../../../../firebase/service/transactionService';
 import { PersonSendOrReceive } from '../../../../firebase/types/transaction';
 
+
 export interface AddPartnerModalProps {
   isVisible: boolean;
   onClose: () => void;
@@ -22,6 +23,7 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
   branchId,
   createdBy,
   onPartnerAdded,
+
 }) => {
   const modalTitle = type === 'receipt' ? 'Thêm người nộp' : 'Thêm người nhận';
   const partnerLabel = type === 'receipt' ? 'Người nộp' : 'Người nhận';
@@ -33,6 +35,7 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
   const [region, setRegion] = useState('');
   const [ward, setWard] = useState('');
   const [note, setNote] = useState('');
+
 
   useEffect(() => {
     if (isVisible) {
