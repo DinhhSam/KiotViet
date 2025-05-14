@@ -15,15 +15,10 @@ interface InfoRowProps {
 
 const InfoRow = ({ label, value }: InfoRowProps) => {
   const formatValue = (val: any) => {
-    console.log('Đang định dạng giá trị:', { label, value: val });
     if (val === null || val === undefined) return '--';
     if (typeof val === 'object') {
-      if ('current' in val) {
-        return JSON.stringify(val);
-      }
-      if ('name' in val) {
-        return val.name || '--';
-      }
+      if ('current' in val) return JSON.stringify(val);
+      if ('name' in val) return val.name || '--';
       return JSON.stringify(val);
     }
     if (typeof val === 'string' && val === '') return '--';
@@ -31,13 +26,19 @@ const InfoRow = ({ label, value }: InfoRowProps) => {
   };
 
   return (
-    <Block className="mb-2 flex-row justify-between">
-      <Text type="regular14" className="text-gray-600">
-        {label}
-      </Text>
-      <Text type="regular14" className="text-gray-800">
-        {formatValue(value)}
-      </Text>
+    <Block className="mb-2 w-full flex-row">
+      {/* Label bên trái */}
+      <Block className="w-1/3">
+        <Text type="bold14" className="text-gray-600">
+          {label}
+        </Text>
+      </Block>
+      {/* Value bên phải */}
+      <Block className="w-2/3 pl-2">
+        <Text type="regular14" className="text-gray-800" style={{ flexWrap: 'wrap' }}>
+          {formatValue(value)}
+        </Text>
+      </Block>
     </Block>
   );
 };
@@ -167,7 +168,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
 
   return (
     <ScrollView className="bg-white">
-      <Block className="p-4">
+      <Block>
         <Text type="bold16" className="mb-4">
           Chi tiết sản phẩm
         </Text>

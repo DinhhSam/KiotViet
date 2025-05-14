@@ -66,21 +66,33 @@ export const Order = () => {
         const data = await ReceiptService.getAllReceipts(branchId);
         console.log('Dữ liệu từ getAllReceipts:', JSON.stringify(data, null, 2));
 
-        const mappedOrders = data.map((receipt) => ({
-          id: receipt.id || 'N/A',
-          time: receipt.createdAt ? new Date(receipt.createdAt.toDate()).toLocaleString() : 'N/A',
-          customer: receipt.customerId || 'Khách hàng không xác định',
-          status: receipt.status || 'Không xác định',
-          branchId: receipt.branchId || 'Không xác định',
-          staffId: receipt.staffId || 'Không xác định',
-          chanelId: receipt.chanelId || 'Không xác định',
-          paymentInfo: receipt.paymentInfo || {},
-          noted: receipt.noted || '',
-          createdAt: receipt.createdAt,
-          updatedAt: receipt.updatedAt,
-          returnedAt: receipt.returnedAt,
-          items: receipt.items || [],
-        }));
+        const mappedOrders = data.map((receipt) => {
+          const createdAt = receipt.createdAt;
+
+          // 🟢 Kiểm tra nếu là kiểu Timestamp của Firebase thì gọi toDate(), không thì chuyển đổi bình thường
+          const formattedTime =
+            createdAt && createdAt.toDate
+              ? createdAt.toDate().toLocaleString()
+              : createdAt instanceof Date
+                ? createdAt.toLocaleString()
+                : new Date(createdAt).toLocaleString();
+
+          return {
+            id: receipt.id || 'N/A',
+            time: formattedTime,
+            customer: receipt.customerId || 'Khách hàng không xác định',
+            status: receipt.status || 'Không xác định',
+            branchId: receipt.branchId || 'Không xác định',
+            staffId: receipt.staffId || 'Không xác định',
+            chanelId: receipt.chanelId || 'Không xác định',
+            paymentInfo: receipt.paymentInfo || {},
+            noted: receipt.noted || '',
+            createdAt: formattedTime,
+            updatedAt: receipt.updatedAt,
+            returnedAt: receipt.returnedAt,
+            items: receipt.items || [],
+          };
+        });
 
         setOrders(mappedOrders);
         setOriginalOrders(mappedOrders); // Lưu trữ danh sách gốc
@@ -262,6 +274,7 @@ export const Order = () => {
     <Block className="flex-1 bg-white">
       <Block className="mt-2 flex-1">
         <ProductHeader
+          branchId={branchId}
           products={displayOrders}
           setProducts={setOrders}
           applyFilters={applyFilters}

@@ -3,7 +3,7 @@ import * as FileSystem from 'expo-file-system';
 import * as XLSX from 'xlsx';
 
 import COLLECTIONS from '../collectionNames';
-import { ProductType, Product, Category, Brand } from '../types';
+import { Product, Category, Brand } from '../types';
 import { uploadMultipleFilesToCloudinary } from './cloudinary/upload';
 
 // Filter Enums
@@ -26,6 +26,15 @@ export enum DirectSalesStatus {
   ALL = 'all',
   HAS_DIRECT = 'has_direct',
   NO_DIRECT = 'no_direct',
+}
+
+// Product Type Enum
+// ======================
+export enum ProductType {
+  ALL = 'Tất cả',
+  GOODS = 'Hàng hóa',
+  SERVICE = 'Dịch vụ',
+  COMBO = 'Combo',
 }
 
 // Filter Interfaces
@@ -68,42 +77,6 @@ export interface InventoryFilterOptions {
 }
 
 class ProductService {
-  private getStockConstraints(
-    stockStatus: StockFilterType,
-    stockRange: { min?: number; target: number }
-  ): (query: FirebaseFirestoreTypes.CollectionReference) => FirebaseFirestoreTypes.Query {
-    const { target, min } = stockRange;
-
-    switch (stockStatus) {
-      case StockFilterType.BELOW_MIN:
-        return (query) => query.where('inventory.current', '<=', target);
-      case StockFilterType.ABOVE_MAX:
-        return (query) => query.where('inventory.current', '>', target);
-      case StockFilterType.OUT_OF_STOCK:
-        return (query) => query.where('inventory.current', '==', 0);
-      case StockFilterType.CUSTOM:
-        if (min !== undefined) {
-          return (query) =>
-            query.where('inventory.current', '>=', min).where('inventory.current', '<=', target);
-        }
-        return (query) => query;
-      default:
-        return (query) => query;
-    }
-  }
-
-  private getTimeRangeConstraints(
-    field: string,
-    timeFilter?: TimeFilter
-  ): (query: FirebaseFirestoreTypes.CollectionReference) => FirebaseFirestoreTypes.Query {
-    if (!timeFilter || timeFilter.type !== TimeRangeType.CUSTOM || !timeFilter.range) {
-      return (query) => query;
-    }
-
-    return (query) =>
-      query.where(field, '>=', timeFilter.range!.start).where(field, '<=', timeFilter.range!.end);
-  }
-
   async filterProductsByUIOptions(
     branchId: string,
     options: InventoryFilterOptions
@@ -112,7 +85,8 @@ class ProductService {
       throw new Error('Filter options are required');
     }
 
-    // Sửa lại để truy vấn đúng collection con "products"
+    console.log('filterProductsByUIOptions - Options:', JSON.stringify(options, null, 2));
+
     const collectionRef = firestore()
       .collection(COLLECTIONS.PRODUCTS)
       .doc(branchId)
@@ -120,64 +94,148 @@ class ProductService {
 
     let query: FirebaseFirestoreTypes.Query = collectionRef;
 
-    // Thêm điều kiện tìm kiếm theo tên
-    if (options.name) {
-      query = query.where('name', '>=', options.name).where('name', '<=', options.name + '\uf8ff');
-    }
-
-    if (options.stockStatus && options.stockStatus !== StockFilterType.ALL) {
-      const stockRange = {
-        target: options.customStockRange?.target ?? 0,
-        min: options.customStockRange?.min,
-      };
-      const stockConstraint = this.getStockConstraints(options.stockStatus, stockRange);
-      query = stockConstraint(collectionRef);
-    }
-
-    if (options.expectedOutOfStock) {
-      const timeConstraint = this.getTimeRangeConstraints(
-        'inventory.expectedOutDate',
-        options.expectedOutOfStock
-      );
-      query = timeConstraint(collectionRef);
-    }
-
-    if (options.createdAt) {
-      const timeConstraint = this.getTimeRangeConstraints('createdAt', options.createdAt);
-      query = timeConstraint(collectionRef);
-    }
-
-    // Handle simple equality filters
-    if (options.brandId) {
+    // Áp dụng các equality filters
+    if (options.brandId && typeof options.brandId === 'string') {
       query = query.where('brandId', '==', options.brandId);
+      console.log('Applied brandId filter:', options.brandId);
     }
-    if (options.locationId) {
+
+    if (options.locationId && typeof options.locationId === 'string') {
       query = query.where('inventory.locationId', '==', options.locationId);
+      console.log('Applied locationId filter:', options.locationId);
     }
-    if (options.productType) {
+
+    if (
+      options.productType &&
+      options.productType !== ProductType.ALL &&
+      Object.values(ProductType).includes(options.productType)
+    ) {
       query = query.where('type', '==', options.productType);
+      console.log('Applied productType filter:', options.productType);
     }
+
     if (options.directSales && options.directSales !== DirectSalesStatus.ALL) {
       query = query.where(
         'isDirectSales',
         '==',
         options.directSales === DirectSalesStatus.HAS_DIRECT
       );
+      console.log('Applied directSales filter:', options.directSales);
     }
+
     if (options.isActive !== undefined) {
       query = query.where('isActive', '==', options.isActive);
+      console.log('Applied isActive filter:', options.isActive);
     }
 
-    // Handle pagination
+    if (options.linkedToSalesChannel !== undefined) {
+      query = query.where('linkedToSalesChannel', '==', options.linkedToSalesChannel);
+      console.log('Applied linkedToSalesChannel filter:', options.linkedToSalesChannel);
+    }
+
+    // Lấy dữ liệu từ Firestore
+    let products: Product[] = [];
+    try {
+      const snapshot = await query.get();
+      products = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      })) as Product[];
+      console.log('Products fetched from Firestore:', products.length);
+    } catch (error) {
+      console.error('filterProductsByUIOptions - Error fetching data:', error);
+      throw error;
+    }
+
+    // Lọc phía client để bao gồm tất cả sản phẩm khi typeFilter là ALL
+    let filteredProducts = [...products];
+
+    // Lọc theo name
+    if (options.name) {
+      const searchTerm = options.name.toLowerCase();
+      filteredProducts = filteredProducts.filter((product) => {
+        const idMatch =
+          product.id &&
+          typeof product.id === 'string' &&
+          product.id.toLowerCase().includes(searchTerm);
+        const nameMatch =
+          product.name &&
+          typeof product.name === 'string' &&
+          product.name.toLowerCase().includes(searchTerm);
+        return idMatch || nameMatch;
+      });
+      console.log('Products after name filter:', filteredProducts.length);
+    }
+
+    // Lọc theo stockStatus
+    if (options.stockStatus && options.stockStatus !== StockFilterType.ALL) {
+      const stockRange = {
+        target: options.customStockRange?.target ?? Infinity,
+        min: options.customStockRange?.min ?? 0,
+      };
+      filteredProducts = filteredProducts.filter((product) => {
+        if (!product.inventory || product.inventory.current === undefined) {
+          console.warn(`Sản phẩm ${product.id} không có dữ liệu tồn kho hợp lệ.`);
+          return false;
+        }
+        const currentStock = product.inventory.current;
+        const minStock = product.inventory?.min ?? 0;
+        const targetStock = product.inventory?.max ?? stockRange.target;
+
+        switch (options.stockStatus) {
+          case StockFilterType.BELOW_MIN:
+            return currentStock < minStock;
+          case StockFilterType.ABOVE_MAX:
+            return currentStock > targetStock;
+          case StockFilterType.OUT_OF_STOCK:
+            return currentStock === 0;
+          case StockFilterType.CUSTOM:
+            const customMin = stockRange.min ?? 0;
+            const customTarget = stockRange.target ?? Infinity;
+            return currentStock >= customMin && currentStock <= customTarget;
+          default:
+            return true;
+        }
+      });
+      console.log('Products after stockStatus filter:', filteredProducts.length);
+    }
+
+    // Lọc theo createdAt
+    if (options.createdAt && options.createdAt.type === TimeRangeType.CUSTOM) {
+      const { start, end } = options.createdAt.range;
+      filteredProducts = filteredProducts.filter((product) => {
+        const createdAt = product.createdAt?.toDate
+          ? product.createdAt.toDate()
+          : new Date(product.createdAt || 0);
+        return createdAt >= start && createdAt <= end;
+      });
+      console.log('Products after createdAt filter:', filteredProducts.length);
+    }
+
+    // Lọc theo expectedOutOfStock
+    if (options.expectedOutOfStock && options.expectedOutOfStock.type === TimeRangeType.CUSTOM) {
+      const { start, end } = options.expectedOutOfStock.range;
+      filteredProducts = filteredProducts.filter((product) => {
+        if (!product.inventory?.expectedOutDate) return false;
+        const expectedOutDate = product.inventory.expectedOutDate?.toDate
+          ? product.inventory.expectedOutDate.toDate()
+          : new Date(product.inventory.expectedOutDate || 0);
+        return expectedOutDate >= start && expectedOutDate <= end;
+      });
+      console.log('Products after expectedOutOfStock filter:', filteredProducts.length);
+    }
+
+    // Áp dụng limit và offset
+    if (options.offset) {
+      filteredProducts = filteredProducts.slice(options.offset);
+      console.log('Products after offset:', filteredProducts.length);
+    }
     if (options.limit) {
-      query = query.limit(options.limit);
+      filteredProducts = filteredProducts.slice(0, options.limit);
+      console.log('Products after limit:', filteredProducts.length);
     }
 
-    const snapshot = await query.get();
-    return snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    })) as Product[];
+    return filteredProducts;
   }
 
   async getAllProducts(branchId: string): Promise<Product[]> {
@@ -458,7 +516,15 @@ class ProductService {
             categoryHierarchy.length > 0
               ? { name: categoryHierarchy[categoryHierarchy.length - 1] }
               : null,
-          type: product['Loại hàng'] || ProductType.GOODS,
+          type: product['Loại hàng']
+            ? product['Loại hàng'] === 'Hàng hóa'
+              ? ProductType.GOODS
+              : product['Loại hàng'] === 'Dịch vụ'
+                ? ProductType.SERVICE
+                : product['Loại hàng'] === 'Combo - Đóng gói'
+                  ? ProductType.COMBO
+                  : ProductType.GOODS
+            : ProductType.GOODS,
           brand: product['Thương hiệu'] ? { name: product['Thương hiệu'] } : null,
           costPrice: Number(product['Giá vốn']) || null,
           sellingPrice: Number(product['Giá bán']) || null,
