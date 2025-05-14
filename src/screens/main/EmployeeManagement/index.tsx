@@ -31,6 +31,7 @@ export const EmployeeManagementScreen = () => {
   const [lastDoc, setLastDoc] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [hasMore, setHasMore] = useState(true); // Thêm trạng thái để kiểm tra có trang tiếp theo không
 
   const [visibleColumnsMap, setVisibleColumnsMap] = useState<Record<string, boolean>>(() => {
     const initialMap: Record<string, boolean> = {};
@@ -44,19 +45,23 @@ export const EmployeeManagementScreen = () => {
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
   const branchId = user?.branch || 'branch10'; 
-  const limitPerPage = 1000;
+  const itemsPerPage = 15; // Số nhân viên trên mỗi trang
 
   // Hàm lấy danh sách nhân viên với filterEmployees
-  const fetchEmployees = async (pageNum: number, lastDocParam?: any) => {
+  const fetchEmployees = async (pageNum: number, reset: boolean = false, lastDocParam?: any) => {
+    if (isLoading && !reset) return;
+
     setIsLoading(true);
     try {
       const filters: EmployeeFilter = {
         status: true, 
       };
 
-      const result = await EmployeeService.filterEmployees(branchId, filters, pageNum, limitPerPage, lastDocParam);
-      setEmployeeData(prev => pageNum === 1 ? result.data : [...prev, ...result.data]);
+      const result = await EmployeeService.filterEmployees(branchId, filters, pageNum, itemsPerPage, lastDocParam);
+      const newData = result.data || [];
+      setEmployeeData(prev => reset ? newData : [...prev, ...newData]);
       setLastDoc(result.lastDoc);
+      setHasMore(newData.length === itemsPerPage); // Nếu số lượng bằng itemsPerPage, có trang tiếp theo
     } catch (error: any) {
       console.error('Error fetching employees:', error);
       Alert.alert(
@@ -73,7 +78,7 @@ export const EmployeeManagementScreen = () => {
   // Tải dữ liệu ban đầu
   useEffect(() => {
     if (branchId) {
-      fetchEmployees(1);
+      fetchEmployees(1, true); // Tải lại từ trang 1 khi branchId thay đổi
     } else {
       Alert.alert('Lỗi', 'Không tìm thấy branchId. Vui lòng kiểm tra thông tin đăng nhập.');
     }
@@ -82,15 +87,16 @@ export const EmployeeManagementScreen = () => {
   // Tìm kiếm nhân viên
   const handleSearch = async () => {
     if (!searchTerm) {
-      fetchEmployees(1);
+      fetchEmployees(1, true);
       return;
     }
     setIsLoading(true);
     try {
-      const result = await EmployeeService.searchEmployeesByNameOrId(searchTerm, branchId, 1, limitPerPage);
-      setEmployeeData(result.data);
+      const result = await EmployeeService.searchEmployeesByNameOrId(searchTerm, branchId, 1, itemsPerPage);
+      setEmployeeData(result.data || []);
       setLastDoc(result.lastDoc);
       setPage(1);
+      setHasMore((result.data || []).length === itemsPerPage);
     } catch (error) {
       console.error('Failed to search employees:', error);
       Alert.alert('Lỗi', 'Không thể tìm kiếm nhân viên. Vui lòng thử lại.');
@@ -205,7 +211,7 @@ export const EmployeeManagementScreen = () => {
     try {
       console.log('Saved employee:', employee);
       setEmployeeData(prev => [employee, ...prev]); 
-      await fetchEmployees(1);
+      await fetchEmployees(1, true); // Tải lại từ trang 1 sau khi thêm
       Alert.alert('Thành công', `Đã thêm nhân viên ${employee.name}`);
     } catch (error: any) {
       console.error('Error saving employee:', error);
@@ -240,7 +246,7 @@ export const EmployeeManagementScreen = () => {
         await EmployeeService.deleteEmployee(id, branchId);
       }
       setSelectedRows([]);
-      fetchEmployees(1);
+      fetchEmployees(1, true); // Tải lại từ trang 1 sau khi xóa
       Alert.alert('Thành công', 'Đã xóa nhân viên được chọn.');
     } catch (error) {
       console.error('Failed to delete employees:', error);
@@ -252,6 +258,14 @@ export const EmployeeManagementScreen = () => {
     const defaultWidth = 120;
     return visibleColumns.reduce((sum, col) => sum + (col.width || defaultWidth), 0);
   }, [visibleColumns]);
+
+  // Hàm tải thêm khi cuộn
+  const handleLoadMore = () => {
+    if (!isLoading && hasMore && lastDoc) {
+      fetchEmployees(page + 1, false, lastDoc);
+      setPage(prev => prev + 1);
+    }
+  };
 
   // JSX chính
   return (
@@ -298,16 +312,18 @@ export const EmployeeManagementScreen = () => {
               columns={visibleColumns}
               data={filteredData}
               renderRowDetail={renderEmployeeDetail}
-              itemsPerPage={limitPerPage}
+              itemsPerPage={itemsPerPage}
               containerClassName="flex-1 bg-white rounded-t-lg overflow-hidden"
-              headerRowClassName="bg-gray-50 border-b border-gray-200 h-12"
-              headerCellClassName="..."
+              headerRowClassName="bg-gray-50 h-12 border-b border-gray-200 flex flex-row items-center"
+              headerCellClassName="text-gray-600 font-semibold px-3 text-xs uppercase"
               rowClassName="border-b border-gray-100 py-3"
-              cellClassName="..."
+              cellClassName="text-gray-700 text-sm px-3 py-3"
+              onEndReached={handleLoadMore}
+              onEndReachedThreshold={0.5}
+              ListFooterComponent={isLoading && hasMore ? <ActivityIndicator size="small" color="#0000ff" /> : null}
             />
           </View>
         </ScrollView>
-        
       </Block>
       {isUploading && (
         <View style={styles.loadingOverlay}>
@@ -317,7 +333,7 @@ export const EmployeeManagementScreen = () => {
       <Modal
         isVisible={isColumnSelectorVisible}
         onBackdropPress={() => setIsColumnSelectorVisible(false)}
-        position="center"
+        position='right'
         containerStyle={styles.modalContainerStyle}
       >
         <Block className="bg-white rounded-lg shadow-lg w-full overflow-hidden">
@@ -353,11 +369,13 @@ export const EmployeeManagementScreen = () => {
     </Container>
   );
 };
+
 const styles = StyleSheet.create({
   modalContainerStyle: {
     maxHeight: '85%',
     width: '90%',
     alignSelf: 'center',
+    marginTop: 90
   },
   modalScrollView: {
     maxHeight: 450,
