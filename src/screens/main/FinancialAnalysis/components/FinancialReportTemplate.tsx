@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Text, View, ActivityIndicator, ScrollView, Button } from 'react-native';
 import { useAppSelector } from '@hooks';  // Đảm bảo bạn đã import useAppSelector để lấy branchId từ Redux
 import FinancialReportService from '../../../../firebase/service/reports/finacial/FinancialReportService';
-import { FinancialReportFilters, FinancialSummaryReport } from '../../../../firebase/service/reports/finacial/type';
+import { FinancialReportFilters, FinancialSummaryReport,FinancialReportConcern } from '../../../../firebase/service/reports/finacial/type';
 
 const FinancialReportScreen = () => {
   const [loading, setLoading] = useState<boolean>(false);
@@ -36,9 +36,10 @@ const FinancialReportScreen = () => {
   }, [branchId]);
 
   useEffect(() => {
+    if (!branchId) return;
     const filters: FinancialReportFilters = {
       branchId: branchId,  // Sử dụng branchId lấy từ Redux
-      concern: 'SUMMARY',  // Hoặc concern khác như EXPENSES, SALES, v.v.
+      concern: FinancialReportConcern.SUMMARY,  // Hoặc concern khác như EXPENSES, SALES, v.v.
       startDate: new Date('2025-01-01'), // Chọn ngày bắt đầu
       endDate: new Date('2025-12-31'), // Chọn ngày kết thúc
     };
@@ -77,12 +78,22 @@ const FinancialReportScreen = () => {
           </View>
         ))
       )}
-      <Button title="Tải lại báo cáo" onPress={() => fetchFinancialReport({
-        branchId: branchId!,
-        concern: 'SUMMARY',
-        startDate: new Date('2025-01-01'),
-        endDate: new Date('2025-12-31'),
-      })} />
+     <Button
+  title="Tải lại báo cáo"
+  onPress={() => {
+    if (!branchId) {
+      setError('Không tìm thấy chi nhánh');
+      return;
+    }
+
+    fetchFinancialReport({
+      branchId,
+      concern: FinancialReportConcern.SUMMARY,
+      startDate: new Date('2025-01-01'),
+      endDate: new Date('2025-12-31'),
+    });
+  }}
+/>
     </ScrollView>
   );
 };
