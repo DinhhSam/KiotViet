@@ -189,7 +189,7 @@ class KiotVietService {
 
     const productMap: { [key: string]: { quantity: number; netRevenue: number } } = {};
     for (const receipt of receipts) {
-      if (receipt.status !== ReceiptStatus.PAID) continue;
+      if (receipt.status !== ReceiptStatus.PAID) continue;      
       for (const item of receipt.items) {
         if (!productMap[item.productId]) {
           productMap[item.productId] = { quantity: 0, netRevenue: 0 };
@@ -200,6 +200,7 @@ class KiotVietService {
     }
 
     const productsSnap = await getDocs(collection(db, `products/${currentBranchId}/products`));
+
     const products: Product[] = [];
     for (const doc of productsSnap.docs) products.push({ ...doc.data() as Product, id: doc.id });
 
@@ -480,6 +481,104 @@ class KiotVietService {
       throw new Error(`Product with ID ${productId} not found in branch ${branchId}`);
     }
     return products[0];
+  }
+  async getDailySalesSummary(targetDate: Date, branchId: string): Promise<{
+    totalSales: number;
+    totalReturns: number;
+    percentChangeVsYesterday: number;
+    percentChangeVsLastMonth: number;
+  }> {
+    const currentBranchId = branchId;
+
+    // Set time boundaries for the target date (midnight to midnight)
+    const startOfDay = new Date(targetDate);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(targetDate);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    // Query receipts and returns for the target date
+    const queryParams = [
+      { field: 'createdAt', operator: '>=', value: startOfDay },
+      { field: 'createdAt', operator: '<=', value: endOfDay },
+    ];
+    const receiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, queryParams));
+    const returnsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/returns`, queryParams));
+
+    let totalSales = 0;
+    let totalReturns = 0;
+
+    // Calculate total sales
+    for (const doc of receiptsSnap.docs) {
+      const data = doc.data() as Receipt;
+      if (data.status === ReceiptStatus.PAID) {
+        totalSales += Number(data.paymentInfo.total) || 0;
+      }
+    }
+
+    // Calculate total returns
+    for (const doc of returnsSnap.docs) {
+      const data = doc.data() as Receipt;
+      if (data.status === ReceiptStatus.RETURNED) {
+        totalReturns += Number(data.paymentInfo.total) || 0;
+      }
+    }
+
+    // Calculate sales for the previous day
+    const previousDayStart = new Date(startOfDay);
+    previousDayStart.setDate(startOfDay.getDate() - 1);
+    const previousDayEnd = new Date(endOfDay);
+    previousDayEnd.setDate(endOfDay.getDate() - 1);
+
+    const prevDayQueryParams = [
+      { field: 'createdAt', operator: '>=', value: previousDayStart },
+      { field: 'createdAt', operator: '<=', value: previousDayEnd },
+    ];
+    const prevDayReceiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, prevDayQueryParams));
+
+    let previousDaySales = 0;
+    for (const doc of prevDayReceiptsSnap.docs) {
+      const data = doc.data() as Receipt;
+      if (data.status === ReceiptStatus.PAID) {
+        previousDaySales += Number(data.paymentInfo.total) || 0;
+      }
+    }
+
+    // Calculate percentage change vs. previous day
+    const percentChangeVsYesterday = previousDaySales === 0
+      ? (totalSales === 0 ? 0 : Infinity)
+      : ((totalSales - previousDaySales) / previousDaySales) * 100;
+
+    // Calculate sales for the same period last month
+    const lastMonthStart = new Date(startOfDay);
+    lastMonthStart.setMonth(startOfDay.getMonth() - 1);
+    const lastMonthEnd = new Date(endOfDay);
+    lastMonthEnd.setMonth(endOfDay.getMonth() - 1);
+
+    const lastMonthQueryParams = [
+      { field: 'createdAt', operator: '>=', value: lastMonthStart },
+      { field: 'createdAt', operator: '<=', value: lastMonthEnd },
+    ];
+    const lastMonthReceiptsSnap = await getDocs(this.buildQuery(`receipts/${currentBranchId}/receipts`, lastMonthQueryParams));
+
+    let lastMonthSales = 0;
+    for (const doc of lastMonthReceiptsSnap.docs) {
+      const data = doc.data() as Receipt;
+      if (data.status === ReceiptStatus.PAID) {
+        lastMonthSales += Number(data.paymentInfo.total) || 0;
+      }
+    }
+
+    // Calculate percentage change vs. last month
+    const percentChangeVsLastMonth = lastMonthSales === 0
+      ? (totalSales === 0 ? 0 : Infinity)
+      : ((totalSales - lastMonthSales) / lastMonthSales) * 100;
+
+    return {
+      totalSales,
+      totalReturns,
+      percentChangeVsYesterday: Number.isFinite(percentChangeVsYesterday) ? Number(percentChangeVsYesterday.toFixed(2)) : 0,
+      percentChangeVsLastMonth: Number.isFinite(percentChangeVsLastMonth) ? Number(percentChangeVsLastMonth.toFixed(2)) : 0,
+    };
   }
 
 }
