@@ -40,7 +40,6 @@ const createInitialFilters = (): CashBookFilters => ({
   itemsPerPage: 15,
 });
 
-
 export const CashLedgerHeader: React.FC<CashLedgerHeaderProps> = ({
   searchTerm,
   filterType,
@@ -52,13 +51,11 @@ export const CashLedgerHeader: React.FC<CashLedgerHeaderProps> = ({
   handleExportPress,
   branchId,
   onSearchResult,
-  initialCashBookFilters, // Nhận bộ lọc khởi tạo từ props
-  onFiltersApplied, // Callback khi bộ lọc được áp dụng
+  initialCashBookFilters,
+  onFiltersApplied,
 }) => {
   const [isSearching, setIsSearching] = useState(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
-
-  // Sử dụng initialCashBookFilters từ props nếu có, nếu không thì dùng mặc định
   const [currentAppliedFilters, setCurrentAppliedFilters] = useState<CashBookFilters>(
     initialCashBookFilters || createInitialFilters()
   );
@@ -71,8 +68,9 @@ export const CashLedgerHeader: React.FC<CashLedgerHeaderProps> = ({
       const transaction = await TransactionService.searchTransactionById(searchTerm.trim(), branchId);
       if (transaction && onSearchResult) {
         onSearchResult(transaction);
-      } else if (!transaction) {
+      } else {
         Alert.alert('Thông báo', 'Không tìm thấy giao dịch.');
+        onSearchResult?.(null);
       }
     } catch (error) {
       console.error('Lỗi khi tìm kiếm giao dịch:', error);
@@ -83,18 +81,21 @@ export const CashLedgerHeader: React.FC<CashLedgerHeaderProps> = ({
   };
 
   const openFilterModal = () => {
+    console.log('Opening FilterModal');
     setIsFilterModalVisible(true);
   };
 
   const closeFilterModal = () => {
+    console.log('Closing FilterModal');
     setIsFilterModalVisible(false);
   };
 
   const handleApplyFilters = (appliedFilters: CashBookFilters) => {
     console.log('Applied Filters in Header:', appliedFilters);
-    setCurrentAppliedFilters(appliedFilters); // Lưu bộ lọc đã áp dụng
+    setCurrentAppliedFilters(appliedFilters);
+    handleSearch(''); // Reset searchTerm để ưu tiên bộ lọc
     if (onFiltersApplied) {
-      onFiltersApplied(appliedFilters); // Gọi callback để component cha xử lý
+      onFiltersApplied(appliedFilters);
     }
     closeFilterModal();
   };
@@ -122,7 +123,7 @@ export const CashLedgerHeader: React.FC<CashLedgerHeaderProps> = ({
             editable={!isSearching}
             containerClassName="border border-gray-300 rounded-md bg-white h-10 px-0"
             className="text-sm text-black font-inter_regular h-full py-0"
-            inputAlignItems="center" // Prop của TextField
+            inputAlignItems="center"
           />
         </Block>
 
@@ -145,7 +146,7 @@ export const CashLedgerHeader: React.FC<CashLedgerHeaderProps> = ({
         isVisible={isFilterModalVisible}
         onClose={closeFilterModal}
         onApply={handleApplyFilters}
-        initialFilters={currentAppliedFilters} 
+        initialFilters={currentAppliedFilters}
       />
     </>
   );

@@ -30,7 +30,7 @@ export interface CashBookFilters {
     partnerFilterMode?: 'all' | 'specific';
     partnerSearchTerm?: string;
     partnerPhone?: string;
-    includeInDebt?: boolean | null; 
+    includeInDebt?: boolean | null;
     itemsPerPage?: number;
 }
 
@@ -42,16 +42,28 @@ interface FilterModalProps {
 }
 
 const LEDGER_TYPES = [
-    { key: 'cash' as const, label: 'Tiền mặt' }, { key: 'bank' as const, label: 'Ngân hàng' },
-    { key: 'ewallet' as const, label: 'Ví điện tử' }, { key: null, label: 'Tổng quỹ' },
+    { key: 'cash' as const, label: 'Tiền mặt' },
+    { key: 'bank' as const, label: 'Ngân hàng' },
+    { key: 'ewallet' as const, label: 'Ví điện tử' },
+    { key: null, label: 'Tổng quỹ' },
 ];
-const VOUCHER_TYPES = [{ key: 'receipt' as const, label: 'Phiếu thu' }, { key: 'payment' as const, label: 'Phiếu chi' }];
-const STATUSES = [{ key: 'completed' as const, label: 'Đã thanh toán' }, { key: 'cancelled' as const, label: 'Đã hủy' }];
+const VOUCHER_TYPES = [
+    { key: 'receipt' as const, label: 'Phiếu thu' },
+    { key: 'payment' as const, label: 'Phiếu chi' },
+];
+const STATUSES = [
+    { key: 'completed' as const, label: 'Đã thanh toán' },
+    { key: 'cancelled' as const, label: 'Đã hủy' },
+];
 const BUSINESS_RESULT_TYPES = [
-    { key: 'accounted' as const, label: 'Có hạch toán' }, { key: 'unaccounted' as const, label: 'Không hạch toán' },
+    { key: 'accounted' as const, label: 'Có hạch toán' },
+    { key: 'unaccounted' as const, label: 'Không hạch toán' },
     { key: null, label: 'Tất cả' },
 ];
-const INCLUDE_IN_DEBT_OPTIONS = [{ key: true as const, label: 'Có' }, { key: false as const, label: 'Không' }]; // Thêm as const để TypeScript hiểu rõ hơn
+const INCLUDE_IN_DEBT_OPTIONS = [
+    { key: true as const, label: 'Có' },
+    { key: false as const, label: 'Không' },
+];
 const DEFAULT_ITEMS_PER_PAGE = 15;
 
 const createDefaultFilters = (): CashBookFilters => ({
@@ -63,14 +75,14 @@ const createDefaultFilters = (): CashBookFilters => ({
     endDate: null,
     voucherTypes: [],
     categorySearchTerm: '',
-    statuses: ['completed'],
+    statuses: [], // Không lọc status mặc định
     businessResultAccounting: null,
     creatorSearchTerm: '',
     employeeSearchTerm: '',
     partnerFilterMode: 'all',
     partnerSearchTerm: '',
     partnerPhone: '',
-    includeInDebt: null, // Khởi tạo là null để không có nút nào được chọn ban đầu
+    includeInDebt: null,
     itemsPerPage: DEFAULT_ITEMS_PER_PAGE,
 });
 
@@ -91,12 +103,9 @@ export const FilterModal: React.FC<FilterModalProps> = ({
 
     useEffect(() => {
         if (isVisible) {
-            // Khi modal hiển thị, cập nhật filters từ initialFilters
-            // Điều này đảm bảo rằng nếu initialFilters thay đổi từ bên ngoài, modal sẽ phản ánh
             setFilters({ ...createDefaultFilters(), ...initialFilters });
         }
     }, [isVisible, initialFilters]);
-
 
     const handleFilterChange = useCallback((key: keyof CashBookFilters, value: any) => {
         setFilters(prev => ({ ...prev, [key]: value }));
@@ -135,30 +144,29 @@ export const FilterModal: React.FC<FilterModalProps> = ({
     const hideDatePicker = useCallback(() => setDatePickerVisibility(false), []);
 
     const handleDateConfirm = useCallback((date: Date | undefined) => {
-        if (date) { handleFilterChange(datePickerMode, date); }
+        if (date) {
+            handleFilterChange(datePickerMode, date);
+        }
         hideDatePicker();
     }, [handleFilterChange, datePickerMode, hideDatePicker]);
 
-    // Sửa đổi cho voucherTypes: Chỉ cho phép chọn một hoặc không chọn
     const handleVoucherTypeToggle = useCallback((typeKey: 'receipt' | 'payment') => {
         const currentSelected = filters.voucherTypes?.[0];
         if (currentSelected === typeKey) {
-            handleFilterChange('voucherTypes', []); // Bỏ chọn nếu nhấn lại
+            handleFilterChange('voucherTypes', []);
         } else {
-            handleFilterChange('voucherTypes', [typeKey]); // Chọn mới
+            handleFilterChange('voucherTypes', [typeKey]);
         }
     }, [filters.voucherTypes, handleFilterChange]);
 
-    // Sửa đổi cho statuses: Chỉ cho phép chọn một hoặc không chọn
     const handleStatusToggle = useCallback((statusKey: 'completed' | 'cancelled') => {
         const currentSelected = filters.statuses?.[0];
         if (currentSelected === statusKey) {
-            handleFilterChange('statuses', []); 
+            handleFilterChange('statuses', []);
         } else {
-            handleFilterChange('statuses', [statusKey]); 
+            handleFilterChange('statuses', [statusKey]);
         }
     }, [filters.statuses, handleFilterChange]);
-
 
     const handleBusinessResultSelect = useCallback((typeKey: 'accounted' | 'unaccounted' | null) => {
         handleFilterChange('businessResultAccounting', typeKey);
@@ -173,15 +181,13 @@ export const FilterModal: React.FC<FilterModalProps> = ({
         }
     }, [filters.partnerFilterMode, handleFilterChange]);
 
-    // Sửa đổi cho includeInDebt: Chỉ cho phép chọn một hoặc không chọn (null)
     const handleIncludeInDebtToggle = useCallback((valueToSet: boolean) => {
         if (filters.includeInDebt === valueToSet) {
-            handleFilterChange('includeInDebt', null); 
+            handleFilterChange('includeInDebt', null);
         } else {
-            handleFilterChange('includeInDebt', valueToSet); 
+            handleFilterChange('includeInDebt', valueToSet);
         }
     }, [filters.includeInDebt, handleFilterChange]);
-
 
     const handleItemsPerPageChange = useCallback((text: string) => {
         const num = parseInt(text.replace(/[^0-9]/g, ''), 10);
@@ -197,6 +203,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
             ...filters,
             itemsPerPage: filters.itemsPerPage || DEFAULT_ITEMS_PER_PAGE,
         };
+        console.log('FilterModal: Applying filters:', finalFilters);
         onApply(finalFilters);
     }, [filters, onApply]);
 
@@ -310,27 +317,30 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                             )}
                         </View>
 
-                        {/* Section: Loại chứng từ (Cập nhật style) */}
+                        {/* Section: Loại chứng từ */}
                         <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Loại chứng từ</Text>
                         <View className="flex-row gap-3 mb-5">
                             {VOUCHER_TYPES.map(item => {
                                 const isSelected = filters.voucherTypes?.includes(item.key);
-                                return (<TouchableOpacity
-                                    key={item.key}
-                                    onPress={() => handleVoucherTypeToggle(item.key)}
-                                    className={clsx(
-                                        "flex-1 py-2.5 px-3 rounded-lg border bg-white items-center justify-center",
-                                        isSelected ? "border-blue-500 bg-blue-50" : "border-gray-300" 
-                                    )}>
-                                    <Text type='regular14' className={clsx(
-                                        isSelected ? "text-blue-600 font-medium" : "text-gray-700", 
-                                        "text-sm"
-                                    )}>{item.label}</Text>
-                                </TouchableOpacity>);
+                                return (
+                                    <TouchableOpacity
+                                        key={item.key}
+                                        onPress={() => handleVoucherTypeToggle(item.key)}
+                                        className={clsx(
+                                            "flex-1 py-2.5 px-3 rounded-lg border bg-white items-center justify-center",
+                                            isSelected ? "border-blue-500 bg-blue-50" : "border-gray-300"
+                                        )}
+                                    >
+                                        <Text type='regular14' className={clsx(
+                                            isSelected ? "text-blue-600 font-medium" : "text-gray-700",
+                                            "text-sm"
+                                        )}>{item.label}</Text>
+                                    </TouchableOpacity>
+                                );
                             })}
                         </View>
 
-                        {/* Section: Loại thu chi (TextField) */}
+                        {/* Section: Loại thu chi */}
                         <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Loại thu chi</Text>
                         <TextField
                             placeholder="Nhập tên loại thu chi để tìm..."
@@ -339,23 +349,26 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                             containerClassName="mb-5"
                         />
 
-                        {/* Section: Trạng thái (Cập nhật style) */}
+                        {/* Section: Trạng thái */}
                         <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Trạng thái</Text>
                         <View className="flex-row gap-3 mb-5">
                             {STATUSES.map(item => {
                                 const isSelected = filters.statuses?.includes(item.key);
-                                return (<TouchableOpacity
-                                    key={item.key}
-                                    onPress={() => handleStatusToggle(item.key)}
-                                    className={clsx(
-                                        "flex-1 py-2.5 px-3 rounded-lg border bg-white items-center justify-center",
-                                        isSelected ? "border-blue-500 bg-blue-50" : "border-gray-300"
-                                    )}>
-                                    <Text type='regular14' className={clsx(
-                                        isSelected ? "text-blue-600 font-medium" : "text-gray-700",
-                                        "text-sm"
-                                    )}>{item.label}</Text>
-                                </TouchableOpacity>);
+                                return (
+                                    <TouchableOpacity
+                                        key={item.key}
+                                        onPress={() => handleStatusToggle(item.key)}
+                                        className={clsx(
+                                            "flex-1 py-2.5 px-3 rounded-lg border bg-white items-center justify-center",
+                                            isSelected ? "border-blue-500 bg-blue-50" : "border-gray-300"
+                                        )}
+                                    >
+                                        <Text type='regular14' className={clsx(
+                                            isSelected ? "text-blue-600 font-medium" : "text-gray-700",
+                                            "text-sm"
+                                        )}>{item.label}</Text>
+                                    </TouchableOpacity>
+                                );
                             })}
                         </View>
 
@@ -416,12 +429,14 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                             {filters.partnerFilterMode === 'specific' && (
                                 <View className="pt-3 border-t border-gray-100">
                                     <TextField
-                                        placeholder="Tên, mã người nộp/nhận" value={filters.partnerSearchTerm || ''}
+                                        placeholder="Tên, mã người nộp/nhận"
+                                        value={filters.partnerSearchTerm || ''}
                                         onChangeText={(text) => handleFilterChange('partnerSearchTerm', text)}
                                         containerClassName="mb-2"
                                     />
                                     <TextField
-                                        placeholder="Điện thoại" value={filters.partnerPhone || ''}
+                                        placeholder="Điện thoại"
+                                        value={filters.partnerPhone || ''}
                                         onChangeText={(text) => handleFilterChange('partnerPhone', text)}
                                         keyboardType="phone-pad"
                                     />
@@ -429,26 +444,30 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                             )}
                         </View>
 
-                        {/* Section: Tính vào công nợ (Cập nhật style) */}
+                        {/* Section: Tính vào công nợ */}
                         <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Tính vào công nợ</Text>
                         <View className="flex-row gap-3 mb-5">
                             {INCLUDE_IN_DEBT_OPTIONS.map(item => {
                                 const isSelected = filters.includeInDebt === item.key;
-                                return (<TouchableOpacity
-                                    key={item.label} onPress={() => handleIncludeInDebtToggle(item.key)}
-                                    className={clsx(
-                                        "flex-1 py-2.5 px-3 rounded-lg border bg-white items-center justify-center",
-                                        isSelected ? "border-blue-500 bg-blue-50" : "border-gray-300"
-                                    )}>
-                                    <Text type='regular14' className={clsx(
-                                        isSelected ? "text-blue-600 font-medium" : "text-gray-700",
-                                        "text-sm"
-                                    )}>{item.label}</Text>
-                                </TouchableOpacity>);
+                                return (
+                                    <TouchableOpacity
+                                        key={item.label}
+                                        onPress={() => handleIncludeInDebtToggle(item.key)}
+                                        className={clsx(
+                                            "flex-1 py-2.5 px-3 rounded-lg border bg-white items-center justify-center",
+                                            isSelected ? "border-blue-500 bg-blue-50" : "border-gray-300"
+                                        )}
+                                    >
+                                        <Text type='regular14' className={clsx(
+                                            isSelected ? "text-blue-600 font-medium" : "text-gray-700",
+                                            "text-sm"
+                                        )}>{item.label}</Text>
+                                    </TouchableOpacity>
+                                );
                             })}
                         </View>
 
-                        {/* Section: Số bản ghi (TextField) */}
+                        {/* Section: Số bản ghi */}
                         <Text type='bold12' className="font-semibold text-gray-500 mb-2 uppercase tracking-[0.5px] text-xs">Số bản ghi / trang</Text>
                         <TextField
                             value={filters.itemsPerPage?.toString() ?? ''}
@@ -458,7 +477,6 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                             maxLength={3}
                             containerClassName="mb-5"
                         />
-
                     </ScrollView>
 
                     <View className="p-4 border-t border-gray-200 bg-white">
@@ -473,10 +491,14 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                 </View>
 
                 <DateTimePickerModal
-                    isVisible={isDatePickerVisible} mode="date"
-                    onConfirm={handleDateConfirm} onCancel={hideDatePicker}
+                    isVisible={isDatePickerVisible}
+                    mode="date"
+                    onConfirm={handleDateConfirm}
+                    onCancel={hideDatePicker}
                     date={filters[datePickerMode] || new Date()}
-                    confirmTextIOS="Xác nhận" cancelTextIOS="Hủy" locale="vi"
+                    confirmTextIOS="Xác nhận"
+                    cancelTextIOS="Hủy"
+                    locale="vi"
                     display={Platform.OS === 'ios' ? 'inline' : 'default'}
                 />
             </KeyboardAvoidingView>
