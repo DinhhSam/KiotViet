@@ -13,7 +13,7 @@ export const RevenuePieChart = () => {
       </Block>
 
       {/* Nội dung */}
-      <Block className="p-4 min-h-[300px]">
+      <Block className="p-4 min-h-[350px]">
         <RevenuePieChartKHData />
       </Block>
     </Block>

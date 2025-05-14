@@ -18,7 +18,7 @@ const ActivityHistoryScreen: React.FC = () => {
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
   const branchId = user?.branch || 'THUAN TIN';
-  const limit = 100;
+  const limit = 20;
 
   const fetchActivityHistory = async () => {
     setLoading(true);
@@ -27,7 +27,7 @@ const ActivityHistoryScreen: React.FC = () => {
       const sortedLogs = activityLogs.sort(
         (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       );
-      console.log('lich su nguoi dung logs:', sortedLogs);
+      console.log('lich su nguoi dung logsdsdsd:', sortedLogs);
       setLogs(sortedLogs);
     } catch (error) {
       console.error('Error fetching activity history:', error);

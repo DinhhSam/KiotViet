@@ -41,7 +41,7 @@ const mapTimeFilterToVietnamese = (filter: TimeFilter): string => {
   return timeFilterMap[filter] || filter;
 };
 
-const TestScreen: React.FC = () => {
+const TopSellingProductsChartDT: React.FC = () => {
   const [timeFilter, setTimeFilter] = useState<TimeFilter>(TimeFilter.TODAY);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -195,4 +195,4 @@ const TestScreen: React.FC = () => {
   );
 };
 
-export default TestScreen;
+export default TopSellingProductsChartDT;

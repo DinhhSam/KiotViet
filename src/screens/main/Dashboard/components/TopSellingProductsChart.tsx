@@ -30,7 +30,7 @@ export const TopSellingProductsChart = () => {
       {/* Tiêu đề */}
       <Block className="items-center py-4 border-b border-gray-200 bg-gray-50">
         <Text type="semiBold16" className="text-gray-800 tracking-wide">
-          TOP 10 SẢN PHẨM BÁN CHẠY NHẤT
+          TOP SẢN PHẨM BÁN CHẠY NHẤT
         </Text>
       </Block>
 
