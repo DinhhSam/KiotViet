@@ -135,7 +135,7 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
         </TouchableOpacity>
         {showFile && (
           <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white p-4 shadow">
-            {/* <ImportExcel
+            <ImportExcel
               renderAsDropdownItem={true}
               branchId={branchId}
               onImportSuccess={handleImportSuccess}
@@ -147,13 +147,7 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
                 console.log('Export triggered');
                 setShowFile(false);
               }}
-            /> */}
-            <TouchableOpacity onPress={() => setShowFeatureNotice(true)}>
-              <Text type="medium14">ImportExcel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity className="mt-3" onPress={() => setShowFeatureNotice(true)}>
-              <Text type="medium14">ExportExcel</Text>
-            </TouchableOpacity>
+            />
           </Block>
         )}
       </Block>

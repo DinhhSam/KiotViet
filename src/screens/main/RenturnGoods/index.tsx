@@ -10,13 +10,15 @@ import Header from './componets/Header';
 import ReceiptService from 'firebase/service/receiptService';
 import { useAppSelector } from '@hooks';
 import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
-import { Timestamp } from '@react-native-firebase/firestore';
 
+// Component InfoRow (đã sửa lỗi Timestamp trước đó)
 const InfoRow = ({ label, value }: { label: string; value: any }) => {
   const formatValue = (val: any) => {
     if (val === null || val === undefined) return '--';
     if (val instanceof Date) return val.toLocaleString();
-    if (val instanceof Timestamp) return val.toDate().toLocaleString();
+    if (val && typeof val === 'object' && 'seconds' in val && 'nanoseconds' in val) {
+      return new Date(val.seconds * 1000).toLocaleString();
+    }
     if (typeof val === 'object') {
       if ('current' in val) return JSON.stringify(val);
       if ('name' in val) return val.name || '--';
@@ -72,12 +74,16 @@ export const ReturnGoods = () => {
         const mappedReceipts = data.map((receipt) => ({
           ...receipt,
           createdAt:
-            receipt.createdAt instanceof Timestamp
-              ? receipt.createdAt.toDate().toLocaleString()
+            receipt.createdAt &&
+            'seconds' in receipt.createdAt &&
+            'nanoseconds' in receipt.createdAt
+              ? new Date(receipt.createdAt.seconds * 1000).toLocaleString()
               : new Date().toLocaleString(),
           returnedAt:
-            receipt.returnedAt instanceof Timestamp
-              ? receipt.returnedAt.toDate().toLocaleString()
+            receipt.returnedAt &&
+            'seconds' in receipt.returnedAt &&
+            'nanoseconds' in receipt.returnedAt
+              ? new Date(receipt.returnedAt.seconds * 1000).toLocaleString()
               : new Date().toLocaleString(),
         }));
         setOriginalReceipts(mappedReceipts); // Lưu dữ liệu gốc
@@ -292,18 +298,6 @@ export const ReturnGoods = () => {
       <Block className="flex-1 items-center justify-center">
         <Text type="medium14" className="text-red-500">
           {error}
-        </Text>
-      </Block>
-    );
-  }
-
-  if (sortedReceipts.length === 0) {
-    return (
-      <Block className="flex-1 items-center justify-center">
-        <Text type="medium14" className="text-gray-600">
-          {searchCode
-            ? `Không tìm thấy hóa đơn với mã "${searchCode}".`
-            : 'Không có hóa đơn đã trả để hiển thị.'}
         </Text>
       </Block>
     );
