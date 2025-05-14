@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Button, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, Button, ActivityIndicator, ScrollView,Pressable } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import GoodsReportService from 'firebase/service/reports/goods/GoodsReportService';
 import { AnalysisFilters, ConcernType, ProfitAnalysisReport, SalesAnalysisReport } from 'firebase/service/reports/goods/type';
@@ -238,14 +238,14 @@ const CommodityByDateTable: React.FC = () => {
       </View>
     </View>
    {/* Nút xuất  */}
-    <View className="mb-4 rounded-lg overflow-hidden">
-      <Button title="Xuất PDF" onPress={handleExportPDF} />
-    </View>
-    {/* Nút lấy báo cáo */}
-    <View className="mb-6 rounded-lg overflow-hidden">
-      <Button title="Lấy Báo Cáo" onPress={fetchReports} />
-    </View>
-  
+    <Pressable onPress={fetchReports} className="bg-blue-600 rounded-xl py-3 px-4 mb-6 shadow-sm">
+        <Text className="text-white text-center text-base font-semibold">Lấy báo cáo</Text>
+    </Pressable>
+               
+    <Pressable onPress={handleExportPDF} className="bg-green-600 rounded-xl py-3 px-4 mb-6 shadow-sm">
+        <Text className="text-white text-center text-base font-semibold">Xuất PDF</Text>
+    </Pressable>
+
     {/* Kết quả báo cáo */}
     <View className="flex-1 rounded-lg overflow-hidden">
       {loading ? (
