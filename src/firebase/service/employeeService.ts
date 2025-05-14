@@ -19,11 +19,16 @@ import firestore from '@react-native-firebase/firestore';
 
 class EmployeeService {
   // Tạo mã nhân viên tự động
-  private async generateEmployeeCode(branchId: string): Promise<string> {
-    const employeesSnapshot = await getCollection<Employee>(`employees/${branchId}/employees`);
-    const count = employeesSnapshot.length + 1;
-    return `NV${count.toString().padStart(6, '0')}`;
+private async generateEmployeeCode(branchId: string): Promise<string> {
+  const employeesSnapshot = await getCollection<Employee>(`employees/${branchId}/employees`);
+  let count = employeesSnapshot.length + 1;
+  let newCode = `NV${count.toString().padStart(6, '0')}`;
+  while (employeesSnapshot.some((emp) => emp.id === newCode)) {
+    count++;
+    newCode = `NV${count.toString().padStart(6, '0')}`;
   }
+  return newCode;
+}
 
   // Lấy tất cả nhân viên (có phân trang)
   async getAllEmployees(
@@ -54,6 +59,16 @@ class EmployeeService {
       return result;
     } catch (error) {
       console.error('Error getting employees by branch:', error);
+      throw error;
+    }
+  }
+
+  // Thêm hàm uploadFileToCloudinary
+  async uploadFileToCloudinary(fileUri: string): Promise<string> {
+    try {
+      return await uploadFileToCloudinary(fileUri);
+    } catch (error) {
+      console.error('Error in EmployeeService.uploadFileToCloudinary:', error);
       throw error;
     }
   }
