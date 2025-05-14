@@ -35,8 +35,8 @@ export interface Deduction {
   deductionConditionType ?: DeductionConditionType;
   conditionCount: number; // Số lần or Số block
   amount: number; // khoan giảm trừ
-  createdAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
-  updatedAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export interface WorkShift {
@@ -69,8 +69,8 @@ export interface Allowance {
   type: AllowanceType; 
   allowanceReceiveType: 'VND' | 'PERCENT';
   amount: number;
-  createdAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
-  updatedAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export interface Department {
@@ -78,8 +78,8 @@ export interface Department {
   name: string;
   description?: string;
   status: 'active' | 'inactive';
-  createdAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
-  updatedAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export interface CommissionTable {
@@ -89,6 +89,6 @@ export interface CommissionTable {
   scopeType: ScopeType;
   applyStatus: ApplyStatus;
   applyBranches: string[];
-  createdAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
-  updatedAt?: FirebaseFirestoreTypes.Timestamp | FieldValue;
+  createdAt?: Date;
+  updatedAt?: Date;
 }

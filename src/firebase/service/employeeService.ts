@@ -8,14 +8,13 @@ import {
   deleteDocument,
   getCollection,
 } from 'firebase/service/firestoreService';
-import { serverTimestamp } from 'firebase/firestore';
 import { AppError } from 'firebase/exceptions/customException';
 import { ErrorCode } from 'firebase/exceptions/errorCode';
 import { uploadFileToCloudinary } from './cloudinary/upload';
 import { Employee, EmployeeFilter, fieldMap, Position } from 'firebase/types/employee';
 import * as XLSX from 'xlsx';
 import RNFS from 'react-native-fs';
-import firestore from '@react-native-firebase/firestore';
+import firestore, { Timestamp } from '@react-native-firebase/firestore';
 
 class EmployeeService {
   // Tạo mã nhân viên tự động
@@ -113,13 +112,13 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
           avatarUrl = '';
         }
       }
-
+      const now = new Date();
       const employeeWithAvatar: Employee = {
         ...employee,
         id: employeeId,
         avatarUrl: avatarUrl || employee.avatarUrl || '',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        createdAt:  now,
+        updatedAt: now,
         status: employee.status ?? true,
       };
 
@@ -144,7 +143,7 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
     try {
       await updateDocument(`employees/${branchId}/employees`, employeeId, {
         ...updatedData,
-        updatedAt: serverTimestamp(),
+        updatedAt: new Date(),
         updatedBy,
       });
     } catch (error) {
@@ -187,7 +186,7 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
     try {
       await updateDocument(`employees/${branchId}/employees`, employeeId, {
         salary: updatedSalary,
-        updatedAt: serverTimestamp(),
+        updatedAt: new Date(),
         updatedBy,
       });
     } catch (error) {
@@ -300,8 +299,8 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
       const newDeduction: Deduction = {
         ...deduction,
         id: deductionId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
       };
       await setDocument(`employees/${branchId}/deductions`, deductionId, newDeduction);
       return { success: true, deductionId };
@@ -324,7 +323,7 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
     try {
       await updateDocument(`employees/${branchId}/deductions`, deductionId, {
         ...updatedDeduction,
-        updatedAt: serverTimestamp(),
+        updatedAt: new Date(),
       });
     } catch (error) {
       console.error('Error updating deduction:', error);
@@ -450,8 +449,8 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
       const newAllowance: Allowance = {
         ...allowance,
         id: allowanceId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
       };
       await setDocument(`employees/${branchId}/allowances`, allowanceId, newAllowance);
       return { success: true, allowanceId };
@@ -474,7 +473,7 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
     try {
       await updateDocument(`employees/${branchId}/allowances`, allowanceId, {
         ...updatedAllowance,
-        updatedAt: serverTimestamp(),
+        updatedAt: new Date(),
       });
     } catch (error) {
       console.error('Error updating allowance:', error);
@@ -524,8 +523,8 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
       const newDepartment: Department = {
         ...department,
         id: departmentId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
         status: department.status ?? 'active',
       };
       await setDocument(`employees/${branchId}/departments`, departmentId, newDepartment);
@@ -549,7 +548,7 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
     try {
       await updateDocument(`employees/${branchId}/departments`, departmentId, {
         ...updatedDepartment,
-        updatedAt: serverTimestamp(),
+        updatedAt: new Date(),
       });
     } catch (error) {
       console.error('Error updating department:', error);
@@ -599,8 +598,8 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
       const newCommissionTable: CommissionTable = {
         ...commissionTable,
         id: commissionId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
       };
       await setDocument(`employees/${branchId}/commissionTables`, commissionId, newCommissionTable);
       return { success: true, commissionId };
@@ -623,7 +622,7 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
     try {
       await updateDocument(`employees/${branchId}/commissionTables`, commissionId, {
         ...updatedCommission,
-        updatedAt: serverTimestamp(),
+        updatedAt: new Date(),
       });
     } catch (error) {
       console.error('Error updating commission table:', error);
@@ -675,8 +674,8 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
       for (const row of rawData) {
         const employee: Partial<Employee> = {
           id: firestore().collection('employees').doc().id,
-          createdAt: firestore.FieldValue.serverTimestamp(),
-          updatedAt: firestore.FieldValue.serverTimestamp(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
         };
   
         for (const [vnKey, value] of Object.entries(row)) {
@@ -710,12 +709,13 @@ private async generateEmployeeCode(branchId: string): Promise<string> {
     position: Position
   ): Promise<{ success: true; positionId: string } | AppError> {
     try {
+      const now = new Date();
       const positionId = position.id || `pos_${Date.now()}`; // Tạo ID nếu không có
       const newPosition: Position = {
         ...position,
         id: positionId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        createdAt:  now,
+        updatedAt: now,
         status: position.status ?? 'active', // Mặc định là "active" nếu không có
       };
       await setDocument(`employees/${branchId}/positions`, positionId, newPosition);
@@ -747,7 +747,7 @@ async updatePosition(
     // Chuẩn bị dữ liệu cập nhật
     const dataToUpdate: Partial<Position> = {
       ...updatedData,
-      updatedAt: serverTimestamp(),
+      updatedAt: new Date(),
     };
 
     // Cập nhật vào Firestore
