@@ -1,4 +1,4 @@
-import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
+import firestore, { FirebaseFirestoreTypes, Timestamp } from '@react-native-firebase/firestore';
 import { ImportOrder, ImportOrderStatus } from 'firebase/types/import-order';
 import { Supplier } from 'firebase/types/supplier';
 
@@ -363,11 +363,13 @@ class SupplierService {
 
   async filterOrder(
     branchId: string,
-    status: ImportOrderStatus[],
-    startDate?: Date,
-    endDate?: Date,
-    createdBy?: string[],
-    importedBy?: string[]
+    filters: {
+      status?: ImportOrderStatus[];
+      dateRange?: { from: Date; to: Date };
+      createdBy?: string[];
+      importedBy?: string[];
+      supplierIds?: string[];
+    }
   ): Promise<ImportOrder[]> {
     try {
       const orders: ImportOrder[] = [];
@@ -379,34 +381,38 @@ class SupplierService {
         ) as FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>;
 
       // Lọc theo trạng thái
-      if (status && status.length > 0) {
-        query = query.where('status', 'in', status);
+      if (filters.status && filters.status.length > 0) {
+        query = query.where('status', 'in', filters.status);
       }
 
       // Lọc theo thời gian tạo
-      if (startDate) {
-        query = query.where('createdAt', '>=', startDate);
-      }
-
-      if (endDate) {
-        query = query.where('createdAt', '<=', endDate);
+      if (filters.dateRange) {
+        query = query.where('createdAt', '>=', filters.dateRange.from);
+        query = query.where('createdAt', '<=', filters.dateRange.to);
       }
 
       // Lọc theo người tạo
-      if (createdBy && createdBy.length > 0) {
-        query = query.where('createdBy', 'in', createdBy);
+      if (filters.createdBy && filters.createdBy.length > 0) {
+        query = query.where('createdBy', 'in', filters.createdBy);
       }
 
-      // Lọc theo người nhập
-      if (importedBy && importedBy.length > 0) {
-        query = query.where('importedBy', 'in', importedBy);
+      // Lọc theo nhà cung cấp
+      if (filters.supplierIds && filters.supplierIds.length > 0) {
+        query = query.where('supplierId', 'in', filters.supplierIds);
       }
 
       const snapshot = await query.get();
 
       snapshot.forEach((doc) => {
         if (doc.exists) {
-          orders.push(doc.data() as ImportOrder);
+          const data = doc.data();
+          if (data.createdAt && data.createdAt instanceof Timestamp) {
+            data.createdAt = data.createdAt.toDate();
+          }
+          if (data.updatedAt && data.updatedAt instanceof Timestamp) {
+            data.updatedAt = data.updatedAt.toDate();
+          }
+          orders.push(data as ImportOrder);
         }
       });
 
