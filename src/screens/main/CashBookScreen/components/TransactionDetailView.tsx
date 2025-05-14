@@ -3,7 +3,6 @@ import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Block, Text, Button } from '@components';
 import { Transaction } from '../types';
 
-
 interface TransactionDetailViewProps {
   transaction: Transaction;
 }
@@ -56,16 +55,14 @@ export const TransactionDetailView: React.FC<TransactionDetailViewProps> = ({ tr
           <InfoRow label="Mã phiếu" value={transaction.voucherCode} valueIsLink onLinkPress={() => alert(`Chi tiết phiếu ${transaction.voucherCode}`)} />
           <InfoRow label="Thời gian" value={transaction.time} />
           <InfoRow label="Giá trị" value={String(transaction.amount || 0)} valueStyle={{ fontWeight: 'bold' }} />
-          <InfoRow label="Người nộp" value={`${transaction.partnerCode || ''} - ${transaction.partner || ''}`} valueIsLink onLinkPress={() => alert(`Xem đối tác ${transaction.partnerCode}`)} />
+          <InfoRow label="Người nộp" value={transaction.partner || '---'} valueIsLink onLinkPress={() => alert(`Xem đối tác ${transaction.partnerCode}`)} />
           <InfoRow label="Số điện thoại" value={transaction.phone} />
           <InfoRow label="Địa chỉ" value={transaction.address} />
           <InfoRow label="Chi nhánh" value={transaction.branchName} />
           <InfoRow label="Loại thu chi" value={transaction.transactionType} />
-          <InfoRow label="Trạng thái" value={transaction.status} />
-          <InfoRow label="Người tạo" value={transaction.creator} />
+          <InfoRow label="Trạng thái" value={transaction.status} /> 
           <InfoRow label="Nhân viên" value={transaction.employeeName} />
-          <InfoRow label="Đối tượng nộp" value={transaction.payerType} />
-
+          <InfoRow label="Đối tượng nộp" value={transaction.partnerCode || '---'} /> 
           <Block className="mt-2 mb-3">
             <Text type="regular14" className="text-gray-600 mb-1">
               Ghi chú:

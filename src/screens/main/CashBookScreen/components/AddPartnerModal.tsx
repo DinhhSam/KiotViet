@@ -47,8 +47,25 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
   }, [isVisible]);
 
   const handleSavePartner = async () => {
+    // Kiểm tra các trường bắt buộc
     if (name.trim() === '') {
-      alert(`${partnerLabel} không được để trống.`);
+      alert(`Bạn đang cần nhập trường ${partnerLabel}.`);
+      return;
+    }
+    if (phone.trim() === '') {
+      alert('Bạn đang cần nhập trường Điện thoại.');
+      return;
+    }
+    if (address.trim() === '') {
+      alert('Bạn đang cần nhập trường Địa chỉ.');
+      return;
+    }
+    if (region.trim() === '') {
+      alert('Bạn đang cần nhập trường Khu vực.');
+      return;
+    }
+    if (ward.trim() === '') {
+      alert('Bạn đang cần nhập trường Phường xã.');
       return;
     }
 
@@ -56,11 +73,11 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
       id: '', // ID sẽ được sinh tự động trong TransactionService
       name: name.trim(),
       type: type === 'receipt' ? 'PersonSend' : 'PersonReceive',
-      phone: phone.trim() || undefined,
-      address: address.trim() || undefined,
-      region: region.trim() || undefined,
-      ward: ward.trim() || undefined,
-      note: note.trim() || undefined,
+      phone: phone.trim(),
+      address: address.trim(),
+      region: region.trim(),
+      ward: ward.trim(),
+      note: note.trim() || undefined, // Ghi chú không bắt buộc
       createdAt: new Date(),
       createdBy,
     };
@@ -136,7 +153,9 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
 
           {/* Điện thoại */}
           <Block className="mb-4">
-            <Text type="regular14" className="text-gray-600 mb-1">Điện thoại</Text>
+            <Text type="regular14" className="text-gray-600 mb-1">
+              Điện thoại <Text className="text-red-500">*</Text>
+            </Text>
             <TextField
               placeholder="Nhập số điện thoại"
               value={phone}
@@ -149,7 +168,9 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
 
           {/* Địa chỉ */}
           <Block className="mb-4">
-            <Text type="regular14" className="text-gray-600 mb-1">Địa chỉ</Text>
+            <Text type="regular14" className="text-gray-600 mb-1">
+              Địa chỉ <Text className="text-red-500">*</Text>
+            </Text>
             <TextField
               placeholder="Nhập địa chỉ"
               value={address}
@@ -161,7 +182,9 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
 
           {/* Khu vực */}
           <Block className="mb-4">
-            <Text type="regular14" className="text-gray-600 mb-1">Khu vực</Text>
+            <Text type="regular14" className="text-gray-600 mb-1">
+              Khu vực <Text className="text-red-500">*</Text>
+            </Text>
             <TextField
               placeholder="Nhập Tỉnh/TP - Quận/Huyện"
               value={region}
@@ -173,7 +196,9 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
 
           {/* Phường xã */}
           <Block className="mb-4">
-            <Text type="regular14" className="text-gray-600 mb-1">Phường xã</Text>
+            <Text type="regular14" className="text-gray-600 mb-1">
+              Phường xã <Text className="text-red-500">*</Text>
+            </Text>
             <TextField
               placeholder="Nhập Phường/Xã"
               value={ward}

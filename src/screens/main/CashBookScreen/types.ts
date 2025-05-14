@@ -1,4 +1,3 @@
-// src/screens/CashBook/types.ts
 export interface Transaction {
   id: string;
   voucherCode: string; // Mã phiếu
@@ -16,10 +15,10 @@ export interface Transaction {
   // --- Các trường cần thêm cho giao diện chi tiết ---
   branchName?: string;         // Tên chi nhánh
   paymentReason?: string;      // Loại thu chi chi tiết (VD: "Thu Tiền khách trả")
-  createdBy?: string;          // Người tạo
+  createdBy?: string;          // Người tạo (đã có trong comment, thêm vào đây)
   employeeName?: string;       // Nhân viên thực hiện (có thể trùng người tạo)
   payerType?: string;          // Đối tượng nộp (VD: "Khách hàng", "Nhà cung cấp")
-  relatedInvoiceId?: string; // Mã hóa đơn liên quan
+  relatedInvoiceId?: string;   // Mã hóa đơn liên quan
   transferContent?: string;    // Nội dung chuyển khoản (nếu là ngân hàng)
   accountName?: string;        // Tên tài khoản (nếu là ngân hàng)
   accountNumber?: string;      // Số tài khoản (nếu là ngân hàng)
