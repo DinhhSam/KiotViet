@@ -9,7 +9,7 @@ export * from './CashBookScreen';
 export * from './BranchManagement';
 
 export * from './Dashboard/components/RevenueBarChart';
-export * from './Dashboard/components/RevenuePieChart';
+export * from './Dashboard/components/RevenuePieChartKH';
 export * from './CheckInventory/componets/createPR';
 export * from './PriceSettingsScreen';
 export * from './ExportCancel';
@@ -19,7 +19,7 @@ export * from './Order';
 export * from './RenturnGoods';
 
 export * from './Dashboard/components/RevenueBarChart';
-export * from './Dashboard/components/RevenuePieChart';
+export * from './Dashboard/components/RevenuePieChartKH';
 
 // PriceSettingsScreen
 export * from './PriceSettingsScreen/components/FilterModal/components/FilterSection';
