@@ -57,7 +57,7 @@ export interface Receipt {
   createdBy?: string; // tên người bán
   updatedBy?: string;
   returnedAt?: Date | Timestamp | FieldValue;
-  staffId: string; // mã người bán
+  staffId?: string; // mã người bán
   chanelId: string;
   chanelSaleName: string;
   status?: ReceiptStatus;

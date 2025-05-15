@@ -115,7 +115,7 @@ class SupplierService {
   async deleteSupplier(branchId: string, supplierId: string): Promise<string> {
     try {
       await firestore()
-        .collection(COLLECTIONS.SUPPLIERS)
+        .collection(COLLECTIONS.SUPPLY)
         .doc(branchId)
         .collection(COLLECTIONS.SUPPLIERS)
         .doc(supplierId)
@@ -141,7 +141,7 @@ class SupplierService {
     try {
       const suppliers: Supplier[] = [];
       let query = firestore()
-        .collection(COLLECTIONS.SUPPLIERS)
+        .collection(COLLECTIONS.SUPPLY)
         .doc(branchId)
         .collection(COLLECTIONS.SUPPLIERS)
         .where('name', '>=', searchText)
