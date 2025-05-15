@@ -13,6 +13,8 @@ import {
   InventoryTransactionType,
   InventoryTransaction,
 } from 'firebase/types/inventory-transactions.ts';
+import routes from '@navigation/routes';
+import { requestNavigate } from '@services/NavigationService';
 
 interface InfoRowProps {
   label: string;
@@ -32,18 +34,11 @@ const InfoRow = ({ label, value }: InfoRowProps) => {
   };
 
   const formatValue = (val: any) => {
-    console.log('Đang định dạng giá trị:', { label, value: val });
     if (val === null || val === undefined) return '--';
-    if (val instanceof Date) {
-      return formatDateTime(val);
-    }
+    if (val instanceof Date) return formatDateTime(val);
     if (typeof val === 'object') {
-      if ('current' in val) {
-        return JSON.stringify(val);
-      }
-      if ('name' in val) {
-        return val.name || '--';
-      }
+      if ('current' in val) return JSON.stringify(val);
+      if ('name' in val) return val.name || '--';
       return JSON.stringify(val);
     }
     if (typeof val === 'string' && val === '') return '--';
@@ -52,11 +47,15 @@ const InfoRow = ({ label, value }: InfoRowProps) => {
   };
 
   return (
-    <Block className="mb-2 flex-row justify-between">
-      <Text type="regular14" className="text-gray-600">
+    <Block className="mb-2 w-full flex-row items-start justify-between">
+      <Text type="regular14" className="w-[40%] text-gray-600">
         {label}
       </Text>
-      <Text type="regular14" className="text-gray-800">
+
+      <Text
+        type="regular14"
+        className="w-[30%] text-right text-gray-800"
+        style={{ flexWrap: 'wrap', textAlign: 'right' }}>
         {formatValue(value)}
       </Text>
     </Block>
@@ -85,47 +84,41 @@ export const CheckInventory = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  const refreshData = async () => {
+    if (!branchId) {
+      setError('Không tìm thấy branchId trong thông tin người dùng');
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data } = await InventoryService.getStockCheckTransactions(branchId);
+      console.log('Dữ liệu từ getStockCheckTransactions:', data);
+      if (!data || !Array.isArray(data)) {
+        throw new Error('Dữ liệu trả về không hợp lệ');
+      }
+      const processedData = data.map((item) => ({
+        ...item,
+        createdAt: item.createdAt?.toDate ? item.createdAt.toDate() : new Date(item.createdAt),
+        updatedAt: item.updatedAt?.toDate ? item.updatedAt.toDate() : new Date(item.updatedAt),
+      }));
+      setInventories(processedData);
+      setFilteredInventories(processedData);
+    } catch (err) {
+      setError('Lỗi khi lấy dữ liệu kiểm kho: ' + (err as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchInventoryData = async () => {
-      if (!branchId) {
-        setError('Không tìm thấy branchId trong thông tin người dùng');
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      try {
-        const { data } = await InventoryService.getStockCheckTransactions(branchId);
-        console.log('Dữ liệu từ getStockCheckTransactions:', data);
-        if (!data || !Array.isArray(data)) {
-          throw new Error('Dữ liệu trả về không hợp lệ');
-        }
-        const processedData = data.map((item) => ({
-          ...item,
-          createdAt: item.createdAt?.toDate ? item.createdAt.toDate() : new Date(item.createdAt),
-          updatedAt: item.updatedAt?.toDate ? item.updatedAt.toDate() : new Date(item.updatedAt),
-        }));
-        setInventories(processedData);
-        setFilteredInventories(processedData);
-      } catch (err) {
-        setError('Lỗi khi lấy dữ liệu kiểm kho: ' + (err as Error).message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchInventoryData();
+    refreshData();
   }, [branchId]);
 
   const handleApplyFilters = (filteredData: InventoryTransaction[]) => {
-    if (filteredData && filteredData.length > 0) {
-      console.log('Dữ liệu áp dụng vào bảng:', filteredData);
-      // Tạo một bản sao mới để đảm bảo React nhận diện thay đổi
-      setFilteredInventories([...filteredData]);
-    } else {
-      console.log('Không có dữ liệu lọc, trả về dữ liệu gốc:', inventories);
-      setFilteredInventories([...inventories]);
-    }
+    console.log('Dữ liệu áp dụng vào bảng:', filteredData);
+    setFilteredInventories([...filteredData]);
   };
 
   const toggleSelect = (id: string) => {
@@ -171,7 +164,7 @@ export const CheckInventory = () => {
     if (sortState.star === 'asc') {
       updatedInventories.sort((a, b) => a.id.localeCompare(b.id));
     } else if (sortState.star === 'desc') {
-      updatedInventories.sort((a, b) => b.id.localeCompare(a.id));
+      updatedInventories.sort((a, b) => b.id.localeCompare(b.id));
     } else if (sortState.star === 'favoritesFirst') {
       updatedInventories.sort((a, b) => {
         const aIsFavorite = favorites.includes(a.id) ? -1 : 1;
@@ -382,6 +375,8 @@ export const CheckInventory = () => {
         transactionType={InventoryTransactionType.CHECK}
         onApplyFilters={handleApplyFilters}
         inventories={inventories}
+        // Truyền refreshCallback khi điều hướng
+        onNavigate={(route) => requestNavigate(route, { refreshCallback: refreshData })}
       />
       <Table
         columns={columns}

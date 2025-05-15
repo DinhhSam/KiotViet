@@ -9,7 +9,6 @@ import { ColumnKey } from './components/columns';
 import { FilterModal } from './components/FilterModal'; 
 import { AddPriceListModal, PriceListData  } from './components/FilterModal/components/AddPriceListModal';
 
-
 // độ rộng các cột 
 const COLUMN_WIDTHS: Record<ColumnKey, number> = {
     maHang: 150,

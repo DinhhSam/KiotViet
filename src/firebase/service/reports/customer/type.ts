@@ -44,6 +44,7 @@ export interface SalesReport {
 
 // Báo cáo lợi nhuận
 export interface ProfitReport {
+  customerId: string;   // Mã khách hàng
   date: string;         // Ngày
   customerName: string; // Tên khách hàng
   totalAmount: number;  // Tổng tiền hàng (tính trước giảm giá)

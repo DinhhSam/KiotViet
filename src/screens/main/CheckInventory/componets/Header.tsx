@@ -5,7 +5,6 @@ import { Block, CheckBox, Text } from '@components';
 import FilterModal from './Filter';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import routes from '@navigation/routes';
-import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import { DrawerParamList } from '@navigation/Stack';
 import {
   InventoryTransactionType,
@@ -17,18 +16,28 @@ interface HeaderProps {
   transactionType: InventoryTransactionType;
   onApplyFilters: (filteredData: InventoryTransaction[]) => void;
   inventories: InventoryTransaction[];
+  onNavigate?: (route: keyof DrawerParamList, params?: any) => void;
 }
 
-const Header = ({ branchId, transactionType, onApplyFilters, inventories }: HeaderProps) => {
+const Header = ({
+  branchId,
+  transactionType,
+  onApplyFilters,
+  inventories,
+  onNavigate,
+}: HeaderProps) => {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const navigateTo = (route?: keyof DrawerParamList) => {
+  const navigateTo = (route?: keyof DrawerParamList, params?: any) => {
     if (route) {
-      requestCloseDrawer();
-      requestNavigate(route);
+      if (onNavigate) {
+        onNavigate(route, params);
+      } else {
+        console.log('No onNavigate provided, falling back to default navigation');
+      }
     } else {
       console.log('Item without route clicked or section header');
     }
@@ -73,17 +82,20 @@ const Header = ({ branchId, transactionType, onApplyFilters, inventories }: Head
 
     timeoutRef.current = setTimeout(() => {
       if (!value.trim()) {
-        console.log('Không có từ khóa tìm kiếm, trả về toàn bộ dữ liệu:', inventories);
+        console.log('Ô tìm kiếm rỗng, trả về dữ liệu ban đầu:', inventories);
         onApplyFilters(inventories);
         return;
       }
       const filteredData = inventories.filter((item) =>
-        [item.id, item.reason, item.branchId]
-          .filter(Boolean)
-          .some((field) => field?.toLowerCase().includes(value.toLowerCase()))
+        item.id?.toLowerCase().includes(value.toLowerCase())
       );
       console.log('Dữ liệu sau khi tìm kiếm:', filteredData);
-      onApplyFilters(filteredData.length > 0 ? filteredData : inventories);
+      if (filteredData.length > 0) {
+        onApplyFilters(filteredData);
+      } else {
+        console.log('Không tìm thấy kết quả, hiển thị bảng trắng');
+        onApplyFilters([]);
+      }
     }, 300);
   };
 
@@ -102,7 +114,7 @@ const Header = ({ branchId, transactionType, onApplyFilters, inventories }: Head
 
           <Block className="mr-1 flex-1 flex-row items-center rounded-lg border border-stone-300 p-2">
             <TextInput
-              placeholder="Tìm theo mã, ghi chú, chi nhánh"
+              placeholder="Tìm theo mã"
               placeholderTextColor="#9ca3af"
               className="flex-1 text-sm text-gray-700"
               value={searchQuery}

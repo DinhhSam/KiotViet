@@ -33,8 +33,9 @@ export type TransactionFilter = {
   expenseType?: ExpenseType;
   isAccounted?: boolean;
   status?: TransactionStatus;
-  createdBy?: string;
+  createdByList?: string[];
   recipientName?: string;
+  phone?: string;
   relatedPerson?: Recipient;
 };
 

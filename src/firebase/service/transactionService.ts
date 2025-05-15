@@ -13,10 +13,20 @@ const filterTransactions = (transactions: (TransactionDTO & { id: string })[], f
     if (filter.expenseType && tx.expenseType !== filter.expenseType) return false;
     if (filter.isAccounted !== undefined && tx.isAccounted !== filter.isAccounted) return false;
     if (filter.status && tx.status !== filter.status) return false;
-    if (filter.createdBy && tx.createdBy !== filter.createdBy) return false;
+    if (filter.phone && tx.phone !== filter.phone) return false;
+    if (
+      filter.createdByList &&
+      filter.createdByList.length > 0 &&
+      !filter.createdByList.includes(tx.createdBy)
+    ) return false;
+
     if (
       filter.recipientName &&
       !tx.recipient?.name.toLowerCase().includes(filter.recipientName.toLowerCase())
+    ) return false;
+     if (
+      filter.recipientName &&
+      !tx.recipient?.id.toLowerCase().includes(filter.recipientName.toLowerCase())
     ) return false;
     if (filter.relatedPerson && tx.relatedPerson !== filter.relatedPerson) return false;
 
