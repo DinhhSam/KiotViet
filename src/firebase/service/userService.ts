@@ -37,6 +37,7 @@ export const createUser = async (user: User): Promise<{ success: true } | AppErr
     // Thêm thông tin thời gian tạo và mật khẩu đã mã hóa
     const userWithTimestamp = {
       ...user,
+      id: user.username,
       password: hashedPassword,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
