@@ -7,17 +7,22 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import ReceiptService from 'firebase/service/receiptService';
 
 const InfoRow = ({ label, value }: { label: string; value: any }) => {
+  const formatDate = (date: any) => {
+    if (!date || Object.keys(date).length === 0) return '--';
+    if (date.seconds) {
+      return new Date(date.seconds * 1000).toLocaleString();
+    }
+    return typeof date.toDate === 'function'
+      ? date.toDate().toLocaleString()
+      : new Date(date).toLocaleString();
+  };
+
   const formatValue = (val: any) => {
     if (val === null || val === undefined || val === '') return '--';
-    if (val instanceof Date) {
-      return val.toLocaleString();
-    }
+    if (val instanceof Date || typeof val.toDate === 'function') return formatDate(val);
     if (typeof val === 'object') {
-      if ('current' in val) {
-        return JSON.stringify(val);
-      }
-      if ('name' in val) {
-        return val.name || '--';
+      if ('type' in val && 'value' in val) {
+        return `${val.value}${val.type === 'percent' ? '%' : ' VND'}`;
       }
       return JSON.stringify(val);
     }
@@ -26,7 +31,7 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
   };
 
   return (
-    <Block className="flex-row justify-between">
+    <Block className="mb-2 flex-row justify-between">
       <Text type="bold12" className="text-sm text-gray-600">
         {label}:
       </Text>
@@ -38,7 +43,6 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
 };
 
 const ProductDetail = ({ row }: any) => {
-  // 📝 **Các thao tác trên hóa đơn**
   const handleUpdate = async () => {
     try {
       await ReceiptService.updateReceipt({
@@ -55,8 +59,12 @@ const ProductDetail = ({ row }: any) => {
   const handleReturn = async () => {
     try {
       await ReceiptService.returnReceipt({
-        id: row.id,
+        receiptId: row.id,
         branchId: row.branchId,
+        items: row.items,
+        customerId: row.customerId,
+        paymentInfo: row.paymentInfo,
+        updatedBy: row.staffId || 'unknown',
       });
       Alert.alert('Thành công', `Trả hàng cho đơn hàng ${row.id} thành công`);
     } catch (error) {
@@ -77,19 +85,6 @@ const ProductDetail = ({ row }: any) => {
     }
   };
 
-  // ✅ **Xử lý format ngày**
-  const formatDate = (date: any) => {
-    if (!date || Object.keys(date).length === 0) return '--';
-    if (date.seconds) {
-      // Nếu là Firestore timestamp
-      return new Date(date.seconds * 1000).toLocaleString();
-    }
-    return typeof date.toDate === 'function'
-      ? date.toDate().toLocaleString()
-      : new Date(date).toLocaleString();
-  };
-
-  // 📌 **Định nghĩa các cột cho bảng sản phẩm**
   const productColumns = [
     { key: 'productId', title: 'Mã hàng' },
     { key: 'productName', title: 'Tên hàng' },
@@ -97,46 +92,46 @@ const ProductDetail = ({ row }: any) => {
     {
       key: 'totalPrice',
       title: 'Tổng tiền',
-      render: (value: number) => value.toLocaleString(),
+      render: (value: number) => value?.toLocaleString() || '--',
     },
     {
       key: 'discount',
       title: 'Giảm giá',
       render: (value: { type: string; value: number } | undefined) =>
-        value ? `${value.value}${value.type === 'percent' ? '%' : ' VND'}` : '---',
+        value ? `${value.value}${value.type === 'percent' ? '%' : ' VND'}` : '--',
     },
     { key: 'notes', title: 'Ghi chú' },
   ];
 
-  // ✅ **Tính tổng số lượng**
   const totalQuantity =
     row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
 
   return (
-    <Block className="bg-gray-50">
+    <Block className="bg-gray-50 p-4">
       <Text type="bold12" className="mb-2 text-lg font-bold text-gray-800">
         Chi tiết đơn hàng
       </Text>
 
-      {/* Thông tin đơn hàng */}
       <Block className="mb-4">
         <InfoRow label="Mã hóa đơn" value={row?.id} />
-        <InfoRow label="Thời gian" value={formatDate(row.createdAt)} />
-        <InfoRow label="Khách hàng (ID)" value={row.customerId || 'Không xác định'} />
-        <InfoRow
-          label="Phương thức thanh toán"
-          value={row.paymentInfo?.paymentMethod || 'Không xác định'}
-        />
-        <InfoRow label="Trạng thái" value={row.status || 'Không xác định'} />
-        <InfoRow label="Chi nhánh" value={row.branchId || 'Không xác định'} />
-        <InfoRow label="Nhân viên (ID)" value={row.staffId || 'Không xác định'} />
-        <InfoRow label="Kênh bán (ID)" value={row.chanelId || 'Không xác định'} />
-        <InfoRow label="Ghi chú" value={row.noted || 'Không có ghi chú'} />
-        <InfoRow label="Thời gian trả hàng" value={formatDate(row.returnedAt)} />
+        <InfoRow label="Thời gian" value={row?.createdAt} />
+        <InfoRow label="Khách hàng (ID)" value={row?.customerId} />
+        <InfoRow label="Phương thức thanh toán" value={row?.paymentInfo?.paymentMethod} />
+        <InfoRow label="Trạng thái" value={row?.status} />
+        <InfoRow label="Chi nhánh" value={row?.branchId} />
+        <InfoRow label="Nhân viên (ID)" value={row?.staffId} />
+        <InfoRow label="Kênh bán (ID)" value={row?.chanelId} />
+        <InfoRow label="Ghi chú" value={row?.noted} />
+        <InfoRow label="Thời gian cập nhật" value={row?.updatedAt} />
+        <InfoRow label="Thời gian trả hàng" value={row?.returnedAt} />
+        <InfoRow label="Tổng tiền" value={row?.paymentInfo?.total} />
+        <InfoRow label="Giảm giá hóa đơn" value={row?.paymentInfo?.discount} />
       </Block>
 
-      {/* Bảng sản phẩm */}
       <Block className="mb-4 w-full">
+        <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+          Danh sách sản phẩm
+        </Text>
         <Table
           columns={productColumns}
           data={row?.items || []}
@@ -149,16 +144,35 @@ const ProductDetail = ({ row }: any) => {
         />
       </Block>
 
-      {/* Thông tin tài chính */}
       <Block className="mb-4">
         <InfoRow label="Tổng số lượng" value={totalQuantity} />
-        <InfoRow label="Tổng tiền hàng" value={`${row.paymentInfo?.total?.toLocaleString()} VND`} />
-        <InfoRow
-          label="Giảm giá hóa đơn"
-          value={`${
-            row.paymentInfo?.discount?.value
-          } ${row.paymentInfo?.discount?.type === 'percent' ? '%' : ' VND'}`}
-        />
+      </Block>
+
+      <Block className="flex-row justify-between">
+        <TouchableOpacity
+          onPress={handleUpdate}
+          className="flex-row items-center rounded bg-blue-500 px-4 py-2">
+          <AntDesign name="edit" size={20} color="white" style={{ marginRight: 8 }} />
+          <Text type="medium14" className="text-sm text-white">
+            Cập nhật
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={handleReturn}
+          className="flex-row items-center rounded bg-yellow-500 px-4 py-2">
+          <AntDesign name="retweet" size={20} color="white" style={{ marginRight: 8 }} />
+          <Text type="medium14" className="text-sm text-white">
+            Trả hàng
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={handleCancel}
+          className="flex-row items-center rounded bg-red-500 px-4 py-2">
+          <MaterialIcons name="cancel" size={20} color="white" style={{ marginRight: 8 }} />
+          <Text type="medium14" className="text-sm text-white">
+            Hủy
+          </Text>
+        </TouchableOpacity>
       </Block>
     </Block>
   );

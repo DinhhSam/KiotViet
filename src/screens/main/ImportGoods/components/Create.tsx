@@ -5,8 +5,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as XLSX from 'xlsx';
 import { Block, Table, Text, Image, Container } from '@components';
 import { useNavigation } from '@react-navigation/native';
-import ProductCreateModal from '../ImportGoods/product-create/ProductCreateModal';  
-import { back, barcode, eye, printer,magnify, list, plus } from '@config/images';
+import ProductCreateModal from '../product-create/ProductCreateModal';
+import { back, barcode, eye, printer, magnify, list, plus } from '@config/images';
 
 const formatCurrentDateTime = () => {
   const now = new Date();
@@ -19,12 +19,12 @@ const formatCurrentDateTime = () => {
 };
 
 const CreateReceiptFullScreen = () => {
-  const navigation = useNavigation();  // Khởi tạo useNavigation hook
+  const navigation = useNavigation(); // Khởi tạo useNavigation hook
   const [excelData, setExcelData] = useState<any[]>([]);
   const [isFileSelected, setIsFileSelected] = useState(false);
   const [barcodeActive, setBarcodeActive] = useState(false);
   const [searchText, setSearchText] = useState('');
-  const [showCreateModal, setShowCreateModal] = useState(false);  // State cho modal tạo sản phẩm
+  const [showCreateModal, setShowCreateModal] = useState(false); // State cho modal tạo sản phẩm
 
   const handleBarcodePress = () => {
     setBarcodeActive(!barcodeActive);
@@ -34,7 +34,10 @@ const CreateReceiptFullScreen = () => {
   const handlePickFile = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'],
+        type: [
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/vnd.ms-excel',
+        ],
         copyToCacheDirectory: true,
       });
 
@@ -62,45 +65,60 @@ const CreateReceiptFullScreen = () => {
   };
 
   const columns = [
-    { key: 'index', title: 'STT', render: (_: any, _row: any, index: number) => <Text type={'regular12'}>{index + 1}</Text> },
-    { key: 'code', title: 'Mã hàng', render: (val: any) => <Text type={'regular12'}>{val || '---'}</Text> },
-    { key: 'name', title: 'Tên hàng', render: (val: any) => <Text type={'regular12'}>{val || '---'}</Text> },
-    { key: 'quantity', title: 'Số lượng', render: (val: any) => <Text type={'regular12'}>{val || 0}</Text> },
+    {
+      key: 'index',
+      title: 'STT',
+      render: (_: any, _row: any, index: number) => <Text type={'regular12'}>{index + 1}</Text>,
+    },
+    {
+      key: 'code',
+      title: 'Mã hàng',
+      render: (val: any) => <Text type={'regular12'}>{val || '---'}</Text>,
+    },
+    {
+      key: 'name',
+      title: 'Tên hàng',
+      render: (val: any) => <Text type={'regular12'}>{val || '---'}</Text>,
+    },
+    {
+      key: 'quantity',
+      title: 'Số lượng',
+      render: (val: any) => <Text type={'regular12'}>{val || 0}</Text>,
+    },
   ];
 
   return (
     <Container>
       <Block className="flex-1 bg-gray-100">
-        <Block className="p-4 border-b border-gray-300 bg-white z-10">
-          <Block className="flex-row justify-between items-center">
+        <Block className="z-10 border-b border-gray-300 bg-white p-4">
+          <Block className="flex-row items-center justify-between">
             <Block className="flex-row items-center">
               <TouchableOpacity onPress={() => navigation.goBack()}>
-                <Image source={back} className="w-6 h-6" />
+                <Image source={back} className="h-6 w-6" />
               </TouchableOpacity>
-              <Text type="semiBold20" className="ml-3 text-2xl">Nhập hàng</Text>
+              <Text type="semiBold20" className="ml-3 text-2xl">
+                Nhập hàng
+              </Text>
             </Block>
 
             {/* Icon công cụ bên phải */}
             <Block className="flex-row">
               <TouchableOpacity
                 onPress={handleBarcodePress} // Nhấn vào để hiển thị ô Số lượng và Đơn vị
-                className={`p-2 mr-4 rounded border ${barcodeActive ? 'bg-green-500 border-green-500' : 'border-gray-300'}`}
-              >
-                <Image source={barcode} className="w-6 h-6" />
+                className={`mr-4 rounded border p-2 ${barcodeActive ? 'border-green-500 bg-green-500' : 'border-gray-300'}`}>
+                <Image source={barcode} className="h-6 w-6" />
               </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={() => console.log('Printer pressed')}
-                className={`p-2 mr-4 rounded border`}
-              >
-                <Image source={printer} className="w-6 h-6" />
+                className={`mr-4 rounded border p-2`}>
+                <Image source={printer} className="h-6 w-6" />
               </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={() => console.log('Eye pressed')}
-                className={`p-2 rounded border`}
-              >
-                <Image source={eye} className="w-6 h-6" />
+                className={`rounded border p-2`}>
+                <Image source={eye} className="h-6 w-6" />
               </TouchableOpacity>
             </Block>
           </Block>
@@ -110,26 +128,20 @@ const CreateReceiptFullScreen = () => {
         <Block className="mt-4 bg-white">
           <Block className="flex-row items-center space-x-3">
             {/* Ô tìm kiếm */}
-            <Block className="flex-1 flex-row items-center border border-gray-300 rounded-lg bg-white px-3 h-[48px]">
-              <Image
-                source={magnify}
-                className="w-4 h-4 mr-2"
-              />
+            <Block className="h-[48px] flex-1 flex-row items-center rounded-lg border border-gray-300 bg-white px-3">
+              <Image source={magnify} className="mr-2 h-4 w-4" />
               <TextInput
                 placeholder="Tìm hàng hóa theo mã hoặc tên (F3)"
                 value={searchText}
                 onChangeText={setSearchText}
                 placeholderTextColor="#999"
-                className="flex-1 text-[16px] text-gray-900 px-2"
+                className="flex-1 px-2 text-[16px] text-gray-900"
               />
-              <TouchableOpacity className="px-3 ml-2">
-                <Image
-                  source={list}
-                  className="w-4 h-4"
-                />
+              <TouchableOpacity className="ml-2 px-3">
+                <Image source={list} className="h-4 w-4" />
               </TouchableOpacity>
               <TouchableOpacity className="px-3" onPress={() => setShowCreateModal(true)}>
-                <Image source={plus} className="w-4 h-4" />
+                <Image source={plus} className="h-4 w-4" />
               </TouchableOpacity>
             </Block>
 
@@ -139,10 +151,12 @@ const CreateReceiptFullScreen = () => {
                 <TextInput
                   placeholder="Số lượng"
                   keyboardType="numeric"
-                  className="w-[60px] h-[48px] px-2 border border-gray-300 rounded-lg text-center text-base text-gray-700"
+                  className="h-[48px] w-[60px] rounded-lg border border-gray-300 px-2 text-center text-base text-gray-700"
                 />
-                <TouchableOpacity className="h-[48px] px-3 justify-center border border-gray-300 rounded-lg">
-                  <Text className="text-gray-700 text-base" type={'regular12'}>Đơn vị ▼</Text>
+                <TouchableOpacity className="h-[48px] justify-center rounded-lg border border-gray-300 px-3">
+                  <Text className="text-base text-gray-700" type={'regular12'}>
+                    Đơn vị ▼
+                  </Text>
                 </TouchableOpacity>
               </>
             )}

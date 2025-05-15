@@ -1,66 +1,210 @@
-import React, { useState } from 'react';
-import { ScrollView, TouchableOpacity } from 'react-native';
-import { AntDesign } from '@expo/vector-icons';
+import React, { useState, useEffect, useMemo } from 'react';
+import { ScrollView, TouchableOpacity, View } from 'react-native';
+import { AntDesign, MaterialIcons, Feather } from '@expo/vector-icons';
 import { Table } from '@components';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { CheckBox } from '@components';
 import { Container } from '@components/base/Container';
-import ImportGoodsHeader from '@components/common/ImportGoodsHeader';
+import ImportGoodsHeader from '@screens/main/ImportGoods/components/ImportGoodsHeader';
+import SupplierService from 'firebase/service/supplyService';
+import { getFirestore, collection, doc, getDoc } from '@react-native-firebase/firestore';
+import COLLECTIONS from 'firebase/collectionNames';
 
-const mockImportData = [
-  {
-    id: 'PN000005',
-    date: '08/05/2023 16:34',
-    supplier: 'THANH TRUNG',
-    creator: 'Thanh Trung',
-    branch: 'THANH TRUNG',
-    status: 'Đã nhập hàng',
-    total: 21000000,
-    returnId: '',
-    items: [
-      { code: '10867', name: 'LON TRAI DNP 500ML', qty: 40, price: 70000 ,discount: 0 },
-      { code: '10664', name: 'SIEU KICH DOT 500ML', qty: 40, price: 75000, discount: 0 },
-      { code: '10225', name: 'CANXI BO DNP 500ML', qty: 40, price: 75000 ,discount: 0 },
-      { code: 'SP000184', name: 'KNO3 DNP', qty: 25, price: 60000, discount: 0 },
-      { code: '10480', name: 'MAGIE KEM DNP 500ML', qty: 40, price: 75000 ,discount: 0},
-      { code: 'SP000495', name: 'RONG BIEN DNP 500ML', qty: 40, price: 75000,discount: 0 },
-      { code: '10448', name: 'LAN 86 1KG DNP', qty: 20, price: 135000 },
-      { code: 'SP000024', name: '21-21-21 DNP 1KG', qty: 20, price: 100000,discount: 0 },
-    ],
-  },
-  
-];
-
+// Helper to format currency in VND
 const formatCurrency = (num: number) =>
   num.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
+
+// Helper to format Firestore timestamp
+const formatTimestamp = (timestamp: any) => {
+  if (!timestamp) return '--';
+  const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp.seconds * 1000);
+  return date.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+// Helper to fetch product name (sử dụng modular API)
+const fetchProductName = async (branchId: string, productId: string): Promise<string> => {
+  try {
+    const db = getFirestore();
+    const productRef = doc(
+      collection(doc(collection(db, COLLECTIONS.PRODUCTS), branchId), COLLECTIONS.PRODUCTS),
+      productId
+    );
+    const productDoc = await getDoc(productRef);
+    return productDoc.exists ? productDoc.data()?.name || 'Unknown Product' : 'Unknown Product';
+  } catch (error) {
+    console.error('Error fetching product name:', error);
+    return 'Unknown Product';
+  }
+};
+
+// Component InfoRow
+const InfoRow = ({ label, value }: { label: string; value: any }) => {
+  const formatValue = (val: any) => {
+    if (val === null || val === undefined) return '--';
+    if (val instanceof Date) return val.toLocaleString();
+    if (val && typeof val === 'object' && 'seconds' in val && 'nanoseconds' in val) {
+      return new Date(val.seconds * 1000).toLocaleString();
+    }
+    if (typeof val === 'object') {
+      if ('current' in val) return JSON.stringify(val);
+      if ('name' in val) return val.name || '--';
+      return JSON.stringify(val);
+    }
+    if (typeof val === 'string' && val === '') return '--';
+    if (typeof val === 'number') return val.toLocaleString();
+    return val.toString();
+  };
+
+  return (
+    <Block className="mb-2 flex-row justify-between">
+      <Text type="bold12" className="text-sm text-gray-600">
+        {label}:
+      </Text>
+      <Text type="bold12" className="text-sm text-gray-800">
+        {formatValue(value)}
+      </Text>
+    </Block>
+  );
+};
 
 const ImportGoodsTableScreen = () => {
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [starredRows, setStarredRows] = useState<string[]>([]);
-  
-  const isAllSelected = selectedRows.length === mockImportData.length;
-  const isAllStarred = starredRows.length === mockImportData.length;
+  const [importData, setImportData] = useState<any[]>([]);
+  const [originalImportData, setOriginalImportData] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchCode, setSearchCode] = useState<string>('');
+  const [sortState, setSortState] = useState({
+    id: 'none',
+    orderCode: 'none',
+    date: 'none',
+    star: 'none',
+  });
+
+  // Fetch import orders from Firebase
+  useEffect(() => {
+    const fetchImportOrders = async () => {
+      try {
+        setLoading(true);
+        const branchId = 'branch10'; // Thay bằng branchId thực tế
+        const orders = await SupplierService.getAllImport(branchId);
+
+        const enrichedOrders = await Promise.all(
+          orders.map(async (order) => {
+            const enrichedItems = await Promise.all(
+              order.items.map(async (item: any) => ({
+                ...item,
+                productName: await fetchProductName(branchId, item.productId),
+                discount: item.discount || 0,
+              }))
+            );
+            return {
+              ...order,
+              items: enrichedItems,
+              date: formatTimestamp(order.createdAt),
+              updatedAt: formatTimestamp(order.updatedAt),
+              supplier: order.supplierName,
+              creator: order.createdBy || 'Unknown',
+              branch: order.branchId,
+            };
+          })
+        );
+
+        setOriginalImportData(enrichedOrders);
+        setImportData(enrichedOrders);
+      } catch (error) {
+        console.error('Error fetching import orders:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchImportOrders();
+  }, []);
+
+  const isAllSelected = selectedRows.length === importData.length;
+  const isAllStarred = starredRows.length === importData.length;
 
   const toggleSelectAll = () => {
-    setSelectedRows(isAllSelected ? [] : mockImportData.map((item) => item.id));
+    setSelectedRows(isAllSelected ? [] : importData.map((item) => item.id));
   };
 
   const toggleStarAll = () => {
-    setStarredRows(isAllStarred ? [] : mockImportData.map((item) => item.id));
+    setStarredRows(isAllStarred ? [] : importData.map((item) => item.id));
   };
 
   const toggleSelect = (id: string) => {
-    setSelectedRows((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
+    setSelectedRows((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
   };
 
   const toggleStar = (id: string) => {
-    setStarredRows((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
+    setStarredRows((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
   };
+
+  const handleSearch = (code: string) => {
+    setSearchCode(code);
+    if (!code.trim()) {
+      setImportData(originalImportData); // Trả dữ liệu về trạng thái ban đầu
+    } else {
+      const filtered = originalImportData.filter(
+        (order) =>
+          order.id?.toLowerCase().includes(code.toLowerCase()) ||
+          order.orderCode?.toLowerCase().includes(code.toLowerCase())
+      );
+      setImportData(filtered); // Cập nhật dữ liệu lọc
+    }
+  };
+
+  const handleSort = (
+    column: 'id' | 'orderCode' | 'date' | 'star',
+    mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
+  ) => {
+    setSortState((prev) => ({
+      id: column === 'id' ? mode : 'none',
+      orderCode: column === 'orderCode' ? mode : 'none',
+      date: column === 'date' ? mode : 'none',
+      star: column === 'star' ? mode : 'none',
+    }));
+  };
+
+  const sortedImportData = useMemo(() => {
+    let updatedData = [...importData];
+
+    if (sortState.star === 'favoritesFirst') {
+      updatedData.sort((a, b) => {
+        const aIsStarred = starredRows.includes(a.id) ? -1 : 1;
+        const bIsStarred = starredRows.includes(b.id) ? -1 : 1;
+        return aIsStarred - bIsStarred;
+      });
+    }
+
+    if (sortState.id === 'asc') {
+      updatedData.sort((a, b) => (a.id || '').localeCompare(b.id || ''));
+    } else if (sortState.id === 'desc') {
+      updatedData.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+    }
+
+    if (sortState.orderCode === 'asc') {
+      updatedData.sort((a, b) => (a.orderCode || '').localeCompare(b.orderCode || ''));
+    } else if (sortState.orderCode === 'desc') {
+      updatedData.sort((a, b) => (b.orderCode || '').localeCompare(a.orderCode || ''));
+    }
+
+    if (sortState.date === 'asc') {
+      updatedData.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    } else if (sortState.date === 'desc') {
+      updatedData.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    }
+
+    return updatedData;
+  }, [sortState, importData, starredRows]);
 
   const columns = [
     {
@@ -71,13 +215,12 @@ const ImportGoodsTableScreen = () => {
         </Block>
       ),
       width: 50,
-      render: (_: any, row: { id: string; }) => (
+      render: (_: any, row: { id: string }) => (
         <Block className="items-center justify-center">
-         <CheckBox
-         value={selectedRows.includes(row.id)}
-         onValueChange={() => toggleSelect(row.id)}
-        />
-
+          <CheckBox
+            value={selectedRows.includes(row.id)}
+            onValueChange={() => toggleSelect(row.id)}
+          />
         </Block>
       ),
     },
@@ -85,149 +228,334 @@ const ImportGoodsTableScreen = () => {
       key: 'star',
       title: (
         <Block className="items-center justify-center">
-          <TouchableOpacity onPress={toggleStarAll}>
-            <AntDesign name={isAllStarred ? 'star' : 'staro'} size={18} color={isAllStarred ? '#facc15' : '#9ca3af'} />
+          <TouchableOpacity
+            onPress={() => {
+              if (sortState.star === 'favoritesFirst') {
+                handleSort('star', 'none');
+              } else {
+                handleSort('star', 'favoritesFirst');
+              }
+            }}>
+            <AntDesign
+              name={isAllStarred ? 'star' : 'staro'}
+              size={18}
+              color={sortState.star === 'favoritesFirst' ? '#facc15' : '#9ca3af'}
+            />
           </TouchableOpacity>
         </Block>
       ),
       width: 50,
-      render: (_: any, row: { id: string; }) => (
-        <Block className="items-center justify-center mb-2">
+      render: (_: any, row: { id: string }) => (
+        <Block className="mb-2 items-center justify-center">
           <TouchableOpacity onPress={() => toggleStar(row.id)}>
-            <AntDesign name={starredRows.includes(row.id) ? 'star' : 'staro'} size={18} color={starredRows.includes(row.id) ? '#facc15' : '#9ca3af'} />
+            <AntDesign
+              name={starredRows.includes(row.id) ? 'star' : 'staro'}
+              size={18}
+              color={starredRows.includes(row.id) ? '#facc15' : '#9ca3af'}
+            />
           </TouchableOpacity>
         </Block>
       ),
     },
     {
       key: 'id',
-      title: <Text className="text-sm font-semibold text-blue-600" type={'regular12'}>Mã nhập</Text>,
+      title: (
+        <TouchableOpacity
+          onPress={() => {
+            if (sortState.id === 'asc') {
+              handleSort('id', 'desc');
+            } else if (sortState.id === 'desc') {
+              handleSort('id', 'none');
+            } else {
+              handleSort('id', 'asc');
+            }
+          }}
+          className="flex-row items-center">
+          <Text className="text-sm font-semibold text-gray-700" type={'regular12'}>
+            Mã nhập
+          </Text>
+          {sortState.id !== 'none' && (
+            <AntDesign
+              name={sortState.id === 'asc' ? 'caretup' : 'caretdown'}
+              size={12}
+              color="#9ca3af"
+              style={{ marginLeft: 4 }}
+            />
+          )}
+        </TouchableOpacity>
+      ),
       width: 160,
-      render: (val: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined) => <Text className="text-sm text-gray-900" type={'regular12'}>{val}</Text>,
+      render: (val: string) => (
+        <Text className="text-sm text-gray-900" type={'regular12'}>
+          {val}
+        </Text>
+      ),
     },
     {
-      key: 'returnId',
-      title: <Text className="text-sm font-semibold text-blue-600" type={'regular12'}>Mã trả</Text>,
+      key: 'orderCode',
+      title: (
+        <TouchableOpacity
+          onPress={() => {
+            if (sortState.orderCode === 'asc') {
+              handleSort('orderCode', 'desc');
+            } else if (sortState.orderCode === 'desc') {
+              handleSort('orderCode', 'none');
+            } else {
+              handleSort('orderCode', 'asc');
+            }
+          }}
+          className="flex-row items-center">
+          <Text className="text-sm font-semibold text-gray-700" type={'regular12'}>
+            Mã đơn
+          </Text>
+          {sortState.orderCode !== 'none' && (
+            <AntDesign
+              name={sortState.orderCode === 'asc' ? 'caretup' : 'caretdown'}
+              size={12}
+              color="#9ca3af"
+              style={{ marginLeft: 4 }}
+            />
+          )}
+        </TouchableOpacity>
+      ),
       width: 150,
-      render: (val: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined) => <Text className="text-sm text-gray-700" type={'regular12'}>{val}</Text>,
+      render: (val: string) => (
+        <Text className="text-sm text-gray-700" type={'regular12'}>
+          {val || '--'}
+        </Text>
+      ),
     },
     {
       key: 'date',
-      title: <Text className="text-sm font-semibold text-blue-600" type={'regular12'}>Thời gian</Text>,
+      title: (
+        <TouchableOpacity
+          onPress={() => {
+            if (sortState.date === 'asc') {
+              handleSort('date', 'desc');
+            } else if (sortState.date === 'desc') {
+              handleSort('date', 'none');
+            } else {
+              handleSort('date', 'asc');
+            }
+          }}
+          className="flex-row items-center">
+          <Text className="text-sm font-semibold text-gray-700" type={'regular12'}>
+            Thời gian
+          </Text>
+          {sortState.date !== 'none' && (
+            <AntDesign
+              name={sortState.date === 'asc' ? 'caretup' : 'caretdown'}
+              size={12}
+              color="#9ca3af"
+              style={{ marginLeft: 4 }}
+            />
+          )}
+        </TouchableOpacity>
+      ),
       width: 180,
-      render: (val: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined) => <Text className="text-sm text-gray-600" type={'regular12'}>{val}</Text>,
+      render: (val: string) => (
+        <Text className="text-sm text-gray-600" type={'regular12'}>
+          {val}
+        </Text>
+      ),
     },
   ];
 
-  const tableData = mockImportData.map((item) => ({ ...item, returnId: item.returnId || '' }));
-
-  const renderRowDetail = (row: { id: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined; date: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined; supplier: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined; creator: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined; status: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined; branch: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined; items: any[]; total: number; }) => (
-    <Block className="bg-gray-50 p-4 rounded-md mt-2 border border-gray-200">
-      {/* Thông tin chung */}
-      <Block className="mb-3">
-        <Text className="text-base font-semibold mb-2 text-green-700" type={'regular12'}>Thông tin</Text>
-        <Text className="text-sm text-gray-700" type={'regular12'}>Mã nhập hàng: <Text className="font-semibold" type={'regular12'}>{row.id}</Text></Text>
-        <Text className="text-sm text-gray-700" type={'regular12'}>Thời gian: <Text className="font-semibold" type={'regular12'}>{row.date}</Text></Text>
-        <Text className="text-sm text-gray-700" type={'regular12'}>Nhà cung cấp: <Text className="font-semibold" type={'regular12'}>{row.supplier}</Text></Text>
-        <Text className="text-sm text-gray-700" type={'regular12'}>Người tạo: <Text className="font-semibold" type={'regular12'}>{row.creator}</Text></Text>
-        <Text className="text-sm text-gray-700" type={'regular12'}>Trạng thái: <Text className="font-semibold" type={'regular12'}>{row.status}</Text></Text>
-        <Text className="text-sm text-gray-700" type={'regular12'}>Chi nhánh: <Text className="font-semibold" type={'regular12'}>{row.branch}</Text></Text>
-        <Text className="text-sm text-gray-500 italic mt-2" type={'regular12'}>Ghi chú...</Text>
-      </Block>
-
-      {/* Bảng chi tiết sản phẩm */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <Block className="min-w-[960px]">
-          <Block className="flex-row border-b border-gray-300 pb-2 bg-gray-100">
-            <Text className="w-[120px] font-bold text-gray-800" type={'regular12'}>Mã hàng</Text>
-            <Text className="w-[200px] font-bold text-gray-800" type={'regular12'}>Tên hàng</Text>
-            <Text className="w-[100px] font-bold text-center text-gray-800" type={'regular12'}>Số lượng</Text>
-            <Text className="w-[120px] font-bold text-right text-gray-800" type={'regular12'}>Đơn giá</Text>
-            <Text className="w-[100px] font-bold text-right text-gray-800" type={'regular12'}>Giảm giá</Text>
-            <Text className="w-[120px] font-bold text-right text-gray-800" type={'regular12'}>Giá nhập</Text>
-            <Text className="w-[120px] font-bold text-right text-gray-800" type={'regular12'}>Thành tiền</Text>
-          </Block>
-          {row.items.map((item: { code: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined; name: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | null | undefined; qty: string | number | boolean | React.ReactElement<any, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | null | undefined; price: number; discount: any; }, index: React.Key | null | undefined) => (
-           <Block key={index} className={`flex-row border-b py-1 items-center ${(index as number) % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}>
-              <Text className="w-[120px] text-sm text-gray-700" type={'regular12'}>{item.code}</Text>
-              <Text className="w-[200px] text-sm text-gray-800 font-medium" type={'regular12'}>{item.name}</Text>
-              <Text className="w-[100px] text-sm text-center text-gray-600" type={'regular12'}>{item.qty}</Text>
-              <Text className="w-[120px] text-sm text-right text-gray-600" type={'regular12'}>{formatCurrency(item.price)}</Text>
-              <Text className="w-[100px] text-sm text-right text-gray-500 italic" type={'regular12'}>
-                {formatCurrency(item.discount || 0)}
-              </Text>
-              <Text className="w-[120px] text-sm text-right text-gray-600" type={'regular12'}>{formatCurrency(item.price)}</Text>
-              <Text className="w-[120px] text-sm text-right font-semibold text-gray-800" type={'regular12'}>{formatCurrency((item.qty as number) * item.price)}
-              </Text>
-            </Block>
-          ))}
+  const renderRowDetail = (row: any) => {
+    if (!row) {
+      return (
+        <Block className="p-4">
+          <Text type="medium14" className="text-sm text-red-500">
+            Không tìm thấy dữ liệu cho dòng này.
+          </Text>
         </Block>
-      </ScrollView>
+      );
+    }
 
-      {/* Tổng kết */}
-      <Block className="mt-4 border-t border-gray-300 pt-3">
-        <Text className="text-sm text-gray-700" type={'regular12'}>Tổng số lượng: <Text className="font-semibold" type={'regular12'}>265</Text></Text>
-        <Text className="text-sm text-gray-700" type={'regular12'}>Tổng mặt hàng: <Text className="font-semibold" type={'regular12'}>{row.items.length}</Text></Text>
-        <Text className="text-sm text-gray-700" type={'regular12'}>Tổng tiền hàng: <Text className="font-semibold" type={'regular12'}>{formatCurrency(row.total)}</Text></Text>
-        <Text className="text-sm text-gray-700" type={'regular12'}>Giảm giá: 0</Text>
-        <Text className="text-sm font-semibold text-black" type={'regular12'}>Tổng cộng: {formatCurrency(row.total)}</Text>
-        <Text className="text-sm text-gray-700" type={'regular12'}>Đã trả NCC: 0</Text>
+    const handleSave = () => {
+      console.log(`Lưu phiếu nhập: ${row.id}`);
+    };
+
+    const handlePrint = () => {
+      console.log(`In phiếu nhập: ${row.id}`);
+    };
+
+    const handleCopy = () => {
+      console.log(`Sao chép phiếu nhập: ${row.id}`);
+    };
+
+    const handleCancel = () => {
+      console.log(`Hủy bỏ phiếu nhập: ${row.id}`);
+    };
+
+    return (
+      <Block className="bg-white p-4">
+        <Text type="bold12" className="mb-3 text-lg font-bold text-gray-800">
+          Chi tiết phiếu nhập hàng
+        </Text>
+        <Block className="mb-4">
+          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+            Thông tin
+          </Text>
+          <InfoRow label="Mã nhập hàng" value={row.id} />
+          <InfoRow label="Mã đơn" value={row.orderCode} />
+          <InfoRow label="Thời gian" value={row.date} />
+          <InfoRow label="Thời gian cập nhật" value={row.updatedAt} />
+          <InfoRow label="Nhà cung cấp" value={row.supplier} />
+          <InfoRow label="Người tạo" value={row.creator} />
+          <InfoRow label="Trạng thái" value={row.status} />
+          <InfoRow label="Chi nhánh" value={row.branch} />
+        </Block>
+
+        <Block className="mb-4">
+          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+            Danh sách sản phẩm
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <Block className="min-w-[960px] rounded-lg border border-gray-200">
+              <Block className="flex-row border-b border-gray-300 bg-blue-100 py-2">
+                <Text className="w-[120px] px-2 font-bold text-gray-800" type={'regular12'}>
+                  Mã hàng
+                </Text>
+                <Text className="w-[200px] px-2 font-bold text-gray-800" type={'regular12'}>
+                  Tên hàng
+                </Text>
+                <Text
+                  className="w-[100px] px-2 text-center font-bold text-gray-800"
+                  type={'regular12'}>
+                  Số lượng
+                </Text>
+                <Text
+                  className="w-[120px] px-2 text-right font-bold text-gray-800"
+                  type={'regular12'}>
+                  Đơn giá
+                </Text>
+                <Text
+                  className="w-[120px] px-2 text-right font-bold text-gray-800"
+                  type={'regular12'}>
+                  Giá nhập
+                </Text>
+                <Text
+                  className="w-[120px] px-2 text-right font-bold text-gray-800"
+                  type={'regular12'}>
+                  Thành tiền
+                </Text>
+              </Block>
+              {row.items.map((item: any, index: number) => (
+                <Block
+                  key={index}
+                  className={`flex-row items-center border-b border-gray-200 py-2 ${
+                    index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                  }`}>
+                  <Text className="w-[120px] px-2 text-sm text-gray-700" type={'regular12'}>
+                    {item.productId}
+                  </Text>
+                  <Text
+                    className="w-[200px] px-2 text-sm font-medium text-gray-800"
+                    type={'regular12'}>
+                    {item.productName}
+                  </Text>
+                  <Text
+                    className="w-[100px] px-2 text-center text-sm text-gray-600"
+                    type={'regular12'}>
+                    {item.quantity}
+                  </Text>
+                  <Text
+                    className="w-[120px] px-2 text-right text-sm text-gray-600"
+                    type={'regular12'}>
+                    {formatCurrency(item.unitPrice)}
+                  </Text>
+                  <Text
+                    className="w-[120px] px-2 text-right text-sm text-gray-600"
+                    type={'regular12'}>
+                    {formatCurrency(item.unitPrice)}
+                  </Text>
+                  <Text
+                    className="w-[120px] px-2 text-right text-sm font-semibold text-gray-800"
+                    type={'regular12'}>
+                    {formatCurrency(item.quantity * item.unitPrice)}
+                  </Text>
+                </Block>
+              ))}
+            </Block>
+          </ScrollView>
+        </Block>
+
+        <Block className="mb-4">
+          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+            Tổng kết
+          </Text>
+          <InfoRow
+            label="Tổng số lượng"
+            value={row.items.reduce((sum: number, item: any) => sum + item.quantity, 0)}
+          />
+          <InfoRow label="Tổng mặt hàng" value={row.items.length} />
+          <InfoRow label="Tổng tiền hàng" value={row.total} />
+          <InfoRow label="Tổng cộng" value={row.total} />
+        </Block>
+
+        <Block className="flex-row justify-between">
+          <TouchableOpacity
+            onPress={handleSave}
+            className="flex-row items-center rounded bg-green-500 px-4 py-2">
+            <MaterialIcons name="save" size={20} color="white" style={{ marginRight: 8 }} />
+            <Text type="medium14" className="text-sm text-white">
+              Lưu
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handlePrint}
+            className="flex-row items-center rounded bg-gray-500 px-4 py-2">
+            <AntDesign name="printer" size={20} color="white" style={{ marginRight: 8 }} />
+            <Text type="medium14" className="text-sm text-white">
+              In
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleCopy}
+            className="flex-row items-center rounded bg-green-500 px-4 py-2">
+            <Feather name="copy" size={20} color="white" style={{ marginRight: 8 }} />
+            <Text type="medium14" className="text-sm text-white">
+              Sao chép
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleCancel}
+            className="flex-row items-center rounded bg-red-500 px-4 py-2">
+            <Feather name="trash-2" size={20} color="white" style={{ marginRight: 8 }} />
+            <Text type="medium14" className="text-sm text-white">
+              Hủy bỏ
+            </Text>
+          </TouchableOpacity>
+        </Block>
       </Block>
+    );
+  };
 
-      {/* Nút hành động */}
-      <Block className="flex-row justify-between flex-wrap mt-4 w-full">
-        <OpenButton onPress={() => console.log('Mở phiếu')} />
-        <ReturnButton onPress={() => console.log('Trả hàng')} />
-        <PrintButton onPress={() => console.log('In tem')} />
-        <CancelButton onPress={() => console.log('Huỷ bỏ')} />
-        <SaverlButton onPress={() => console.log('Lưu nhiều')} />
+  if (loading) {
+    return (
+      <Block className="flex-1 items-center justify-center">
+        <Text type="medium14">Đang tải dữ liệu...</Text>
       </Block>
-
-    </Block>
-  );
+    );
+  }
 
   return (
-    <Container>
-    <ImportGoodsHeader />
-    <Block className="flex-1 bg-white px-4 py-5">
-      <Table columns={columns} data={tableData} itemsPerPage={15} renderRowDetail={renderRowDetail} />
+    <Block className="flex-1 bg-white">
+      <ImportGoodsHeader onSearch={handleSearch} />
+      <Table
+        columns={columns}
+        data={sortedImportData}
+        itemsPerPage={15}
+        renderRowDetail={renderRowDetail}
+        containerClassName="px-2"
+        headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
+        headerCellClassName="text-xs font-bold text-gray-700 px-2"
+        rowClassName="border-b border-gray-200 py-2"
+        cellClassName="text-xs text-gray-800 px-2"
+      />
     </Block>
-    </Container>
   );
 };
-
-const OpenButton = ({ onPress }: { onPress?: () => void }) => (
-  <TouchableOpacity onPress={onPress} className="flex-1 min-w-[70px] mx-1 bg-green-500 px-2 py-2 rounded-lg items-center">
-    <Text className="text-white font-medium text-sm text-center" type="regular12">Mở phiếu</Text>
-  </TouchableOpacity>
-);
-
-const ReturnButton = ({ onPress }: { onPress?: () => void }) => (
-  <TouchableOpacity onPress={onPress} className="flex-1 min-w-[70px] mx-1 bg-yellow-500 px-2 py-2 rounded-lg items-center">
-    <Text className="text-white font-medium text-sm text-center" type="regular12">Trả hàng</Text>
-  </TouchableOpacity>
-);
-
-const PrintButton = ({ onPress }: { onPress?: () => void }) => (
-  <TouchableOpacity onPress={onPress} className="flex-1 min-w-[70px] mx-1 bg-gray-500 px-2 py-2 rounded-lg items-center">
-    <Text className="text-white font-medium text-sm text-center" type="regular12">In tem</Text>
-  </TouchableOpacity>
-);
-
-const CancelButton = ({ onPress }: { onPress?: () => void }) => (
-  <TouchableOpacity onPress={onPress} className="flex-1 min-w-[70px] mx-1 bg-red-500 px-2 py-2 rounded-lg items-center">
-    <Text className="text-white font-medium text-sm text-center" type="regular12">Huỷ bỏ</Text>
-  </TouchableOpacity>
-);
-
-const SaverlButton = ({ onPress }: { onPress?: () => void }) => (
-  <TouchableOpacity
-    onPress={onPress}
-    className="flex-1 min-w-[70px] mx-1 bg-blue-500 px-2 py-2 rounded-lg items-center mt-2"
-  >
-    <Text className="text-white font-medium text-sm text-center" type="regular12">Lưu</Text>
-  </TouchableOpacity>
-);
-
 
 export default ImportGoodsTableScreen;
