@@ -54,11 +54,10 @@ export interface Receipt {
   noted?: string;
   createdAt?: Date | Timestamp | FieldValue;
   updatedAt?: Date | Timestamp | FieldValue;
-  createdBy?: string;
+  createdBy?: string; // tên người bán
   updatedBy?: string;
   returnedAt?: Date | Timestamp | FieldValue;
-  staffId: string;
-  staffName: string;
+  staffId: string; // mã người bán
   chanelId: string;
   chanelSaleName: string;
   status?: ReceiptStatus;
