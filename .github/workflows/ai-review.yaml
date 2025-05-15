@@ -1,6 +1,8 @@
+name: PR Review Bot
+
 on:
   pull_request:
-    types: [opened, reopened]
+    types: [opened, reopened, synchronize]
 
 jobs:
   pr_review:
@@ -13,14 +15,17 @@ jobs:
     steps:
       - name: Checkout action
         uses: actions/checkout@v4
+
       - name: Install action packages
-        shell: 'bash'
+        shell: bash
         run: npm install --legacy-peer-deps
+
       - name: Pull Request Reviewer
         uses: rodat-dev/pr-review-action@v1.0.3
         id: pr_review
-        with:
-          githubToken: ${{ secrets.GITHUB_TOKEN }}
-          geminiApiKey: ${{ secrets.GEMINI_API_KEY }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Get the output time
-        run: echo "The time was ${{ steps.review_pr.outputs.time }}"
+        run: echo "The time was ${{ steps.pr_review.outputs.time }}"
