@@ -73,7 +73,7 @@ const ProductHeader = ({
   };
 
   const toggleMenuItem = (index: number) => {
-    setMenuItems((prevItems) =>
+setMenuItems((prevItems) =>
       prevItems.map((item, i) => (i === index ? { ...item, checked: !item.checked } : item))
     );
   };

@@ -10,6 +10,7 @@ export interface User {
   role: string;
   branch: string;
   note: string;
+  id: string;
 }
 export interface AuthState {
   token?: string;
