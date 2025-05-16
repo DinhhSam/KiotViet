@@ -1,144 +1,111 @@
-import React from 'react';
-import { FlatList, StyleSheet } from 'react-native';
-import { Block, Text } from '@components';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, spacing } from '@themes';
-import clsx from 'clsx';
-import { formatRelativeTime } from '@utils/dateTime';
-import { formatCurrency } from '@utils/helper';
+import { useAppSelector } from '@hooks';
+import KiotVietService from 'firebase/service/reports/main/KiotVietService';
+import { ActivityLog } from 'firebase/service/reports/main/type';
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  FlatList,
+  ActivityIndicator,
+  Alert,
+  TouchableOpacity,
+} from 'react-native';
 
-// Interface và Data Sample 
-interface Activity {
-    id: string;
-    type: 'inventory_check' | 'sale' | 'other';
-    user: string;
-    timestamp: Date;
-    value?: number;
-    actionText: string;
-}
-const sampleActivities: Activity[] = [
-    { id: '1', type: 'inventory_check', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 14 * 60 * 1000), actionText: 'thực hiện kiểm hàng' },
-    { id: '2', type: 'inventory_check', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 14 * 60 * 1000), actionText: 'thực hiện kiểm hàng' },
-    { id: '3', type: 'inventory_check', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 16 * 60 * 1000), actionText: 'thực hiện kiểm hàng' },
-    { id: '4', type: 'inventory_check', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 17 * 60 * 1000), actionText: 'thực hiện kiểm hàng' },
-    { id: '5', type: 'sale', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 18 * 60 * 1000), value: 4185000, actionText: 'bán đơn hàng' },
-    { id: '6', type: 'inventory_check', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 23 * 60 * 1000), actionText: 'thực hiện kiểm hàng' },
-    { id: '7', type: 'sale', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 43 * 60 * 1000), value: 70000, actionText: 'bán đơn hàng' },
-    { id: '8', type: 'sale', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), value: 3080000, actionText: 'bán đơn hàng' },
-    { id: '9', type: 'sale', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), value: 55000, actionText: 'bán đơn hàng' },
-    { id: '10', type: 'sale', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), value: 100000, actionText: 'bán đơn hàng' },
-    { id: '11', type: 'inventory_check', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000 - 5 * 60 * 1000), actionText: 'thực hiện kiểm hàng' },
-    { id: '12', type: 'inventory_check', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000), actionText: 'thực hiện kiểm hàng' },
-    { id: '13', type: 'sale', user: 'Người Khác', timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000), value: 120000, actionText: 'bán đơn hàng' },
-    { id: '14', type: 'inventory_check', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000), actionText: 'thực hiện kiểm hàng' },
-    { id: '15', type: 'sale', user: 'Bùi Xuân Tú', timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000), value: 99000, actionText: 'bán đơn hàng' },
-];
-interface ActivityItemProps {
-    activity: Activity;
-    isLast: boolean;
-}
+const ActivityHistoryScreen: React.FC = () => {
+  const [logs, setLogs] = useState<ActivityLog[]>([]);
+  const [loading, setLoading] = useState(false);
 
-// ActivityItem Component
-const ActivityItem: React.FC<ActivityItemProps> = ({ activity, isLast }) => {
-    const { type, user, timestamp, value, actionText } = activity;
+  const authState = useAppSelector((state) => state.root?.auth);
+  const user = authState?.user;
+  const branchId = user?.branch || 'THUAN TIN';
+  const limit = 20;
 
-    let iconName: React.ComponentProps<typeof MaterialCommunityIcons>['name'] = 'help-circle';
-    let iconColor = colors.black;
-    let bgColor = 'bg-gray-400';
-
-    if (type === 'inventory_check') {
-        iconName = 'check'; iconColor = 'white'; bgColor = 'bg-green-500';
-    } else if (type === 'sale') {
-        iconName = 'receipt'; iconColor = 'white'; bgColor = 'bg-blue-500';
+  const fetchActivityHistory = async () => {
+    setLoading(true);
+    try {
+      const activityLogs = await KiotVietService.getActivityHistory(branchId, limit);
+      const sortedLogs = activityLogs.sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+      );
+      console.log('lich su nguoi dung logsdsdsd:', sortedLogs);
+      setLogs(sortedLogs);
+    } catch (error) {
+      console.error('Error fetching activity history:', error);
+      Alert.alert('Lỗi', 'Không thể lấy lịch sử hoạt động. Vui lòng thử lại.');
+    } finally {
+      setLoading(false);
     }
+  };
+
+  useEffect(() => {
+    fetchActivityHistory();
+  }, []);
+
+  const renderLogItem = ({ item, index }: { item: ActivityLog; index: number }) => {
+    const isLast = index === logs.length - 1;
+    const isThu = item.details.transactionType === 'Thu';
+    const isChi = item.details.transactionType === 'Chi';
 
     return (
-        <Block className="flex-row pb-4">
-            <Block className="items-center w-10 mr-2">
-                <Block className={clsx("absolute top-0 h-[50%] w-px bg-gray-300")} style={{ left: '50%', transform: [{ translateX: -0.5 }] }} />
-                {!isLast && (
-                    <Block className="absolute bottom-0 h-[50%] w-px bg-gray-300" style={{ left: '50%', transform: [{ translateX: -0.5 }] }} />
-                )}
-                <Block className={clsx("w-7 h-7 rounded-full items-center justify-center z-10", bgColor)}>
-                    <MaterialCommunityIcons name={iconName} size={spacing.xvi} color={iconColor} />
-                </Block>
-            </Block>
-            <Block className="flex-1">
-                <Text type="regular14" className="text-gray-800 leading-snug">
-                    <Text type="medium14">{user}</Text>
-                    <Text type="regular14"> vừa </Text>
-                    <Text type="medium14" className="text-blue-600">{actionText}</Text>
-                    {type === 'sale' && value !== undefined && (
-                        <Text type="regular14"> với giá trị</Text>
-                    )}
-                </Text>
-                {type === 'sale' && value !== undefined && (
-                    <Text type="semiBold14" className="text-gray-800 mt-1">
-                        {formatCurrency(value)}
-                    </Text>
-                )}
-                {timestamp instanceof Date && !isNaN(timestamp.getTime()) ? (
-                    <Text type="regular12" className="text-gray-500 mt-1">
-                        {formatRelativeTime(timestamp)}
-                    </Text>
-                ) : (
-                    <Text type="regular12" className="text-gray-500 mt-1">
-                        Thời gian không hợp lệ
-                    </Text>
-                )}
-            </Block>
-        </Block>
+      <View className="flex-row">
+        {/* Cột trái: icon + đường nối */}
+        <View className="items-center w-10">
+          <View
+            className={`w-6 h-6 rounded-full bg-white border-2 ${
+              isThu ? 'border-green-500' : isChi ? 'border-red-500' : 'border-gray-400'
+            } z-10 items-center justify-center`}
+          >
+            <Text className="text-xs">{isThu ? '💰' : isChi ? '💸' : '📄'}</Text>
+          </View>
+          {!isLast && <View className="w-px flex-1 bg-gray-300 mt-1" />}
+        </View>
+
+        {/* Cột phải: nội dung */}
+        <View className="flex-1 pb-6 border-b border-gray-200">
+          <Text className="text-sm text-gray-800">{item.description}</Text>
+          <Text className={`text-base font-bold mt-1 ${
+            isThu ? 'text-green-600' : isChi ? 'text-red-600' : 'text-black'
+          }`}>
+            {item.details.transactionType} {(item.details.amount ?? 0).toLocaleString('vi-VN')}₫
+          </Text>
+
+          <Text className="text-xs text-gray-500 mt-1">
+            {new Date(item.timestamp).toLocaleTimeString('vi-VN')} | {item.details.branchId}
+          </Text>
+        </View>
+      </View>
     );
+  };
+
+  return (
+    <View className="flex-1 bg-white">
+      <View className="flex-row items-center justify-between px-4 py-2">
+        <Text className="text-lg font-semibold text-black">Hoạt động gần đây</Text>
+        <TouchableOpacity
+          onPress={fetchActivityHistory}
+          disabled={loading}
+          className="px-3 py-1 bg-blue-500 rounded-full"
+        >
+          <Text className="text-white text-xs">Làm mới</Text>
+        </TouchableOpacity>
+      </View>
+
+      {loading && <ActivityIndicator size="large" color="#0000ff" className="my-5" />}
+
+      {!loading && logs.length === 0 && (
+        <Text className="text-center mt-5 text-base text-gray-500">
+          Không có hoạt động nào trong 24 giờ qua.
+        </Text>
+      )}
+
+      <FlatList
+        data={logs}
+        renderItem={renderLogItem}
+        keyExtractor={(item) => item.id}
+        contentContainerClassName="px-4 pb-5"
+      />
+    </View>
+  );
 };
 
-
-
-// RecentActivities Component 
-interface RecentActivitiesProps {
-    activities?: Activity[];
-    title?: string;
-    listMaxHeight?: number; 
-}
-
-export const RecentActivities: React.FC<RecentActivitiesProps> = ({
-    activities = sampleActivities,
-    title = "CÁC HOẠT ĐỘNG GẦN ĐÂY",
-    listMaxHeight = 400, 
-}) => {
-
-    const renderActivityItem = ({ item, index }: { item: Activity, index: number }) => (
-        <ActivityItem
-            activity={item}
-            isLast={index === (activities?.length ?? 0) - 1} 
-        />
-    );
-
-
-    const keyExtractor = (item: Activity) => item.id;
-
-    return (
-        <Block className="bg-white p-4 rounded-lg shadow-md my-4">
-            <Text type="semiBold16" className="mb-4 text-gray-800">{title}</Text>
-
-          
-            <FlatList
-                data={activities}
-                renderItem={renderActivityItem}
-                keyExtractor={keyExtractor} 
-                style={[styles.listContainer, { maxHeight: listMaxHeight }]} 
-                nestedScrollEnabled={true} 
-                showsVerticalScrollIndicator={false} 
-                ListEmptyComponent={<Text type="regular14" className="text-center text-gray-500 italic">Chưa có hoạt động nào.</Text>} 
-           
-            />
-           
-
-        </Block>
-    );
-};
-
-
-const styles = StyleSheet.create({
-    listContainer: {
-    }
-});
+export default ActivityHistoryScreen;
