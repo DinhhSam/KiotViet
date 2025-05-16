@@ -203,7 +203,9 @@ class SupplierService {
 
         const productDoc = await productRef.get();
         if (!productDoc.exists) {
-          throw new Error(`Không tìm thấy sản phẩm có ID: ${item.productId}`);
+          throw new Error(
+            `LỖI: ĐƠN NHẬP HÀNG Không tìm thấy sản phẩm có ID: ${item.productId}, vui lòng tạo Product mới`
+          );
         }
 
         // Cập nhật số lượng tồn kho
