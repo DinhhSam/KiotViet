@@ -51,34 +51,56 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
       }
 
       // 📝 **Chuẩn bị dữ liệu xuất Excel**
-      const exportData = products.map((order: any) => ({
-        'Mã Hóa Đơn': order.id || 'N/A',
-        'Thời Gian': order.createdAt ? new Date(order.createdAt).toLocaleString() : '--',
-        'Khách Hàng (ID)': order.customerId || '--',
-        'Phương Thức Thanh Toán': order.paymentInfo?.paymentMethod || '--',
-        'Trạng Thái': order.status || '--',
-        'Chi Nhánh': order.branchId || '--',
-        'Nhân Viên (ID)': order.staffId || '--',
-        'Kênh Bán (ID)': order.chanelId || '--',
-        'Ghi Chú': order.noted || '--',
-        'Thời Gian Trả Hàng': order.returnedAt ? new Date(order.returnedAt).toLocaleString() : '--',
-        'Tổng Số Lượng':
-          order.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0,
-        'Tổng Tiền Hàng': order.paymentInfo?.total?.toLocaleString() || '0 VND',
-        'Giảm Giá Hóa Đơn': order.paymentInfo?.discount
-          ? `${order.paymentInfo.discount.value} ${
-              order.paymentInfo.discount.type === 'percent' ? '%' : ' VND'
-            }`
-          : '--',
-        'Danh Sách Sản Phẩm': order.items
-          ? order.items
-              .map(
-                (item: any) =>
-                  `ID: ${item.productId}, Tên: ${item.productName}, SL: ${item.quantity}, Giá: ${item.totalPrice}`
-              )
-              .join(' | ')
-          : '--',
-      }));
+      const exportData = products.map((order: any) => {
+        const totalQuantity =
+          order.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
+        const totalItems = order.items?.length || 0;
+
+        // Tính "Khách cần trả" (tổng tiền sau khi trừ giảm giá, nếu có)
+        const discountValue = order.paymentInfo?.discount?.value || 0;
+        const discountType = order.paymentInfo?.discount?.type || 'VND';
+        const total = order.paymentInfo?.total || 0;
+        const discountAmount =
+          discountType === 'percent' ? (total * discountValue) / 100 : discountValue;
+        const finalTotal = total - discountAmount;
+
+        return {
+          'Mã Hóa Đơn': order.id || 'N/A',
+          'Thời Gian': order.time || '--', // Sử dụng trực tiếp giá trị chuỗi
+          'Thời Gian Tạo': order.createdAt || '--', // Sử dụng trực tiếp giá trị chuỗi
+          'Ngày Cập Nhật': order.updatedAt ? formatDate(order.updatedAt) : '--',
+          'Thời Gian Trả Hàng': order.returnedAt ? formatDate(order.returnedAt) : '--',
+          'Khách Hàng (ID)': order.customer || '--',
+          'Chi Nhánh': order.branchId || '--',
+          'Người Tạo': order.createdBy || '--',
+          'Người Bán (ID)': order.staffId || '--',
+          'Người Cập Nhật': order.updatedBy || '--',
+          'Kênh Bán (ID)': order.chanelId || '--',
+          'Kênh Bán': order.chanelSaleName || order.chanelName || '--',
+          'Ghi Chú': order.noted || '--',
+          'Trạng Thái': order.status || '--',
+          'Phương Thức Thanh Toán': formatPaymentMethod(
+            order.paymentInfo?.paymentMethod || order.paymentInfo?.method
+          ),
+          'Tổng Số Lượng': totalQuantity,
+          'Tổng Mặt Hàng': totalItems,
+          'Tổng Tiền Hàng':
+            total.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' }) || '0 VND',
+          'Giảm Giá Hóa Đơn': order.paymentInfo?.discount
+            ? `${order.paymentInfo.discount.value} ${order.paymentInfo.discount.type === 'percent' ? '%' : ' VND'}`
+            : '--',
+          'Khách Cần Trả':
+            finalTotal.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' }) || '0 VND',
+          'Danh Sách Sản Phẩm': order.items
+            ? order.items
+                .map(
+                  (item: any) =>
+                    `ID: ${item.productId}, Tên: ${item.productName}, Số lượng: ${item.quantity}, Thành tiền: ${formatCurrency(item.totalPrice || 0)}, Giảm giá: ${item.discount ? `${item.discount.value}${item.discount.type === 'percent' ? '%' : ' VND'}` : '--'}, Ghi chú: ${item.notes || '--'}`
+                )
+                .join(' | ')
+            : '--',
+        };
+      });
 
       // 📝 **Chuẩn bị Worksheet và Workbook**
       const worksheet = XLSX.utils.json_to_sheet(exportData);
@@ -146,6 +168,62 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
     setFileName('');
     setExportModalVisible(true);
   };
+
+  // 📝 **Hàm định dạng ngày giờ**
+  const formatDate = (date: any) => {
+    if (!date) return '--';
+    try {
+      if (date.seconds) {
+        return new Date(date.seconds * 1000).toLocaleString('vi-VN', {
+          dateStyle: 'short',
+          timeStyle: 'short',
+        });
+      }
+      if (typeof date.toDate === 'function') {
+        return date.toDate().toLocaleString('vi-VN', {
+          dateStyle: 'short',
+          timeStyle: 'short',
+        });
+      }
+      return new Date(date).toLocaleString('vi-VN', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      });
+    } catch (error) {
+      console.error('Error formatting date:', error);
+      return '--';
+    }
+  };
+
+  // 📝 **Hàm định dạng phương thức thanh toán**
+  const formatPaymentMethod = (method: string) => {
+    switch (method?.toLowerCase()) {
+      case 'cash':
+      case 'tiền mặt':
+        return 'Tiền mặt';
+      case 'card':
+      case 'thẻ':
+        return 'Thẻ';
+      case 'transfer':
+      case 'chuyển khoản':
+        return 'Chuyển khoản';
+      case 'e-wallet':
+      case 'ví điện tử':
+        return 'Ví điện tử';
+      case 'points':
+      case 'điểm':
+        return 'Điểm';
+      case 'voucher':
+      case 'phiếu giảm giá':
+        return 'Phiếu giảm giá';
+      default:
+        return method || '--';
+    }
+  };
+
+  // 📝 **Hàm định dạng tiền tệ**
+  const formatCurrency = (num: number) =>
+    num.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
 
   // 📝 **Render UI**
   return (

@@ -7,6 +7,8 @@ import ProductHeader from './components/ProductHeader';
 import ProductDetail from './components/renderRowDetail';
 import ReceiptService from 'firebase/service/receiptService';
 import { useAppSelector } from '@hooks';
+import firestore from '@react-native-firebase/firestore';
+import COLLECTIONS from 'firebase/collectionNames';
 
 export const Order = () => {
   const authState = useAppSelector((state) => state.root?.auth);
@@ -66,28 +68,50 @@ export const Order = () => {
     }>
   >({});
 
-  useEffect(() => {
-    const fetchOrders = async () => {
-      if (!branchId) {
-        setError('Không tìm thấy branchId trong thông tin người dùng');
-        setLoading(false);
-        return;
-      }
+  const fetchOrders = () => {
+    if (!branchId) {
+      setError('Không tìm thấy branchId trong thông tin người dùng');
+      setLoading(false);
+      return;
+    }
 
-      setLoading(true);
-      try {
-        const data = await ReceiptService.getAllReceipts(branchId);
-        console.log('Dữ liệu từ getAllReceipts:', JSON.stringify(data, null, 2));
+    setLoading(true);
+    const receiptRef = firestore()
+      .collection(COLLECTIONS.RECEIPTS)
+      .doc(branchId)
+      .collection(COLLECTIONS.RECEIPTS);
 
-        const mappedOrders = data.map((receipt) => {
+    const unsubscribe = receiptRef.onSnapshot(
+      (snapshot) => {
+        const products: any[] = [];
+        snapshot.forEach((doc) => {
+          if (doc.exists) {
+            const receipt = doc.data();
+            if (receipt.status !== 'RETURNED') {
+              products.push({
+                ...receipt,
+                createdBy: receipt.createdBy || 'Không xác định',
+                staffId: receipt.staffId || 'Không xác định',
+              });
+            }
+          }
+        });
+
+        const mappedOrders = products.map((receipt) => {
           const createdAt = receipt.createdAt;
 
           const formattedTime =
             createdAt && createdAt.toDate
-              ? createdAt.toDate().toLocaleString()
+              ? createdAt.toDate().toLocaleString('vi-VN', {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                })
               : createdAt instanceof Date
-                ? createdAt.toLocaleString()
-                : new Date(createdAt).toLocaleString();
+                ? createdAt.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+                : new Date(createdAt).toLocaleString('vi-VN', {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  });
 
           return {
             id: receipt.id || 'N/A',
@@ -111,15 +135,135 @@ export const Order = () => {
 
         setOrders(mappedOrders);
         setOriginalOrders(mappedOrders);
+        setLoading(false);
+      },
+      (err) => {
+        setError('Lỗi khi lấy dữ liệu hóa đơn: ' + err.message);
+        setLoading(false);
+      }
+    );
+
+    return unsubscribe;
+  };
+
+  useEffect(() => {
+    const unsubscribe = fetchOrders();
+    return () => {
+      if (unsubscribe) unsubscribe();
+    };
+  }, [branchId]);
+
+  useEffect(() => {
+    const applyServerFilters = async () => {
+      if (!branchId) return;
+
+      setLoading(true);
+      try {
+        const serverFilters: {
+          timeRange?: { from: Date; to: Date };
+          status?: string[];
+          paymentMethod?: string[];
+          creator?: string[];
+          seller?: string[];
+          salesChannel?: string[];
+        } = {};
+
+        if (filters.createdFromDate || filters.createdToDate) {
+          serverFilters.timeRange = {
+            from: filters.createdFromDate || new Date(0),
+            to: filters.createdToDate || new Date(),
+          };
+        }
+
+        if (filters.status) {
+          serverFilters.status = [filters.status];
+        }
+
+        if (filters.paymentMethod) {
+          serverFilters.paymentMethod = [filters.paymentMethod];
+        }
+
+        if (filters.createdBy) {
+          serverFilters.creator = [filters.createdBy];
+        }
+
+        if (filters.staffId) {
+          serverFilters.seller = [filters.staffId];
+        }
+
+        if (filters.chanelId) {
+          serverFilters.salesChannel = [filters.chanelId];
+        }
+
+        if (
+          !serverFilters.timeRange &&
+          !serverFilters.status &&
+          !serverFilters.paymentMethod &&
+          !serverFilters.creator &&
+          !serverFilters.seller &&
+          !serverFilters.salesChannel
+        ) {
+          setOrders(originalOrders);
+          setLoading(false);
+          return;
+        }
+
+        const data = await ReceiptService.filterByUI(branchId, serverFilters);
+        const mappedOrders = data.map((receipt) => {
+          const createdAt = receipt.createdAt;
+
+          const formattedTime =
+            createdAt && createdAt.toDate
+              ? createdAt.toDate().toLocaleString('vi-VN', {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                })
+              : createdAt instanceof Date
+                ? createdAt.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+                : new Date(createdAt).toLocaleString('vi-VN', {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  });
+
+          return {
+            id: receipt.id || 'N/A',
+            time: formattedTime,
+            customer: receipt.customerId || 'Khách hàng không xác định',
+            status: receipt.status || 'Không xác định',
+            branchId: receipt.branchId || 'Không xác định',
+            staffId: receipt.staffId || 'Không xác định',
+            chanelId: receipt.chanelId || 'Không xác định',
+            chanelName: receipt.chanelName || 'Không xác định',
+            paymentInfo: receipt.paymentInfo || {},
+            noted: receipt.noted || '',
+            createdAt: formattedTime,
+            updatedAt: receipt.updatedAt,
+            returnedAt: receipt.returnedAt,
+            items: receipt.items || [],
+            createdBy: receipt.createdBy || 'Không xác định',
+            updatedBy: receipt.updatedBy || 'Không xác định',
+          };
+        });
+
+        setOrders(mappedOrders);
+        setLoading(false);
       } catch (err) {
-        setError('Lỗi khi lấy dữ liệu hóa đơn: ' + (err as Error).message);
-      } finally {
+        setError('Lỗi khi lọc hóa đơn: ' + (err as Error).message);
         setLoading(false);
       }
     };
 
-    fetchOrders();
-  }, [branchId]);
+    applyServerFilters();
+  }, [
+    branchId,
+    filters.createdFromDate,
+    filters.createdToDate,
+    filters.status,
+    filters.createdBy,
+    filters.staffId,
+    filters.chanelId,
+    filters.paymentMethod,
+  ]);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
@@ -179,50 +323,22 @@ export const Order = () => {
     let updatedOrders = [...orders];
 
     if (filters.searchQuery) {
-      updatedOrders = updatedOrders.filter((order) =>
-        order.id.toLowerCase().includes(filters.searchQuery!.toLowerCase())
-      );
-    }
-
-    if (filters.status) {
-      updatedOrders = updatedOrders.filter((order) => order.status === filters.status);
-    }
-
-    if (filters.createdFromDate && filters.createdToDate) {
       updatedOrders = updatedOrders.filter((order) => {
-        const orderDate = order.createdAt ? new Date(order.createdAt) : null;
-        return (
-          orderDate && orderDate >= filters.createdFromDate! && orderDate <= filters.createdToDate!
-        );
-      });
-    } else if (filters.createdFromDate) {
-      updatedOrders = updatedOrders.filter((order) => {
-        const orderDate = order.createdAt ? new Date(order.createdAt) : null;
-        return orderDate && orderDate >= filters.createdFromDate!;
-      });
-    } else if (filters.createdToDate) {
-      updatedOrders = updatedOrders.filter((order) => {
-        const orderDate = order.createdAt ? new Date(order.createdAt) : null;
-        return orderDate && orderDate <= filters.createdToDate!;
-      });
-    }
+        // Kiểm tra xem id có khớp với từ khóa tìm kiếm không
+        const matchesId = order.id.includes(filters.searchQuery!);
 
-    if (filters.staffId) {
-      updatedOrders = updatedOrders.filter((order) => order.staffId === filters.staffId);
-    }
+        // Kiểm tra xem bất kỳ productName nào trong items có khớp với từ khóa tìm kiếm không
+        const matchesProductName = order.items.some((item: any) => {
+          return (item.productName || '').includes(filters.searchQuery!);
+        });
 
-    if (filters.chanelId) {
-      updatedOrders = updatedOrders.filter((order) => order.chanelId === filters.chanelId);
-    }
-
-    if (filters.paymentMethod) {
-      updatedOrders = updatedOrders.filter(
-        (order) => order.paymentInfo?.paymentMethod === filters.paymentMethod
-      );
+        // Trả về true nếu id hoặc productName khớp với từ khóa
+        return matchesId || matchesProductName;
+      });
     }
 
     return updatedOrders;
-  }, [orders, filters]);
+  }, [orders, filters.searchQuery]);
 
   const sortedOrders = useMemo(() => {
     let updatedOrders = [...filteredOrders].filter(
@@ -300,7 +416,7 @@ export const Order = () => {
     if (sortState.updatedBy === 'asc') {
       updatedOrders.sort((a, b) => a.updatedBy?.localeCompare(b.updatedBy || '') || 0);
     } else if (sortState.updatedBy === 'desc') {
-      updatedOrders.sort((a, b) => b.updatedBy?.localeCompare(a.updatedBy || '') || 0);
+      updatedOrders.sort((a, b) => b.updatedBy?.localeCompare(a.createdBy || '') || 0);
     }
 
     if (sortState.updatedAt === 'asc') {
@@ -352,20 +468,8 @@ export const Order = () => {
     return updatedOrders;
   }, [sortState, favorites, filteredOrders]);
 
-  const displayOrders = useMemo(() => {
-    if (sortedOrders.length === 0 && Object.keys(filters).length > 0) {
-      Alert.alert(
-        'Không tìm thấy dữ liệu',
-        'Không có hóa đơn nào khớp với bộ lọc của bạn. Vui lòng thử lại với điều kiện khác.',
-        [{ text: 'OK', onPress: () => {} }]
-      );
-      return originalOrders;
-    }
-    return sortedOrders;
-  }, [sortedOrders, originalOrders, filters]);
-
   const columns = TableColumns({
-    orders: displayOrders,
+    orders: sortedOrders,
     selected,
     favorites,
     toggleSelect,
@@ -401,13 +505,15 @@ export const Order = () => {
       <Block className="mt-2 flex-1">
         <ProductHeader
           branchId={branchId}
-          products={displayOrders}
+          products={sortedOrders}
           setProducts={setOrders}
           applyFilters={applyFilters}
+          currentFilters={filters}
+          fetchOrders={fetchOrders}
         />
         <Table
           columns={columns}
-          data={displayOrders}
+          data={sortedOrders}
           containerClassName="px-2"
           headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
           headerCellClassName="text-xs font-bold text-gray-700 px-2"
