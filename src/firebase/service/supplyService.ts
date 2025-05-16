@@ -1,6 +1,8 @@
 import firestore, { FirebaseFirestoreTypes, Timestamp } from '@react-native-firebase/firestore';
-import { ImportOrder, ImportOrderStatus } from 'firebase/types/import-order';
+import * as FileSystem from 'expo-file-system';
+import { ImportOrder, ImportOrderItem, ImportOrderStatus } from 'firebase/types/import-order';
 import { Supplier } from 'firebase/types/supplier';
+import * as XLSX from 'xlsx';
 
 import COLLECTIONS from '../collectionNames';
 
@@ -471,6 +473,171 @@ class SupplierService {
     } catch (error) {
       console.error('Supplier service - filterOrder:', error);
       throw new Error('Lỗi khi lọc đơn hàng: ' + (error as Error).message);
+    }
+  }
+
+  // Import order with excel - nhập hàng với excel
+  async orderImportExcel(branchId: string, createdBy: string, fileUri: string): Promise<string> {
+    try {
+      if (!branchId) throw new Error('branchId không được để trống');
+      if (!createdBy) throw new Error('người tạo không được để trống');
+      if (!fileUri) throw new Error('File Excel không được để trống');
+
+      const base64Data = await FileSystem.readAsStringAsync(fileUri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+
+      const workbook = XLSX.read(base64Data, { type: 'base64' });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const orders = XLSX.utils.sheet_to_json(firstSheet);
+
+      const validatedOrders: ImportOrderItem[] = orders.map((order: any) => {
+        if (!order['Mã hàng'] || !order['Đơn giá'] || !order['Số lượng']) {
+          throw new Error(
+            'Dữ liệu đơn hàng không hợp lệ: Mã hàng, Đơn giá và Số lượng là bắt buộc'
+          );
+        }
+
+        return {
+          productId: order['Mã hàng'],
+          productName: order['Tên hàng'] || '',
+          quantity: Number(order['Số lượng']),
+          unitPrice: Number(order['Đơn giá']),
+          discount: Number(order['Giảm giá'] || 0),
+          totalPrice:
+            Number(order['Đơn giá']) * Number(order['Số lượng']) - Number(order['Giảm giá'] || 0), // Thành tiền
+        };
+      });
+
+      const orderRef = firestore()
+        .collection(COLLECTIONS.SUPPLY)
+        .doc(branchId)
+        .collection(COLLECTIONS.IMPORTS)
+        .doc().id;
+
+      const orderRepcipe: ImportOrder = {
+        id: orderRef,
+        orderCode: `ORDER_${(await this.getAllImport(branchId)).length}`,
+        branchId,
+        items: validatedOrders, // Sửa lại cách gán items
+        status: ImportOrderStatus.IMPORTED,
+        totalQuantity: validatedOrders.length, // Tổng số lượng hàng nhập
+        totalAmount: validatedOrders.reduce((sum, item) => (sum += item.totalPrice), 0), // Tổng tiền hàng
+        amountToPay: validatedOrders.reduce((sum, item) => (sum += item.totalPrice), 0), // Cần trả nhà cung cấp
+
+        createdAt: new Date(), // Ngày tạo phiếu
+        createdBy, // Người tạo
+        updatedAt: new Date(), // Ngày cập nhật
+        updatedBy: createdBy, // Người cập nhật
+      };
+
+      await firestore()
+        .collection(COLLECTIONS.SUPPLY)
+        .doc(branchId)
+        .collection(COLLECTIONS.IMPORTS)
+        .doc(orderRef)
+        .set(orderRepcipe);
+
+      return `Đã import thành công ${orderRef} đơn đặt hàng`;
+    } catch (error: any) {
+      throw new Error('Lỗi khi import file Excel đơn đặt hàng: ' + error.message);
+    }
+  }
+
+  // Return order with excel - trả hàng với excel
+  async returnImportExcel(branchId: string, returnBy: string, fileUri: string): Promise<string> {
+    try {
+      if (!branchId) throw new Error('chi nhánh không được để trống');
+      if (!returnBy) throw new Error('người trả không được để trống');
+      if (!fileUri) throw new Error('File Excel không được để trống');
+
+      const base64Data = await FileSystem.readAsStringAsync(fileUri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      const workbook = XLSX.read(base64Data, { type: 'base64' });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const returns = XLSX.utils.sheet_to_json(firstSheet);
+
+      // Tạo batch để thực hiện nhiều thao tác cùng lúc
+      const batch = firestore().batch();
+      const returnRef = firestore()
+        .collection(COLLECTIONS.SUPPLY)
+        .doc(branchId)
+        .collection(COLLECTIONS.IMPORTS)
+        .doc();
+
+      const validatedReturns: ImportOrderItem[] = await Promise.all(
+        returns.map(async (order: any) => {
+          if (!order['Mã hàng'] || !order['Giá nhập'] || !order['Số lượng']) {
+            throw new Error(
+              'Dữ liệu đơn hàng không hợp lệ: Mã hàng, Giá nhập và Số lượng là bắt buộc'
+            );
+          }
+
+          const productId = order['Mã hàng'];
+          const productQuantity = Number(order['Số lượng']);
+
+          // Kiểm tra và cập nhật số lượng trong kho
+          const productRef = firestore()
+            .collection(COLLECTIONS.PRODUCTS)
+            .doc(branchId)
+            .collection(COLLECTIONS.PRODUCTS)
+            .doc(productId);
+
+          const productDoc = await productRef.get();
+          if (!productDoc.exists) {
+            throw new Error(`Không tìm thấy sản phẩm có ID: ${productId}`);
+          }
+
+          const productData = productDoc.data();
+          if (!productData?.inventory?.current || productData.inventory.current < productQuantity) {
+            throw new Error(`Sản phẩm ${productId} không đủ số lượng trong kho để trả`);
+          }
+
+          // Cập nhật số lượng tồn kho và maxStock
+          batch.update(productRef, {
+            'inventory.current': firestore.FieldValue.increment(-productQuantity),
+            'inventory.maxStock': firestore.FieldValue.increment(-productQuantity),
+          });
+
+          return {
+            productId: order['Mã hàng'],
+            productName: order['Tên hàng'] || '',
+            quantity: productQuantity,
+            unitPrice: Number(order['Giá nhập']),
+            discount: Number(order['Giảm giá trả lại'] || 0),
+            totalPrice:
+              Number(order['Giá nhập']) * productQuantity - Number(order['Giảm giá trả lại'] || 0),
+          };
+        })
+      );
+
+      // Tạo đơn trả hàng
+      const returnOrder: ImportOrder = {
+        id: returnRef.id,
+        orderCode: `ORDER_${(await this.getAllReturn(branchId)).length + 1}`,
+        branchId,
+        items: validatedReturns,
+        status: ImportOrderStatus.RETURN,
+        totalQuantity: validatedReturns.reduce((sum, item) => sum + item.quantity, 0),
+        totalAmount: validatedReturns.reduce((sum, item) => sum + item.totalPrice, 0),
+        amountToPay: validatedReturns.reduce((sum, item) => sum + item.totalPrice, 0),
+        createdAt: new Date(),
+        createdBy: returnBy,
+        updatedAt: new Date(),
+        updatedBy: returnBy,
+        returnBy,
+      };
+
+      // Thêm đơn trả hàng vào batch
+      batch.set(returnRef, returnOrder);
+
+      // Thực hiện tất cả các thao tác
+      await batch.commit();
+
+      return `Hoá đơn ${returnRef.id} - trả ${validatedReturns.length} đơn hàng`;
+    } catch (error: any) {
+      throw new Error('Lỗi khi Import-File-Excel đơn trả hàng: ' + error.message);
     }
   }
 }
