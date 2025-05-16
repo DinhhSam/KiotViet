@@ -250,6 +250,47 @@ class SupplierService {
     }
   }
 
+  async updateImportOrder(orderData: ImportOrder): Promise<string> {
+    try {
+      if (!orderData.supplierName || !orderData.branchId) {
+        throw new Error('Nhà cung cấp hoặc chi nhánh không được để trống');
+      }
+
+      if (!orderData.items || orderData.items.length === 0) {
+        throw new Error('Danh sách sản phẩm không được để trống');
+      }
+
+      const importDoc = await firestore()
+        .collection(COLLECTIONS.SUPPLY)
+        .doc(orderData.branchId)
+        .collection(COLLECTIONS.IMPORTS)
+        .doc(orderData.id)
+        .get();
+
+      if (!importDoc.exists) {
+        throw new Error(`Không tìm thấy đơn nhập hàng có ID: ${orderData.id}`);
+      }
+
+      const importOrder = {
+        ...orderData,
+        status: ImportOrderStatus.IMPORTED,
+        updatedAt: firestore.FieldValue.serverTimestamp(),
+      };
+
+      await firestore()
+        .collection(COLLECTIONS.SUPPLY)
+        .doc(orderData.branchId)
+        .collection(COLLECTIONS.IMPORTS)
+        .doc(orderData.id)
+        .update(importOrder);
+
+      return orderData.id || 'Cập nhập thành công';
+    } catch (error) {
+      console.log('Supplier service - updateImportOrder:', error);
+      throw new Error('Lỗi khi cập nhật đơn nhập hàng: ' + (error as Error).message);
+    }
+  }
+
   // Return order to supplier and update inventory
   async importReturn(returnData: ImportOrder): Promise<string> {
     try {
