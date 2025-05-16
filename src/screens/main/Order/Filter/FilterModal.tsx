@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Modal, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { Modal, TouchableOpacity, ScrollView, TextInput } from 'react-native';
 import { Block, Text } from '@components';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,45 +22,82 @@ const FilterModal = ({
   visible,
   onClose,
   onApplyFilters,
+  currentFilters,
 }: {
   visible: boolean;
   onClose: () => void;
   onApplyFilters: (filters: Partial<Filters>) => void;
+  currentFilters: Partial<Filters>;
 }) => {
   // State cho "Thời gian tạo"
   const [showCreatedFromDate, setShowCreatedFromDate] = useState(false);
   const [showCreatedToDate, setShowCreatedToDate] = useState(false);
-  const [createdFromDate, setCreatedFromDate] = useState<Date | null>(null);
-  const [createdToDate, setCreatedToDate] = useState<Date | null>(null);
-  const [selectedCreatedTime, setSelectedCreatedTime] = useState('Toàn thời gian');
+  const [createdFromDate, setCreatedFromDate] = useState<Date | null>(
+    currentFilters.createdFromDate || null
+  );
+  const [createdToDate, setCreatedToDate] = useState<Date | null>(
+    currentFilters.createdToDate || null
+  );
+  const [selectedCreatedTime, setSelectedCreatedTime] = useState(
+    currentFilters.createdFromDate || currentFilters.createdToDate
+      ? 'Lựa chọn khác'
+      : 'Toàn thời gian'
+  );
   const [selectedPresetTime, setSelectedPresetTime] = useState<string>('Toàn thời gian');
   const [showTimeOptions, setShowTimeOptions] = useState(false);
 
   // State cho "Trạng thái"
-  const [selectedType, setSelectedType] = useState<string>('Tất cả');
-  const typeOptions = ['Tất cả', 'Chờ xử lý', 'Hoàn thành', 'Đã trả hàng'];
+  const [selectedType, setSelectedType] = useState<string>(
+    currentFilters.status === 'pending'
+      ? 'Đang chờ'
+      : currentFilters.status === 'paid'
+        ? 'Hoàn thành'
+        : currentFilters.status === 'returned'
+          ? 'Đã huỷ'
+          : 'Tất cả'
+  );
+  const typeOptions = ['Tất cả', 'Đang chờ', 'Hoàn thành', 'Đã huỷ'];
 
-  // State cho "Người tạo"
-  const [selectedSource, setSelectedSource] = useState<string>('Chọn người tạo');
-  const [showSourceOptions, setShowSourceOptions] = useState(false);
-  const sourceOptions = ['NV000003', 'NV000005', 'NV000004'];
-
-  // State cho "Người bán"
-  const [selectedSales, setSelectedSales] = useState<string>('Chọn người bán');
-  const [showSaleOptions, setShowSaleOptions] = useState(false);
-  const saleOptions = ['NV000003', 'NV000005', 'NV000004'];
+  // State cho "Người tạo" và "Người bán" (TextInput)
+  const [createdBy, setCreatedBy] = useState<string>(currentFilters.createdBy || '');
+  const [staffId, setStaffId] = useState<string>(currentFilters.staffId || '');
 
   // State cho "Kênh bán"
-  const [selectedBrand, setSelectedBrand] = useState<string>('Chọn kênh bán');
+  const [selectedBrand, setSelectedBrand] = useState<string>(
+    currentFilters.chanelId === 'CHANNEL_DIRECT'
+      ? 'Bán trực tiếp'
+      : currentFilters.chanelId === 'CHANNEL_ONLINE'
+        ? 'Online'
+        : 'Chọn kênh bán'
+  );
   const [showBrandOptions, setShowBrandOptions] = useState(false);
   const brandOptions = ['Bán trực tiếp', 'Online'];
 
   // State cho "Phương thức thanh toán"
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(
-    'Chọn phương thức thanh toán'
+    currentFilters.paymentMethod === 'cash'
+      ? 'Tiền mặt'
+      : currentFilters.paymentMethod === 'card'
+        ? 'Thẻ'
+        : currentFilters.paymentMethod === 'transfer'
+          ? 'Chuyển khoản'
+          : currentFilters.paymentMethod === 'e-wallet'
+            ? 'Ví điện tử'
+            : currentFilters.paymentMethod === 'points'
+              ? 'Điểm'
+              : currentFilters.paymentMethod === 'voucher'
+                ? 'Phiếu giảm giá'
+                : 'Chọn phương thức thanh toán'
   );
   const [showPaymentMethodOptions, setShowPaymentMethodOptions] = useState(false);
-  const paymentMethodOptions = ['Tiền mặt', 'Thẻ', 'Chuyển khoản', 'Ví điện tử'];
+  const paymentMethodOptions = [
+    'Tiền mặt',
+    'Thẻ',
+    'Chuyển khoản',
+    'Ví điện tử',
+    'Điểm',
+    'Phiếu giảm giá',
+  ];
 
   const timeOptions = [
     { label: 'Hôm nay', group: 'Theo ngày' },
@@ -145,13 +182,13 @@ const FilterModal = ({
     // Ánh xạ các giá trị từ UI sang định dạng Firestore
     let status: string | undefined;
     switch (selectedType) {
-      case 'Chờ xử lý':
+      case 'Đang chờ':
         status = 'pending';
         break;
       case 'Hoàn thành':
         status = 'paid';
         break;
-      case 'Đã trả hàng':
+      case 'Đã huỷ':
         status = 'returned';
         break;
       default:
@@ -184,6 +221,12 @@ const FilterModal = ({
       case 'Ví điện tử':
         paymentMethod = 'e-wallet';
         break;
+      case 'Điểm':
+        paymentMethod = 'points';
+        break;
+      case 'Phiếu giảm giá':
+        paymentMethod = 'voucher';
+        break;
       default:
         paymentMethod = undefined;
     }
@@ -197,15 +240,44 @@ const FilterModal = ({
       finalToDate = to;
     }
 
-    // Gửi bộ lọc lên component cha
+    // Gửi bộ lọc lên component cha, không chuẩn hóa createdBy và staffId
     onApplyFilters({
       createdFromDate: finalFromDate,
       createdToDate: finalToDate,
       status,
-      createdBy: selectedSource === 'Chọn người tạo' ? undefined : selectedSource,
-      staffId: selectedSales === 'Chọn người bán' ? undefined : selectedSales,
+      createdBy: createdBy.trim() === '' ? undefined : createdBy.trim(),
+      staffId: staffId.trim() === '' ? undefined : staffId.trim(),
       chanelId,
       paymentMethod,
+    });
+
+    onClose();
+  };
+
+  const handleResetFilters = () => {
+    // Đặt lại các trường lọc về giá trị ban đầu
+    setCreatedFromDate(null);
+    setCreatedToDate(null);
+    setSelectedCreatedTime('Toàn thời gian');
+    setSelectedPresetTime('Toàn thời gian');
+    setShowTimeOptions(false);
+    setSelectedType('Tất cả');
+    setCreatedBy('');
+    setStaffId('');
+    setSelectedBrand('Chọn kênh bán');
+    setShowBrandOptions(false);
+    setSelectedPaymentMethod('Chọn phương thức thanh toán');
+    setShowPaymentMethodOptions(false);
+
+    // Gửi bộ lọc rỗng lên component cha để reset bảng
+    onApplyFilters({
+      createdFromDate: null,
+      createdToDate: null,
+      status: undefined,
+      createdBy: undefined,
+      staffId: undefined,
+      chanelId: undefined,
+      paymentMethod: undefined,
     });
 
     onClose();
@@ -398,31 +470,13 @@ const FilterModal = ({
                 <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
                   Người tạo
                 </Text>
-                <TouchableOpacity
-                  onPress={() => setShowSourceOptions(!showSourceOptions)}
-                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                  <Text type="medium12" className="text-sm text-gray-800">
-                    {selectedSource}
-                  </Text>
-                  <AntDesign name={showSourceOptions ? 'up' : 'down'} size={16} color="#9ca3af" />
-                </TouchableOpacity>
-                {showSourceOptions && (
-                  <Block className="mt-2 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
-                    {sourceOptions.map((source) => (
-                      <TouchableOpacity
-                        key={source}
-                        onPress={() => {
-                          setSelectedSource(source);
-                          setShowSourceOptions(false);
-                        }}
-                        className="py-1">
-                        <Text type="medium12" className="text-blue-600">
-                          {source}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </Block>
-                )}
+                <TextInput
+                  placeholder="Nhập mã người tạo"
+                  placeholderTextColor="#9ca3af"
+                  className="rounded border border-gray-300 px-3 py-2 text-sm text-gray-800"
+                  value={createdBy}
+                  onChangeText={setCreatedBy}
+                />
               </Block>
 
               {/* Người bán */}
@@ -430,31 +484,13 @@ const FilterModal = ({
                 <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
                   Người bán
                 </Text>
-                <TouchableOpacity
-                  onPress={() => setShowSaleOptions(!showSaleOptions)}
-                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                  <Text type="medium12" className="text-sm text-gray-800">
-                    {selectedSales}
-                  </Text>
-                  <AntDesign name={showSaleOptions ? 'up' : 'down'} size={16} color="#9ca3af" />
-                </TouchableOpacity>
-                {showSaleOptions && (
-                  <Block className="mt-2 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
-                    {saleOptions.map((sale) => (
-                      <TouchableOpacity
-                        key={sale}
-                        onPress={() => {
-                          setSelectedSales(sale);
-                          setShowSaleOptions(false);
-                        }}
-                        className="py-1">
-                        <Text type="medium12" className="text-blue-600">
-                          {sale}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </Block>
-                )}
+                <TextInput
+                  placeholder="Nhập mã người bán"
+                  placeholderTextColor="#9ca3af"
+                  className="rounded border border-gray-300 px-3 py-2 text-sm text-gray-800"
+                  value={staffId}
+                  onChangeText={setStaffId}
+                />
               </Block>
 
               {/* Kênh bán */}
@@ -527,13 +563,22 @@ const FilterModal = ({
               </Block>
             </ScrollView>
 
-            <TouchableOpacity
-              onPress={handleApplyFilters}
-              className="h-10 items-center justify-center rounded-md bg-green-500">
-              <Text type="bold18" className="color-white">
-                Hoàn tất
-              </Text>
-            </TouchableOpacity>
+            <Block className="flex-row justify-between">
+              <TouchableOpacity
+                onPress={handleResetFilters}
+                className="h-10 w-[48%] items-center justify-center rounded-md bg-gray-500">
+                <Text type="bold18" className="color-white">
+                  Đặt lại
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleApplyFilters}
+                className="h-10 w-[48%] items-center justify-center rounded-md bg-green-500">
+                <Text type="bold18" className="color-white">
+                  Hoàn tất
+                </Text>
+              </TouchableOpacity>
+            </Block>
           </Block>
         </Block>
       </Modal>

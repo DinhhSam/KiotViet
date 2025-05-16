@@ -299,7 +299,7 @@ class ReceiptService {
     }
   ): Promise<Receipt[]> {
     try {
-      const receipts: Receipt[] = [];
+      let receipts: Receipt[] = [];
 
       // Xác định collection dựa trên status
       if (filters.status?.includes('returned')) {
@@ -311,25 +311,10 @@ class ReceiptService {
 
         let returnsQuery: FirebaseFirestoreTypes.Query = returnsRef;
 
+        // Chỉ áp dụng bộ lọc timeRange trên Firestore
         if (filters.timeRange) {
           returnsQuery = returnsQuery.where('createdAt', '>=', filters.timeRange.from);
           returnsQuery = returnsQuery.where('createdAt', '<=', filters.timeRange.to);
-        }
-
-        if (filters.paymentMethod) {
-          returnsQuery = returnsQuery.where('paymentMethod', '==', filters.paymentMethod);
-        }
-
-        if (filters.creator) {
-          returnsQuery = returnsQuery.where('creator', '==', filters.creator);
-        }
-
-        if (filters.seller) {
-          returnsQuery = returnsQuery.where('seller', '==', filters.seller);
-        }
-
-        if (filters.salesChannel) {
-          returnsQuery = returnsQuery.where('salesChannel', '==', filters.salesChannel);
         }
 
         const returnsSnapshot = await returnsQuery.get();
@@ -350,6 +335,7 @@ class ReceiptService {
 
         let receiptsQuery: FirebaseFirestoreTypes.Query = receiptsRef;
 
+        // Áp dụng bộ lọc timeRange và status trên Firestore
         if (filters.timeRange) {
           receiptsQuery = receiptsQuery.where('createdAt', '>=', filters.timeRange.from);
           receiptsQuery = receiptsQuery.where('createdAt', '<=', filters.timeRange.to);
@@ -359,28 +345,35 @@ class ReceiptService {
           receiptsQuery = receiptsQuery.where('status', 'in', receiptStatuses);
         }
 
-        if (filters.paymentMethod) {
-          receiptsQuery = receiptsQuery.where('paymentMethod', '==', filters.paymentMethod);
-        }
-
-        if (filters.creator) {
-          receiptsQuery = receiptsQuery.where('creator', '==', filters.creator);
-        }
-
-        if (filters.seller) {
-          receiptsQuery = receiptsQuery.where('seller', '==', filters.seller);
-        }
-
-        if (filters.salesChannel) {
-          receiptsQuery = receiptsQuery.where('salesChannel', '==', filters.salesChannel);
-        }
-
         const receiptsSnapshot = await receiptsQuery.get();
         receiptsSnapshot.forEach((doc) => {
           if (doc.exists) {
             receipts.push(doc.data() as Receipt);
           }
         });
+      }
+
+      // Lọc bổ sung phía client cho các trường còn lại
+      if (filters.paymentMethod && filters.paymentMethod.length > 0) {
+        receipts = receipts.filter((receipt) =>
+          filters.paymentMethod.includes(
+            receipt.paymentInfo?.paymentMethod || receipt.paymentInfo?.method || ''
+          )
+        );
+      }
+
+      if (filters.creator && filters.creator.length > 0) {
+        receipts = receipts.filter((receipt) => filters.creator.includes(receipt.createdBy || ''));
+      }
+
+      if (filters.seller && filters.seller.length > 0) {
+        receipts = receipts.filter((receipt) => filters.seller.includes(receipt.staffId || ''));
+      }
+
+      if (filters.salesChannel && filters.salesChannel.length > 0) {
+        receipts = receipts.filter((receipt) =>
+          filters.salesChannel.includes(receipt.chanelId || '')
+        );
       }
 
       return receipts;
