@@ -1,6 +1,7 @@
 import { addDocument, updateDocument, queryCollection, setDocument } from './firestoreService';
 import COLLECTIONS from '../collectionNames';
 import { Branch } from 'firebase/types/branch';
+import { Employee } from 'firebase/types/employee';
 
 class BranchService {
   // Tạo một chi nhánh mới, sử dụng branch.id làm document ID
@@ -63,6 +64,34 @@ class BranchService {
       return branches;
     } catch (error) {
       console.error('Error fetching inactive branches: ', error);
+      throw error;
+    }
+  }
+
+  async deleteBranch(branchId: string): Promise<void> {
+    try {
+      // Cập nhật trạng thái chi nhánh thành INACTIVE
+      await updateDocument(COLLECTIONS.BRANCHES, branchId, {
+        status: 'INACTIVE',
+        updatedAt: new Date(),
+      });
+
+      // Truy vấn sub-collection employee của chi nhánh
+      const employeeCollectionPath = `${COLLECTIONS.EMPLOYEES}/${branchId}/${COLLECTIONS.EMPLOYEES}`;
+      const employees = await queryCollection<Employee>(employeeCollectionPath, []);
+
+      // Cập nhật trạng thái của tất cả nhân viên thành false
+      const updatePromises = employees.map((employee) =>
+        updateDocument(employeeCollectionPath, employee.id, {
+          status: false,
+          updatedAt: new Date(),
+        })
+      );
+
+      // Chờ tất cả các cập nhật hoàn tất
+      await Promise.all(updatePromises);
+    } catch (error) {
+      console.error('Error deleting branch: ', error);
       throw error;
     }
   }
