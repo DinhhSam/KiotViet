@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'; 
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   TouchableOpacity,
   ScrollView,
@@ -7,9 +7,9 @@ import {
   FlatList,
   Alert,
   Keyboard,
+  ActivityIndicator,
 } from 'react-native';
 import { AntDesign, MaterialCommunityIcons } from '@expo/vector-icons';
-
 import {
   Block,
   Container,
@@ -17,7 +17,6 @@ import {
   TextField,
   Modal,
   CheckBox,
-  Button,
 } from '@components';
 import { colors, spacing, metrics } from '@themes';
 import {
@@ -27,88 +26,109 @@ import {
 } from './components/branchManagementColumns';
 import {
   AddEditBranchModal,
-  BranchData, 
+  BranchData,
 } from './components/AddEditBranchModal';
 import BranchDetailView from './components/BranchDetailView';
-import { BranchFilterModal, BranchStatusFilter } from './components/BranchFilterModal'; 
-
-// Dữ liệu mẫu 
-const sampleBranchData: BranchData[] = [
-  {
-    id: '1',
-    branchName: 'GIA SI',
-    address: 'NAM HA',
-    phone1: '0901293188',
-    email: 'giasi@example.com',
-    area: 'Đồng Nai - Huyện Cẩm Mỹ',
-    ward: 'Xã Xuân Bảo',
-  },
-  {
-    id: '2',
-    branchName: 'THANH TRUNG',
-    address: 'Tổ 20, Thôn Đình Long',
-    phone1: '0937943233',
-    email: '',
-    area: 'Khu vực B',
-    ward: 'Phường Y',
-    users: [
-      { userId: 'u2', fullName: 'Thanh Trung', username: 'thanhtrung', role: 'Quản trị chi nhánh' }
-    ]
-  },
-  {
-    id: '3',
-    branchName: 'THAO HIEU',
-    address: 'Tân Phong',
-    phone1: '0797338989',
-    email: 'th@example.com',
-    area: 'Khu vực C',
-    ward: 'Phường Z',
-  },
-  {
-    id: '4',
-    branchName: 'THUAN TIN',
-    address: 'Tổ 6, ấp Gia Ui',
-    phone1: '0886969474',
-    email: '',
-    area: 'Khu vực D',
-    ward: 'Xã W',
-  },
-];
+import { BranchFilterModal, BranchStatusFilter } from './components/BranchFilterModal';
+import BranchService from '../../../firebase/service/branchService';
+import { Branch } from 'firebase/types/branch';
 
 // Component chính
 export const BranchManagementScreen = () => {
   // --- States ---
   const [searchText, setSearchText] = useState('');
   const [isColumnMenuVisible, setIsColumnMenuVisible] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState<string[]>(
-    defaultVisibleColumns
-  );
+  const [visibleColumns, setVisibleColumns] = useState<string[]>(defaultVisibleColumns);
   const [isAddEditModalVisible, setIsAddEditModalVisible] = useState(false);
   const [editingBranch, setEditingBranch] = useState<BranchData | null>(null);
   const [expandedRowIndex, setExpandedRowIndex] = useState<number | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
+  const [branches, setBranches] = useState<BranchData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
+  const [currentFilterStatus, setCurrentFilterStatus] = useState<BranchStatusFilter>('active');
+  const [currentPageSizeSetting, setCurrentPageSizeSetting] = useState<number>(15);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  // --- State mới cho Modal Lọc ---
-  const [isFilterModalVisible, setIsFilterModalVisible] = useState(false); 
-  const [currentFilterStatus, setCurrentFilterStatus] = useState<BranchStatusFilter>('all');
-  const [currentPageSizeSetting, setCurrentPageSizeSetting] = useState<number>(itemsPerPage); 
+  const itemsPerPage = currentPageSizeSetting;
 
-  // --- Memo  ---
+  // Ánh xạ Branch sang BranchData
+  const mapBranchToBranchData = (branch: Branch): BranchData => ({
+    id: branch.id,
+    branchName: branch.name || '',
+    address: branch.address || '',
+    phone1: branch.phone1 || '',
+    email: branch.email || '',
+    area: branch.area || '',
+    ward: branch.ward || '',
+    users: branch.users || [],
+    status: branch.status || 'ACTIVE',
+  });
+
+  // Ánh xạ BranchData sang Branch, lọc undefined
+  const mapBranchDataToBranch = (data: BranchData): Branch => {
+    const branch: Branch = {
+      id: data.id || Date.now().toString(),
+      name: data.branchName.trim(),
+      address: data.address.trim(),
+      phone1: data.phone1.trim(),
+      status: data.status || 'ACTIVE',
+    };
+    if (data.email) branch.email = data.email.trim();
+    if (data.area) branch.area = data.area.trim();
+    if (data.ward) branch.ward = data.ward.trim();
+    if (data.users) branch.users = data.users;
+    return branch;
+  };
+
+  // Lấy dữ liệu từ Firebase
+  useEffect(() => {
+    const fetchBranches = async () => {
+      try {
+        setLoading(true);
+        let branchList: Branch[] = [];
+        switch (currentFilterStatus) {
+          case 'active':
+            branchList = await BranchService.getActiveBranches();
+            break;
+          case 'inactive':
+            branchList = await BranchService.getInactiveBranches();
+            break;
+          case 'all':
+            branchList = await BranchService.getAllBranches();
+            break;
+        }
+        console.log('Fetched branches:', branchList.length);
+        const branchDataList = branchList.map(mapBranchToBranchData);
+        setBranches(branchDataList);
+        setError(null);
+      } catch (err) {
+        setError('Không thể tải danh sách chi nhánh');
+        console.error('Error fetching branches:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchBranches();
+  }, [currentFilterStatus]);
+
+  // --- Memo ---
   const filteredData = useMemo(() => {
-    if (!searchText) return sampleBranchData;
+    if (!searchText) return branches;
     const lower = searchText.toLowerCase();
-    return sampleBranchData.filter(b =>
-      b.branchName.toLowerCase().includes(lower) ||
-      (b.address && b.address.toLowerCase().includes(lower)) ||
-      b.phone1.includes(lower) ||
-      (b.phone2 && b.phone2.includes(lower))
+    return branches.filter((b) =>
+      (b.branchName?.toLowerCase()?.includes(lower) ||
+      b.address?.toLowerCase()?.includes(lower) ||
+      b.phone1?.includes(lower) ||
+      false)
     );
-  }, [searchText]); 
+  }, [searchText, branches]);
 
   // Tính toán phân trang
   const totalItems = filteredData.length;
-  const totalPages = Math.ceil(totalItems / itemsPerPage); 
+  const totalPages = Math.ceil(totalItems / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
 
@@ -118,7 +138,7 @@ export const BranchManagementScreen = () => {
   );
 
   const columnsToRender = useMemo(() => {
-    return allBranchColumns.filter(col => visibleColumns.includes(col.key));
+    return allBranchColumns.filter((col) => visibleColumns.includes(col.key));
   }, [visibleColumns]);
 
   const columnWidths = useMemo(() => {
@@ -130,23 +150,21 @@ export const BranchManagementScreen = () => {
     return columnsToRender.map(() => widthPerColumn);
   }, [columnsToRender]);
 
-  // Cập nhật handleFilterPress để mở modal
+  // --- Handlers ---
   const handleFilterPress = () => {
-    Keyboard.dismiss(); 
+    Keyboard.dismiss();
     console.log('Filter button pressed - Opening filter modal');
-    setIsFilterModalVisible(true); 
+    setIsFilterModalVisible(true);
   };
 
-  // Hàm xử lý khi nhấn "Hoàn tất" trong modal lọc
   const handleApplyFilter = (status: BranchStatusFilter, pageSize: number) => {
     console.log('Filter Applied - Status:', status, 'Page Size Setting:', pageSize);
     setCurrentFilterStatus(status);
     setCurrentPageSizeSetting(pageSize);
-    setIsFilterModalVisible(false); 
+    setCurrentPage(1);
+    setIsFilterModalVisible(false);
   };
 
-
-  // --- Các handlers ---
   const handleAddPress = () => {
     setEditingBranch(null);
     setIsAddEditModalVisible(true);
@@ -157,12 +175,45 @@ export const BranchManagementScreen = () => {
     setIsAddEditModalVisible(true);
   };
 
-  const handleSaveBranch = (data: BranchData) => {
-    console.log('Saving branch:', data);
-    setIsAddEditModalVisible(false);
+  const handleSaveBranch = async (data: BranchData) => {
+    try {
+      const branchToSave = mapBranchDataToBranch(data);
+      console.log('Branch to save:', JSON.stringify(branchToSave, null, 2));
+      if (data.id) {
+        await BranchService.updateBranch(data.id, branchToSave);
+        console.log('Updated branch:', data.id);
+      } else {
+        await BranchService.createBranch(branchToSave);
+        console.log('Created branch:', branchToSave.id);
+      }
+      let branchList: Branch[] = [];
+      switch (currentFilterStatus) {
+        case 'active':
+          branchList = await BranchService.getActiveBranches();
+          break;
+        case 'inactive':
+          branchList = await BranchService.getInactiveBranches();
+          break;
+        case 'all':
+          branchList = await BranchService.getAllBranches();
+          break;
+      }
+      console.log('Refreshed branches after save:', branchList.length);
+      setBranches(branchList.map(mapBranchToBranchData));
+      setIsAddEditModalVisible(false);
+      Alert.alert('Thành công', `Chi nhánh "${data.branchName}" đã được ${data.id ? 'cập nhật' : 'thêm mới'}`);
+    } catch (err) {
+      console.error('Error saving branch:', err);
+      Alert.alert('Lỗi', 'Không thể lưu chi nhánh: ' + err.message);
+    }
   };
 
-  const handleDeletePress = (branchId: string, branchName: string) => {
+  const handleDeletePress = async (branchId: string, branchName: string) => {
+    if (isDeleting) {
+      console.log('Delete operation already in progress for branch:', branchId);
+      return;
+    }
+
     Alert.alert(
       'Xác nhận xóa',
       `Xóa chi nhánh "${branchName}"?`,
@@ -170,9 +221,34 @@ export const BranchManagementScreen = () => {
         { text: 'Hủy' },
         {
           text: 'Xóa',
-          onPress: () => {
-            console.log('Deleting branch:', branchId);
-            setExpandedRowIndex(null);
+          onPress: async () => {
+            setIsDeleting(true);
+            try {
+              console.log('Attempting to delete branch:', branchId);
+              await BranchService.deleteBranch(branchId);
+              console.log('Marked branch as INACTIVE:', branchId);
+              let branchList: Branch[] = [];
+              switch (currentFilterStatus) {
+                case 'active':
+                  branchList = await BranchService.getActiveBranches();
+                  break;
+                case 'inactive':
+                  branchList = await BranchService.getInactiveBranches();
+                  break;
+                case 'all':
+                  branchList = await BranchService.getAllBranches();
+                  break;
+              }
+              console.log('Refreshed branches:', branchList.length);
+              setBranches(branchList.map(mapBranchToBranchData));
+              setExpandedRowIndex(null);
+              Alert.alert('Thành công', `Chi nhánh "${branchName}" đã được xóa`);
+            } catch (err) {
+              console.error('Error deleting branch:', err);
+              Alert.alert('Lỗi', 'Không thể xóa chi nhánh: ' + err.message);
+            } finally {
+              setIsDeleting(false);
+            }
           },
           style: 'destructive',
         },
@@ -186,18 +262,18 @@ export const BranchManagementScreen = () => {
 
   const handleRowPress = (indexInPage: number) => {
     const actualIndex = startIndex + indexInPage;
-    setExpandedRowIndex(prev => (prev === actualIndex ? null : actualIndex));
+    setExpandedRowIndex((prev) => (prev === actualIndex ? null : actualIndex));
   };
 
   const toggleColumnVisibility = (columnKey: string) => {
-    setVisibleColumns(prev => {
+    setVisibleColumns((prev) => {
       const isVisible = prev.includes(columnKey);
       if (isVisible && prev.length === 1) {
         Alert.alert('Thông báo', 'Cần hiển thị ít nhất một cột.');
         return prev;
       }
       return isVisible
-        ? prev.filter(key => key !== columnKey)
+        ? prev.filter((key) => key !== columnKey)
         : [...prev, columnKey];
     });
   };
@@ -209,7 +285,7 @@ export const BranchManagementScreen = () => {
     }
   };
 
-  // --- Render  ---
+  // --- Render ---
   const renderHeader = () => (
     <Block className="flex-row bg-blue-50 border-b border-gray-200 h-12 px-2">
       {columnsToRender.map((col, index) => (
@@ -366,53 +442,67 @@ export const BranchManagementScreen = () => {
         onBackdropPress={() => setIsColumnMenuVisible(false)}
         containerStyle={styles.columnMenuModalContainer}
         backdropStyle={{ backgroundColor: 'rgba(0,0,0,0.1)' }}
-        position='right'
+        position="right"
       >
         <Block className="bg-white rounded-md shadow-lg p-3 w-60">
-           <Text type="semiBold16" className="mb-2 pb-2 border-b border-gray-200">Hiển thị cột</Text>
-           <ScrollView>
-                {allBranchColumns.map(col => (
-                    <TouchableOpacity key={col.key} onPress={() => toggleColumnVisibility(col.key)} className="flex-row items-center py-2">
-                    <CheckBox value={visibleColumns.includes(col.key)} onValueChange={() => toggleColumnVisibility(col.key)} disabled={visibleColumns.includes(col.key) && visibleColumns.length === 1} />
-                    <Text type="regular14" className="ml-3 text-gray-800">
-                        {typeof col.title === 'string' ? col.title : `Cột ${col.key}`}
-                    </Text>
-                    </TouchableOpacity>
-                ))}
-           </ScrollView>
+          <Text type="semiBold16" className="mb-2 pb-2 border-b border-gray-200">Hiển thị cột</Text>
+          <ScrollView>
+            {allBranchColumns.map((col) => (
+              <TouchableOpacity key={col.key} onPress={() => toggleColumnVisibility(col.key)} className="flex-row items-center py-2">
+                <CheckBox
+                  value={visibleColumns.includes(col.key)}
+                  onValueChange={() => toggleColumnVisibility(col.key)}
+                  disabled={visibleColumns.includes(col.key) && visibleColumns.length === 1}
+                />
+                <Text type="regular14" className="ml-3 text-gray-800">
+                  {typeof col.title === 'string' ? col.title : `Cột ${col.key}`}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </Block>
       </Modal>
 
-      {/* Danh sách + phân trang*/}
-      <Block className="flex-1 px-2 pt-2 ">
-         <Block className="flex-1 bg-white rounded-t-lg shadow-sm overflow-hidden border border-gray-200">
+      {/* Danh sách + phân trang */}
+      <Block className="flex-1 px-2 pt-2">
+        <Block className="flex-1 bg-white rounded-t-lg shadow-sm overflow-hidden border border-gray-200">
+          {loading ? (
+            <Block className="flex-1 items-center justify-center p-10">
+              <ActivityIndicator size="large" color={colors.blue[500]} />
+              <Text type="medium16" className="mt-2 text-gray-500">Đang tải dữ liệu...</Text>
+            </Block>
+          ) : error ? (
+            <Block className="flex-1 items-center justify-center p-10">
+              <Text type="medium16" className="text-red-500">{error}</Text>
+            </Block>
+          ) : (
             <FlatList
-                data={currentData}
-                renderItem={renderItem}
-                keyExtractor={(item) => item.id!}
-                ListHeaderComponent={renderHeader}
-                stickyHeaderIndices={[0]}
-                ListEmptyComponent={() => (
-                    <Block className="flex-1 items-center justify-center p-10">
-                    <Text type="medium16" className="text-gray-500">Không có dữ liệu</Text>
-                    </Block>
-                )}
-                />
-            {renderPagination()}
-         </Block>
+              data={currentData}
+              renderItem={renderItem}
+              keyExtractor={(item) => item.id!}
+              ListHeaderComponent={renderHeader}
+              stickyHeaderIndices={[0]}
+              ListEmptyComponent={() => (
+                <Block className="flex-1 items-center justify-center p-10">
+                  <Text type="medium16" className="text-gray-500">Không có dữ liệu</Text>
+                </Block>
+              )}
+            />
+          )}
+          {renderPagination()}
+        </Block>
       </Block>
 
-
-      {/* --- Render Modal Lọc --- */}
+      {/* Modal Lọc */}
       <BranchFilterModal
         isVisible={isFilterModalVisible}
-        onClose={() => setIsFilterModalVisible(false)} 
-        onApply={handleApplyFilter} 
-        initialStatus={currentFilterStatus} 
-        initialPageSize={currentPageSizeSetting} 
+        onClose={() => setIsFilterModalVisible(false)}
+        onApply={handleApplyFilter}
+        initialStatus={currentFilterStatus}
+        initialPageSize={currentPageSizeSetting}
       />
 
-      {/* Modal thêm/sửa  */}
+      {/* Modal thêm/sửa */}
       <AddEditBranchModal
         isVisible={isAddEditModalVisible}
         onClose={() => setIsAddEditModalVisible(false)}
@@ -426,13 +516,12 @@ export const BranchManagementScreen = () => {
 const styles = StyleSheet.create({
   columnMenuModalContainer: {
     position: 'absolute',
-    top: 140, 
+    top: 140,
     right: 10,
     zIndex: 20,
-    alignItems: 'flex-end', 
+    alignItems: 'flex-end',
     margin: 0,
   },
-
 });
 
 export default BranchManagementScreen;
