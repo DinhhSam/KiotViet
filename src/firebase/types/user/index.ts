@@ -3,6 +3,7 @@ import { UserRole } from 'firebase/constants/roles';
 import { FieldValue } from 'firebase/firestore';
 
 export interface User {
+  id?: string;
   fullName: string;
   email: string;
   username: string;
