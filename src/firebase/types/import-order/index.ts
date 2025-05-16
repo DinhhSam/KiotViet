@@ -21,7 +21,7 @@ export interface ImportOrder {
   supplierName?: string; // Tên nhà cung cấp
   orderCode?: string; // Mã đặt hàng nhập
   items: ImportOrderItem[]; // Danh sách hàng nhập
-  status?: ImportOrderStatus; // Trạng thái phiếu
+  status: ImportOrderStatus; // Trạng thái phiếu
 
   totalQuantity: number; // Tổng số lượng hàng nhập
   totalAmount: number; // Tổng tiền hàng
