@@ -13,10 +13,17 @@ import Feather from '@expo/vector-icons/Feather';
 import { CheckBox } from '@components';
 import { DrawerParamList } from '@navigation/Stack';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
-import routes from '@navigation/routes';
 import FeatureInProgress from '@components/common/FeatureInProgress';
+import routes from '@navigation/routes';
 
-const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) => {
+const ProductHeader = ({
+  products,
+  setProducts,
+  applyFilters,
+  branchId,
+  currentFilters,
+  fetchOrders,
+}: any) => {
   const [showMenu, setShowMenu] = useState(false);
   const [showFile, setShowFile] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -28,6 +35,7 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
   const handleCloseFeatureNotice = () => {
     setShowFeatureNotice(false);
   };
+
   const [menuItems, setMenuItems] = useState([
     { label: 'Mã hoá đơn', checked: true },
     { label: 'Thời gian', checked: true },
@@ -65,7 +73,7 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
   };
 
   const toggleMenuItem = (index: number) => {
-    setMenuItems((prevItems) =>
+setMenuItems((prevItems) =>
       prevItems.map((item, i) => (i === index ? { ...item, checked: !item.checked } : item))
     );
   };
@@ -77,14 +85,14 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
 
   const handleImportSuccess = async () => {
     console.log('Import thành công, đang cập nhật danh sách hóa đơn...');
-    // Giả lập gọi API hoặc lấy lại danh sách hóa đơn
-    const updatedProducts = await fetchUpdatedReceipts(branchId);
-    setProducts(updatedProducts);
+    // Thêm delay 1 giây để đảm bảo Firestore đồng bộ dữ liệu
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    // Dữ liệu sẽ được làm mới tự động qua onSnapshot, không cần gọi fetchOrders
   };
 
   return (
     <Block className="relative z-50 flex-row items-center bg-gray-100 px-4 py-3">
-      <TouchableOpacity className="mr-3" onPress={() => setShowFeatureNotice(true)}>
+      <TouchableOpacity className="mr-3" onPress={() => setShowFilterModal(true)}>
         <Image source={filter} className="h-5 w-5" />
       </TouchableOpacity>
 
@@ -113,7 +121,7 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
           <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
             <TouchableOpacity
               className="border-b border-gray-200 px-4 py-3"
-              onPress={() => setShowFeatureNotice(true)}>
+              onPress={() => navigateTo(routes.PAYMENT)}>
               <Text className="text-sm text-gray-800" type={'regular14'}>
                 Thêm hoá đơn
               </Text>
@@ -182,6 +190,7 @@ const ProductHeader = ({ products, setProducts, applyFilters, branchId }: any) =
         visible={showFilterModal}
         onClose={() => setShowFilterModal(false)}
         onApplyFilters={applyFilters}
+        currentFilters={currentFilters}
       />
       <Modal visible={showFeatureNotice} transparent animationType="fade">
         <FeatureInProgress onClose={handleCloseFeatureNotice} />

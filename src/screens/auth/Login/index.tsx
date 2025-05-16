@@ -73,6 +73,7 @@ export const LoginScreen = () => {
               role: currentUser.role || '',
               branch: currentUser.branch || '',
               note: currentUser.note || '',
+              id: currentUser.id || '',
             },
             token: mockToken,
           })
