@@ -7,28 +7,31 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import ReceiptService from 'firebase/service/receiptService';
 
 const InfoRow = ({ label, value }: { label: string; value: any }) => {
-  const formatValue = (val: any) => {
-    console.log('Đang định dạng giá trị:', { label, value: val });
-    if (val === null || val === undefined) return '--';
-    if (val instanceof Date) {
-      return val.toLocaleString();
+  const formatDate = (date: any) => {
+    if (!date || Object.keys(date).length === 0) return '--';
+    if (date.seconds) {
+      return new Date(date.seconds * 1000).toLocaleString();
     }
+    return typeof date.toDate === 'function'
+      ? date.toDate().toLocaleString()
+      : new Date(date).toLocaleString();
+  };
+
+  const formatValue = (val: any) => {
+    if (val === null || val === undefined || val === '') return '--';
+    if (val instanceof Date || typeof val.toDate === 'function') return formatDate(val);
     if (typeof val === 'object') {
-      if ('current' in val) {
-        return JSON.stringify(val);
-      }
-      if ('name' in val) {
-        return val.name || '--';
+      if ('type' in val && 'value' in val) {
+        return `${val.value}${val.type === 'percent' ? '%' : ' VND'}`;
       }
       return JSON.stringify(val);
     }
-    if (typeof val === 'string' && val === '') return '--';
     if (typeof val === 'number') return val.toLocaleString();
     return val.toString();
   };
 
   return (
-    <Block className="flex-row justify-between">
+    <Block className="mb-2 flex-row justify-between">
       <Text type="bold12" className="text-sm text-gray-600">
         {label}:
       </Text>
@@ -40,16 +43,12 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
 };
 
 const ProductDetail = ({ row }: any) => {
-  // Log để kiểm tra row và row.items
-  console.log('Dữ liệu row trong ProductDetail:', JSON.stringify(row, null, 2));
-
-  // Hàm xử lý các thao tác
   const handleUpdate = async () => {
     try {
       await ReceiptService.updateReceipt({
         id: row.id,
         branchId: row.branchId,
-        noted: 'Cập nhật ghi chú từ giao diện', // Ví dụ cập nhật ghi chú
+        noted: 'Cập nhật ghi chú từ giao diện',
       });
       Alert.alert('Thành công', `Cập nhật đơn hàng ${row.id} thành công`);
     } catch (error) {
@@ -57,15 +56,15 @@ const ProductDetail = ({ row }: any) => {
     }
   };
 
-  const handleSave = () => {
-    Alert.alert('Lưu', `Lưu đơn hàng ${row.id}`);
-  };
-
   const handleReturn = async () => {
     try {
       await ReceiptService.returnReceipt({
-        id: row.id,
+        receiptId: row.id,
         branchId: row.branchId,
+        items: row.items,
+        customerId: row.customerId,
+        paymentInfo: row.paymentInfo,
+        updatedBy: row.staffId || 'unknown',
       });
       Alert.alert('Thành công', `Trả hàng cho đơn hàng ${row.id} thành công`);
     } catch (error) {
@@ -73,20 +72,12 @@ const ProductDetail = ({ row }: any) => {
     }
   };
 
-  const handlePrint = () => {
-    Alert.alert('In', `In đơn hàng ${row.id}`);
-  };
-
-  const handleCopy = () => {
-    Alert.alert('Sao chép', `Sao chép đơn hàng ${row.id}`);
-  };
-
   const handleCancel = async () => {
     try {
       await ReceiptService.updateReceipt({
         id: row.id,
         branchId: row.branchId,
-        status: 'CANCELLED', // Giả định thêm trạng thái CANCELLED
+        status: 'CANCELLED',
       });
       Alert.alert('Thành công', `Hủy bỏ đơn hàng ${row.id} thành công`);
     } catch (error) {
@@ -94,144 +85,92 @@ const ProductDetail = ({ row }: any) => {
     }
   };
 
-  // Định nghĩa các cột cho bảng sản phẩm
   const productColumns = [
-    {
-      key: 'productId',
-      title: 'Mã hàng',
-    },
-    {
-      key: 'productName',
-      title: 'Tên hàng',
-    },
-    {
-      key: 'quantity',
-      title: 'Số lượng',
-    },
+    { key: 'productId', title: 'Mã hàng' },
+    { key: 'productName', title: 'Tên hàng' },
+    { key: 'quantity', title: 'Số lượng' },
     {
       key: 'totalPrice',
       title: 'Tổng tiền',
-      render: (value: number) => value.toLocaleString(),
+      render: (value: number) => value?.toLocaleString() || '--',
     },
     {
       key: 'discount',
       title: 'Giảm giá',
       render: (value: { type: string; value: number } | undefined) =>
-        value ? `${value.value}${value.type === 'percent' ? '%' : ' VND'}` : '---',
+        value ? `${value.value}${value.type === 'percent' ? '%' : ' VND'}` : '--',
     },
-    {
-      key: 'notes',
-      title: 'Ghi chú',
-    },
+    { key: 'notes', title: 'Ghi chú' },
   ];
 
-  // Tính tổng số lượng từ items
   const totalQuantity =
     row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
 
   return (
-    <Block className="bg-gray-50">
+    <Block className="bg-gray-50 p-4">
       <Text type="bold12" className="mb-2 text-lg font-bold text-gray-800">
         Chi tiết đơn hàng
       </Text>
 
-      {/* Thông tin đơn hàng */}
       <Block className="mb-4">
         <InfoRow label="Mã hóa đơn" value={row?.id} />
-        {row?.createdAt && <InfoRow label="Thời gian" value={new Date(row.createdAt.toDate())} />}
-        {row?.customerId && <InfoRow label="Khách hàng (ID)" value={row.customerId} />}
-        {row?.paymentInfo?.paymentMethod && (
-          <InfoRow
-            label="Phương thức thanh toán"
-            value={row.paymentInfo.paymentMethod.toUpperCase()}
-          />
-        )}
-        {row?.status && <InfoRow label="Trạng thái" value={row.status.toUpperCase()} />}
-        {row?.branchId && <InfoRow label="Chi nhánh" value={row.branchId} />}
-        {row?.staffId && <InfoRow label="Nhân viên (ID)" value={row.staffId} />}
-        {row?.chanelId && <InfoRow label="Kênh bán (ID)" value={row.chanelId} />}
-        {row?.noted && <InfoRow label="Ghi chú" value={row.noted} />}
-        {row?.returnedAt && (
-          <InfoRow label="Thời gian trả hàng" value={new Date(row.returnedAt.toDate())} />
-        )}
+        <InfoRow label="Thời gian" value={row?.createdAt} />
+        <InfoRow label="Khách hàng (ID)" value={row?.customerId} />
+        <InfoRow label="Phương thức thanh toán" value={row?.paymentInfo?.paymentMethod} />
+        <InfoRow label="Trạng thái" value={row?.status} />
+        <InfoRow label="Chi nhánh" value={row?.branchId} />
+        <InfoRow label="Nhân viên (ID)" value={row?.staffId} />
+        <InfoRow label="Kênh bán (ID)" value={row?.chanelId} />
+        <InfoRow label="Ghi chú" value={row?.noted} />
+        <InfoRow label="Thời gian cập nhật" value={row?.updatedAt} />
+        <InfoRow label="Thời gian trả hàng" value={row?.returnedAt} />
+        <InfoRow label="Tổng tiền" value={row?.paymentInfo?.total} />
+        <InfoRow label="Giảm giá hóa đơn" value={row?.paymentInfo?.discount} />
       </Block>
 
-      {/* Bảng sản phẩm cố định với màn hình */}
       <Block className="mb-4 w-full">
+        <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+          Danh sách sản phẩm
+        </Text>
         <Table
           columns={productColumns}
           data={row?.items || []}
-          containerClassName="px-2 w-full" // Loại bỏ overflow-x-auto, dùng w-full
+          containerClassName="px-2 w-full"
           headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
-          headerCellClassName="text-xs font-bold text-gray-700 px-2 flex-1" // Sử dụng flex-1 để co giãn
+          headerCellClassName="text-xs font-bold text-gray-700 px-2 flex-1"
           rowClassName="border-b border-gray-200 py-2"
-          cellClassName="text-xs text-gray-800 px-2 flex-1" // Sử dụng flex-1 để co giãn
+          cellClassName="text-xs text-gray-800 px-2 flex-1"
           itemsPerPage={10}
         />
       </Block>
 
-      {/* Thông tin tài chính */}
       <Block className="mb-4">
-        {totalQuantity !== undefined && <InfoRow label="Tổng số lượng" value={totalQuantity} />}
-        {row?.paymentInfo?.total !== undefined && (
-          <InfoRow label="Tổng tiền hàng" value={`${row.paymentInfo.total.toLocaleString()} VND`} />
-        )}
-        {row?.paymentInfo?.discount && (
-          <InfoRow
-            label="Giảm giá hóa đơn"
-            value={`${row.paymentInfo.discount.value}${row.paymentInfo.discount.type === 'percent' ? '%' : ' VND'}`}
-          />
-        )}
+        <InfoRow label="Tổng số lượng" value={totalQuantity} />
       </Block>
 
-      {/* Nút thao tác */}
-      <Block className="flex-row flex-wrap justify-between">
+      <Block className="flex-row justify-between">
         <TouchableOpacity
           onPress={handleUpdate}
-          className="my-1 w-[48%] flex-row items-center justify-center rounded-lg bg-green-500 px-4 py-2">
-          <AntDesign name="edit" size={16} color="white" />
-          <Text type="bold12" className="ml-2 text-white">
+          className="flex-row items-center rounded bg-blue-500 px-4 py-2">
+          <AntDesign name="edit" size={20} color="white" style={{ marginRight: 8 }} />
+          <Text type="medium14" className="text-sm text-white">
             Cập nhật
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={handleSave}
-          className="my-1 w-[48%] flex-row items-center justify-center rounded-lg bg-green-500 px-4 py-2">
-          <MaterialIcons name="save" size={16} color="white" />
-          <Text type="bold12" className="ml-2 text-white">
-            Lưu
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
           onPress={handleReturn}
-          className="my-1 w-[48%] flex-row items-center justify-center rounded-lg bg-green-500 px-4 py-2">
-          <AntDesign name="retweet" size={16} color="white" />
-          <Text type="bold12" className="ml-2 text-white">
+          className="flex-row items-center rounded bg-yellow-500 px-4 py-2">
+          <AntDesign name="retweet" size={20} color="white" style={{ marginRight: 8 }} />
+          <Text type="medium14" className="text-sm text-white">
             Trả hàng
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={handlePrint}
-          className="my-1 w-[48%] flex-row items-center justify-center rounded-lg bg-gray-500 px-4 py-2">
-          <AntDesign name="printer" size={16} color="white" />
-          <Text type="bold12" className="ml-2 text-white">
-            In
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={handleCopy}
-          className="my-1 w-[48%] flex-row items-center justify-center rounded-lg bg-green-500 px-4 py-2">
-          <FontAwesome name="copy" size={16} color="white" />
-          <Text type="bold12" className="ml-2 text-white">
-            Sao chép
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
           onPress={handleCancel}
-          className="my-1 w-[48%] flex-row items-center justify-center rounded-lg bg-red-500 px-4 py-2">
-          <AntDesign name="close" size={16} color="white" />
-          <Text type="bold12" className="ml-2 text-white">
-            Hủy bỏ
+          className="flex-row items-center rounded bg-red-500 px-4 py-2">
+          <MaterialIcons name="cancel" size={20} color="white" style={{ marginRight: 8 }} />
+          <Text type="medium14" className="text-sm text-white">
+            Hủy
           </Text>
         </TouchableOpacity>
       </Block>

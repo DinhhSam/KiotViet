@@ -3,6 +3,7 @@ import { TextInput, TouchableOpacity, ScrollView, Pressable, Alert } from 'react
 import { AntDesign, Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as XLSX from 'xlsx';
+import * as FileSystem from 'expo-file-system';
 import routes from '@navigation/routes';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import { Block, Table, Text } from '@components';
@@ -11,24 +12,26 @@ import InventoryService from 'firebase/service/inventoryService';
 import {
   InventoryTransactionDraft,
   InventoryTransactionStatus,
+  InventoryTransactionType,
 } from 'firebase/types/inventory-transactions.ts';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 
 // Hàm định dạng thời gian hiện tại thành DD/MM/YYYY HH:mm
 const formatCurrentDateTime = () => {
   const now = new Date();
   const day = String(now.getDate()).padStart(2, '0');
-  const month = String(now.getMonth() + 1).padStart(2, '0'); // Tháng bắt đầu từ 0
+  const month = String(now.getMonth() + 1).padStart(2, '0');
   const year = now.getFullYear();
   const hours = String(now.getHours()).padStart(2, '0');
   const minutes = String(now.getMinutes()).padStart(2, '0');
   return `${day}/${month}/${year} ${hours}:${minutes}`;
 };
 
-export const CreatePRScreen = () => {
-  const navigateTo = (route?: keyof DrawerParamList) => {
+export const CreatePRScreen = ({ route }: { route: any }) => {
+  const navigateTo = (route?: keyof DrawerParamList, params?: any) => {
     if (route) {
       requestCloseDrawer();
-      requestNavigate(route);
+      requestNavigate(route, params);
     } else {
       console.log('Item without route clicked or section header');
     }
@@ -36,18 +39,25 @@ export const CreatePRScreen = () => {
 
   const [excelData, setExcelData] = useState<any[]>([]);
   const [isFileSelected, setIsFileSelected] = useState(false);
-  const [staffId] = useState('staff123'); // Giả định staffId, có thể lấy từ auth
+  const [staffId] = useState('staff123');
   const [note, setNote] = useState('');
+  const [fileUri, setFileUri] = useState<string | null>(null);
 
-  // Các cột bắt buộc từ BE
-  const requiredColumns = ['Mã hàng', 'Số lượng', 'Tồn kho', 'Thực tế'];
+  // Lấy refreshCallback từ route params
+  const refreshCallback = route?.params?.refreshCallback;
+
+  const columns = [
+    { key: 'id', title: 'Mã kiểm kê', render: (val) => <Text>{val || '---'}</Text> },
+    { key: 'staffId', title: 'Mã nhân viên', render: (val) => <Text>{val || '---'}</Text> },
+    { key: 'status', title: 'Trạng thái', render: (val) => <Text>{val || '---'}</Text> },
+  ];
 
   const handlePickFile = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: [
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // .xlsx
-          'application/vnd.ms-excel', // .xls
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/vnd.ms-excel',
         ],
         copyToCacheDirectory: true,
       });
@@ -58,8 +68,8 @@ export const CreatePRScreen = () => {
       }
 
       const { uri } = result.assets[0];
+      setFileUri(uri);
 
-      // Đọc file Excel
       const response = await fetch(uri);
       const arrayBuffer = await response.arrayBuffer();
       const workbook = XLSX.read(arrayBuffer, { type: 'array' });
@@ -67,31 +77,79 @@ export const CreatePRScreen = () => {
       const worksheet = workbook.Sheets[sheetName];
       const jsonData = XLSX.utils.sheet_to_json(worksheet);
 
-      // Kiểm tra các cột bắt buộc
       if (jsonData.length === 0) {
         Alert.alert('Lỗi', 'File Excel không có dữ liệu.');
         return;
       }
 
+      const requiredFields = ['id', 'stockBefore', 'stockAfter', 'productId'];
       const firstRow = jsonData[0];
-      const missingColumns = requiredColumns.filter((col) => !(col in firstRow));
+      const missingColumns = requiredFields.filter((col) => !(col in firstRow));
 
       if (missingColumns.length > 0) {
         Alert.alert('Lỗi', `File Excel không hợp lệ. Thiếu các cột: ${missingColumns.join(', ')}.`);
         return;
       }
 
-      // Kiểm tra dữ liệu hợp lệ
+      const processedData = await Promise.all(
+        jsonData.map(async (row: any) => {
+          const stockBefore = Number(row['stockBefore']) || 0;
+          const stockAfter = Number(row['stockAfter']) || 0;
+          const discrepancy = stockAfter - stockBefore;
+          const increaseDiscrepancy = Math.max(0, discrepancy);
+          const decreaseDiscrepancy = Math.max(0, -discrepancy);
+          const productId = row['productId'];
+          if (!productId) {
+            console.warn(`Dòng thiếu productId: ${JSON.stringify(row)}`);
+            return null;
+          }
+          let unitCost = Number(row['unitCost']) || 0;
+          if (!unitCost) {
+            try {
+              const product = await InventoryService.getProduct(productId, 'branch10');
+              unitCost = product.costPrice || 0;
+            } catch (error) {
+              console.warn(`Không tìm thấy productId: ${productId}, đặt unitCost = 0`);
+            }
+          }
+          const totalActual = stockAfter * unitCost;
+
+          return {
+            id: row['id'] || '',
+            productId,
+            stockBefore,
+            stockAfter,
+            discrepancy,
+            increaseDiscrepancy,
+            decreaseDiscrepancy,
+            reason: row['reason'] || '',
+            staffId: row['staffId'] || staffId,
+            status: row['status'] || InventoryTransactionStatus.DRAFT,
+            createdAt: row['createdAt'] || formatCurrentDateTime(),
+            updatedAt: row['updatedAt'] || formatCurrentDateTime(),
+            totalActual,
+            branchId: row['branchId'] || 'branch10',
+            unitCost,
+          };
+        })
+      );
+
+      const validData = processedData.filter((row) => row !== null);
+      if (validData.length === 0) {
+        Alert.alert('Lỗi', 'Không có dữ liệu hợp lệ trong file Excel.');
+        return;
+      }
+
       let hasInvalidData = false;
-      for (const row of jsonData) {
-        if (!row['Mã hàng'] || row['Mã hàng'].trim() === '') {
-          hasInvalidData = true;
-          break;
-        }
-        const quantity = Number(row['Số lượng']);
-        const stockBefore = Number(row['Tồn kho']);
-        const stockAfter = Number(row['Thực tế']);
-        if (isNaN(quantity) || quantity < 0 || isNaN(stockBefore) || isNaN(stockAfter)) {
+      for (const row of validData) {
+        if (
+          !row.id ||
+          row.id.trim() === '' ||
+          !row.productId ||
+          row.productId.trim() === '' ||
+          isNaN(row.stockBefore) ||
+          isNaN(row.stockAfter)
+        ) {
           hasInvalidData = true;
           break;
         }
@@ -100,13 +158,12 @@ export const CreatePRScreen = () => {
       if (hasInvalidData) {
         Alert.alert(
           'Lỗi',
-          'Dữ liệu trong file Excel không hợp lệ. Vui lòng kiểm tra lại các trường Mã hàng, Số lượng, Tồn kho, Thực tế.'
+          'Dữ liệu trong file Excel không hợp lệ. Vui lòng kiểm tra lại các trường id, productId, stockBefore, stockAfter.'
         );
         return;
       }
 
-      // Nếu dữ liệu hợp lệ, cập nhật state
-      setExcelData(jsonData);
+      setExcelData(validData);
       setIsFileSelected(true);
       Alert.alert('Thành công', 'Đã tải dữ liệu từ file Excel.');
     } catch (err) {
@@ -115,95 +172,63 @@ export const CreatePRScreen = () => {
     }
   };
 
-  // Chuẩn bị dữ liệu cho InventoryTransactionDraft
-  const prepareDraftData = async () => {
-    const drafts: InventoryTransactionDraft[] = [];
-    const branchId = 'branch10'; // Giả định branchId
-
-    for (const row of excelData) {
-      try {
-        const product = await InventoryService.getProduct(row['Mã hàng'], branchId);
-        drafts.push({
-          productId: row['Mã hàng'] || '',
-          quantity: Number(row['Số lượng']) || 0,
-          unitCost: product.costPrice || 0, // Lấy từ BE qua getProduct
-          stockBefore: Number(row['Tồn kho']) || 0,
-          stockAfter: Number(row['Thực tế']) || 0,
-          reason: note || '',
-        });
-      } catch (error) {
-        console.error(`Lỗi lấy product cho mã ${row['Mã hàng']}:`, error);
-        Alert.alert('Lỗi', `Không thể lấy thông tin sản phẩm cho mã ${row['Mã hàng']}.`);
-        return []; // Dừng và trả về mảng rỗng nếu có lỗi
-      }
-    }
-    return drafts;
-  };
-
-  // Xử lý lưu dữ liệu khi nhấn "Hoàn thành"
   const handleComplete = async () => {
     if (excelData.length === 0) {
       Alert.alert('Lỗi', 'Vui lòng chọn file Excel trước khi hoàn thành.');
       return;
     }
 
-    const drafts = await prepareDraftData();
-    if (drafts.length === 0) return; // Không tiếp tục nếu prepareDraftData thất bại
-
-    const branchId = 'branch10'; // Giả định branchId, có thể lấy từ state/auth
+    const branchId = 'branch10';
 
     try {
-      const codePrefix = await InventoryService.createStockCheck(
+      const items: InventoryTransactionDraft[] = excelData.map((row) => ({
+        productId: row.productId,
+        quantity: row.discrepancy || 0,
+        unitCost: row.unitCost || 0,
+        stockBefore: row.stockBefore || 0,
+        stockAfter: row.stockAfter || 0,
+        reason: row.reason || '',
+      }));
+
+      const hasInvalidData = items.some(
+        (item) =>
+          !item.productId ||
+          item.productId.trim() === '' ||
+          isNaN(item.stockBefore) ||
+          isNaN(item.stockAfter) ||
+          isNaN(item.unitCost)
+      );
+
+      if (hasInvalidData) {
+        Alert.alert(
+          'Lỗi',
+          'Dữ liệu không hợp lệ. Vui lòng kiểm tra productId, stockBefore, stockAfter và unitCost.'
+        );
+        return;
+      }
+
+      const result = await InventoryService.createStockCheck(
         branchId,
         staffId,
-        drafts,
-        InventoryTransactionStatus.DRAFT
+        items,
+        InventoryTransactionStatus.COMPLETED
       );
-      Alert.alert('Thành công', `Đã tạo phiếu kiểm kho với mã: ${codePrefix}`);
+      Alert.alert('Thành công', `Đã import thành công với mã: ${result}`);
+      // Clear bảng
+      setExcelData([]);
+      setIsFileSelected(false);
+      setFileUri(null);
+      // Gọi callback làm mới nếu có
+      if (refreshCallback && typeof refreshCallback === 'function') {
+        console.log('Calling refreshCallback');
+        refreshCallback();
+      }
       navigateTo(routes.CHECK_INVENTORY);
     } catch (error) {
-      console.error('Error saving to Firebase:', error);
-      Alert.alert('Lỗi', 'Không thể lưu dữ liệu: ' + error.message);
+      console.error('Error importing from Excel:', error);
+      Alert.alert('Lỗi', `Không thể import dữ liệu: ${(error as Error).message}`);
     }
   };
-
-  // Định nghĩa các cột cho Table
-  const columns = [
-    {
-      key: 'index',
-      title: 'STT',
-      render: (_, row, index) => <Text>{index + 1}</Text>,
-    },
-    {
-      key: 'Mã hàng',
-      title: 'Mã hàng',
-      render: (val) => <Text>{val || '---'}</Text>,
-    },
-    {
-      key: 'Tên hàng',
-      title: 'Tên hàng',
-      render: (val) => <Text>{val || '---'}</Text>,
-    },
-    {
-      key: 'Tồn trước',
-      title: 'Tồn trước',
-      render: (val) => <Text>{Number(val) || 0}</Text>,
-    },
-    {
-      key: 'Thực tế',
-      title: 'Thực tế',
-      render: (val) => <Text>{Number(val) || 0}</Text>,
-    },
-    {
-      key: 'Chênh lệch',
-      title: 'Chênh lệch',
-      render: (row) => {
-        const stockBefore = Number(row['Tồn kho']) || 0;
-        const stockAfter = Number(row['Thực tế']) || 0;
-        return <Text>{(stockAfter - stockBefore).toLocaleString()}</Text>;
-      },
-    },
-  ];
 
   const renderRowDetail = (row: any) => {
     if (!row) {
@@ -216,10 +241,10 @@ export const CreatePRScreen = () => {
       );
     }
 
-    const handleSave = () => console.log(`Lưu phiếu kiểm kho: ${row['Mã hàng']}`);
-    const handlePrint = () => console.log(`In phiếu kiểm kho: ${row['Mã hàng']}`);
-    const handleCopy = () => console.log(`Sao chép phiếu kiểm kho: ${row['Mã hàng']}`);
-    const handleCancel = () => console.log(`Hủy bỏ phiếu kiểm kho: ${row['Mã hàng']}`);
+    const handleSave = () => console.log(`Lưu phiếu kiểm kho: ${row.id}`);
+    const handlePrint = () => console.log(`In phiếu kiểm kho: ${row.id}`);
+    const handleCopy = () => console.log(`Sao chép phiếu kiểm kho: ${row.id}`);
+    const handleCancel = () => console.log(`Hủy bỏ phiếu kiểm kho: ${row.id}`);
 
     return (
       <Block className="bg-white">
@@ -236,7 +261,7 @@ export const CreatePRScreen = () => {
               Mã kiểm kho:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {row['Mã hàng'] || 'N/A'}
+              {row.id || 'N/A'}
             </Text>
           </Block>
           <Block className="mb-2 flex-row justify-between">
@@ -244,7 +269,7 @@ export const CreatePRScreen = () => {
               Thời gian tạo:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {formatCurrentDateTime()}
+              {row.createdAt || formatCurrentDateTime()}
             </Text>
           </Block>
           <Block className="mb-2 flex-row justify-between">
@@ -252,7 +277,7 @@ export const CreatePRScreen = () => {
               Chi nhánh:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              branch10
+              {row.branchId || 'branch10'}
             </Text>
           </Block>
           <Block className="mb-2 flex-row justify-between">
@@ -260,7 +285,7 @@ export const CreatePRScreen = () => {
               Lý do:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {note || 'N/A'}
+              {row.reason || note || 'N/A'}
             </Text>
           </Block>
         </Block>
@@ -274,7 +299,7 @@ export const CreatePRScreen = () => {
               Tồn trước:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {(Number(row['Tồn kho']) || 0).toLocaleString()}
+              {row.stockBefore.toLocaleString()}
             </Text>
           </Block>
           <Block className="mb-2 flex-row justify-between">
@@ -282,7 +307,7 @@ export const CreatePRScreen = () => {
               Thực tế:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {(Number(row['Thực tế']) || 0).toLocaleString()}
+              {row.stockAfter.toLocaleString()}
             </Text>
           </Block>
           <Block className="mb-2 flex-row justify-between">
@@ -290,7 +315,7 @@ export const CreatePRScreen = () => {
               Chênh lệch:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {((Number(row['Thực tế']) || 0) - (Number(row['Tồn kho']) || 0)).toLocaleString()}
+              {row.discrepancy.toLocaleString()}
             </Text>
           </Block>
         </Block>
@@ -304,10 +329,7 @@ export const CreatePRScreen = () => {
               Lệch tăng:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {Math.max(
-                0,
-                (Number(row['Thực tế']) || 0) - (Number(row['Tồn kho']) || 0)
-              ).toLocaleString()}
+              {row.increaseDiscrepancy.toLocaleString()}
             </Text>
           </Block>
           <Block className="mb-2 flex-row justify-between">
@@ -315,10 +337,7 @@ export const CreatePRScreen = () => {
               Lệch giảm:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {Math.max(
-                0,
-                (Number(row['Tồn kho']) || 0) - (Number(row['Thực tế']) || 0)
-              ).toLocaleString()}
+              {row.decreaseDiscrepancy.toLocaleString()}
             </Text>
           </Block>
         </Block>
@@ -329,7 +348,7 @@ export const CreatePRScreen = () => {
               Tổng giá trị thực tế:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {(Number(row['Thực tế']) || 0).toLocaleString()} VNĐ
+              {row.totalActual.toLocaleString()} VNĐ
             </Text>
           </Block>
         </Block>
@@ -374,7 +393,6 @@ export const CreatePRScreen = () => {
 
   return (
     <Block className="flex-1 bg-gray-100">
-      {/* Header */}
       <Block className="flex-row items-center justify-between border-b border-gray-200 bg-white p-4">
         <TouchableOpacity
           className="mr-3 flex-row items-center"
@@ -395,7 +413,6 @@ export const CreatePRScreen = () => {
         </Block>
       </Block>
 
-      {/* Tìm kiếm */}
       <Block className="border-b border-gray-200 bg-white p-3">
         <Block className="flex-row items-center rounded-lg bg-gray-100 px-3 py-2">
           <Feather name="search" size={18} color="#6b7280" />
@@ -410,7 +427,6 @@ export const CreatePRScreen = () => {
         </Block>
       </Block>
 
-      {/* Tabs */}
       <Block className="flex-row border-b border-gray-200 bg-white px-3 py-2">
         {['Tất cả', 'Khớp', 'Lệch', 'Chưa kiểm'].map((tab, index) => (
           <Pressable key={index} className="mr-4">
@@ -422,7 +438,6 @@ export const CreatePRScreen = () => {
       </Block>
 
       <ScrollView className="flex-1">
-        {/* Hiển thị dữ liệu từ file Excel trong Table */}
         {excelData.length > 0 ? (
           <Block className="flex-1">
             <Table
@@ -443,15 +458,14 @@ export const CreatePRScreen = () => {
               STT
             </Text>
             <Text type="bold14" className="flex-1 font-semibold text-gray-700">
-              Mã hàng
+              Mã kiểm kê
             </Text>
             <Text type="bold14" className="flex-1 font-semibold text-gray-700">
-              Tên hàng
+              Tồn kho trước
             </Text>
           </Block>
         )}
 
-        {/* File Excel Upload - Hiển thị dưới Table nếu chưa chọn file */}
         {!isFileSelected && (
           <Block className="items-center justify-center border-b border-gray-200 py-10">
             <Text type="bold14" className="text-base font-medium text-gray-700">
@@ -476,7 +490,6 @@ export const CreatePRScreen = () => {
           </Block>
         )}
 
-        {/* Thông tin kiểm kho */}
         <Block className="bg-white px-4 py-5">
           <Block className="mb-3 flex-row justify-between">
             <Block className="flex-row items-center">
@@ -539,7 +552,6 @@ export const CreatePRScreen = () => {
           </Block>
         </Block>
 
-        {/* Lịch sử kiểm */}
         <Block className="border-t border-gray-200 bg-gray-50 px-4 py-3">
           <Text type="bold14" className="mb-1 text-sm text-gray-500">
             Kiểm gần đây
@@ -551,7 +563,6 @@ export const CreatePRScreen = () => {
           </Block>
         </Block>
 
-        {/* Footer Buttons */}
         <Block className="flex-row justify-between border-t border-gray-200 bg-white px-4 py-4">
           <TouchableOpacity className="mr-2 flex-1 items-center rounded-xl bg-blue-600 py-3">
             <Text type="bold14" className="font-semibold text-white">

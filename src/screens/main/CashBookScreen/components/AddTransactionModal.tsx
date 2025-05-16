@@ -218,7 +218,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const handleAddTransactionType = () => {
     setAddCategoryModalVisible(true);
   };
-
   const handleSaveTransactionCategory = (
     categoryName: string,
     description: string,
@@ -232,7 +231,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const handleAddPartner = () => {
     setAddPartnerModalVisible(true);
   };
-
   const onChangeDateTime = (event: DateTimePickerEvent, date?: Date) => {
     const currentDate = date || selectedDate;
     if (Platform.OS === 'android') {
@@ -312,6 +310,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
       onBackdropPress={onClose}
       position="top"
       containerStyle={styles.modalContainer}
+
     >
       <Block className="bg-white rounded-lg shadow-lg flex-1 max-h-[90vh] w-full">
         {/* Header */}
@@ -335,7 +334,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
               {errorMessage}
             </Text>
           ) : null}
-
           <Block className="mb-4">
             <Text type="regular14" className="text-gray-600 mb-1">
               {codeLabel}
@@ -403,7 +401,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
               value={amount}
               onChangeText={setAmount}
               keyboardType="numeric"
-              className="text-black text-right"
+              className="text-black text-right" // Căn phải cho số tiền
               containerClassName="border-b border-gray-200 h-10"
             />
           </Block>
@@ -498,7 +496,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             </TouchableOpacity>
           </Block>
         </ScrollView>
-
         {showDatePicker && (
           <DateTimePicker
             testID="datePicker"
@@ -563,6 +560,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
 
 const styles = StyleSheet.create({
   modalContainer: {
+    marginTop: 50,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.iv,

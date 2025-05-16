@@ -8,9 +8,42 @@ import routes from '@navigation/routes';
 import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 import { DrawerParamList } from '@navigation/Stack';
 
-const Header = () => {
+interface HeaderProps {
+  onSearch: (code: string) => void;
+  onApplyFilter: (
+    filter: {
+      startDate?: Date;
+      endDate?: Date;
+      status?: string[];
+      createdBy?: string[];
+      importedBy?: string[];
+    },
+    filterState: {
+      selectedCreatedTime: string;
+      selectedPresetTime: string;
+      createdFromDate: Date | null;
+      createdToDate: Date | null;
+      selectedStatuses: string[];
+      createdBy: string;
+      importedBy: string;
+    }
+  ) => void;
+  onResetFilter: () => void;
+  initialFilterState: {
+    selectedCreatedTime: string;
+    selectedPresetTime: string;
+    createdFromDate: Date | null;
+    createdToDate: Date | null;
+    selectedStatuses: string[];
+    createdBy: string;
+    importedBy: string;
+  };
+}
+
+const Header = ({ onSearch, onApplyFilter, onResetFilter, initialFilterState }: HeaderProps) => {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
+  const [searchCode, setSearchCode] = useState<string>('');
 
   const navigateTo = (route?: keyof DrawerParamList) => {
     if (route) {
@@ -48,11 +81,16 @@ const Header = () => {
     );
   };
 
+  const handleSearchChange = (text: string) => {
+    setSearchCode(text);
+    onSearch(text);
+  };
+
   return (
     <Block className="z-50 bg-gray-100">
       {/* Header chính */}
       <Block className="relative">
-        <Block className="flex-row items-center  bg-white p-2">
+        <Block className="flex-row items-center bg-white p-2">
           <TouchableOpacity className="mr-3" onPress={() => setIsFilterModalVisible(true)}>
             <AntDesign name="filter" size={20} color="#3b82f6" />
           </TouchableOpacity>
@@ -63,6 +101,8 @@ const Header = () => {
               placeholder="Theo mã phiếu kiểm"
               placeholderTextColor="#9ca3af"
               className="flex-1 text-sm text-gray-700"
+              value={searchCode}
+              onChangeText={handleSearchChange}
             />
             <TouchableOpacity>
               <AntDesign name="down" size={16} color="gray" />
@@ -113,7 +153,7 @@ const Header = () => {
                       value={item.checked}
                       onValueChange={() => toggleMenuItem(index + 8)}
                       label={item.label}
-                      labelClassName="text-sm text-gray-70"
+                      labelClassName="text-sm text-gray-700"
                       showLabel={false}
                     />
                     <Text type="medium14" className="ml-2 text-sm text-gray-700">
@@ -126,7 +166,13 @@ const Header = () => {
           </Block>
         )}
       </Block>
-      <FilterModal visible={isFilterModalVisible} onClose={() => setIsFilterModalVisible(false)} />
+      <FilterModal
+        visible={isFilterModalVisible}
+        onClose={() => setIsFilterModalVisible(false)}
+        onApplyFilter={onApplyFilter}
+        onResetFilter={onResetFilter}
+        initialFilterState={initialFilterState}
+      />
     </Block>
   );
 };

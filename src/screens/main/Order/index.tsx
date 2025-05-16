@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Alert } from 'react-native'; // Thêm Alert từ react-native
+import { Alert } from 'react-native';
 import { Block, Text } from '@components';
 import { Table } from '@components';
 import { TableColumns } from './components/colums';
@@ -18,9 +18,22 @@ export const Order = () => {
     time: 'none',
     customer: 'none',
     status: 'none',
+    branchId: 'none',
+    staffId: 'none',
+    chanelId: 'none',
+    chanelName: 'none',
+    noted: 'none',
+    updatedAt: 'none',
+    returnedAt: 'none',
+    total: 'none',
+    paymentMethod: 'none',
+    discount: 'none',
+    createdBy: 'none',
+    updatedBy: 'none',
+    favorites: 'none',
   });
   const [orders, setOrders] = useState<any[]>([]);
-  const [originalOrders, setOriginalOrders] = useState<any[]>([]); // Lưu trữ danh sách gốc
+  const [originalOrders, setOriginalOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<
@@ -66,24 +79,38 @@ export const Order = () => {
         const data = await ReceiptService.getAllReceipts(branchId);
         console.log('Dữ liệu từ getAllReceipts:', JSON.stringify(data, null, 2));
 
-        const mappedOrders = data.map((receipt) => ({
-          id: receipt.id || 'N/A',
-          time: receipt.createdAt ? new Date(receipt.createdAt.toDate()).toLocaleString() : 'N/A',
-          customer: receipt.customerId || 'Khách hàng không xác định',
-          status: receipt.status || 'Không xác định',
-          branchId: receipt.branchId || 'Không xác định',
-          staffId: receipt.staffId || 'Không xác định',
-          chanelId: receipt.chanelId || 'Không xác định',
-          paymentInfo: receipt.paymentInfo || {},
-          noted: receipt.noted || '',
-          createdAt: receipt.createdAt,
-          updatedAt: receipt.updatedAt,
-          returnedAt: receipt.returnedAt,
-          items: receipt.items || [],
-        }));
+        const mappedOrders = data.map((receipt) => {
+          const createdAt = receipt.createdAt;
+
+          const formattedTime =
+            createdAt && createdAt.toDate
+              ? createdAt.toDate().toLocaleString()
+              : createdAt instanceof Date
+                ? createdAt.toLocaleString()
+                : new Date(createdAt).toLocaleString();
+
+          return {
+            id: receipt.id || 'N/A',
+            time: formattedTime,
+            customer: receipt.customerId || 'Khách hàng không xác định',
+            status: receipt.status || 'Không xác định',
+            branchId: receipt.branchId || 'Không xác định',
+            staffId: receipt.staffId || 'Không xác định',
+            chanelId: receipt.chanelId || 'Không xác định',
+            chanelName: receipt.chanelName || 'Không xác định',
+            paymentInfo: receipt.paymentInfo || {},
+            noted: receipt.noted || '',
+            createdAt: formattedTime,
+            updatedAt: receipt.updatedAt,
+            returnedAt: receipt.returnedAt,
+            items: receipt.items || [],
+            createdBy: receipt.createdBy || 'Không xác định',
+            updatedBy: receipt.updatedBy || 'Không xác định',
+          };
+        });
 
         setOrders(mappedOrders);
-        setOriginalOrders(mappedOrders); // Lưu trữ danh sách gốc
+        setOriginalOrders(mappedOrders);
       } catch (err) {
         setError('Lỗi khi lấy dữ liệu hóa đơn: ' + (err as Error).message);
       } finally {
@@ -103,7 +130,24 @@ export const Order = () => {
   };
 
   const handleSort = (
-    column: 'id' | 'time' | 'customer' | 'status',
+    column:
+      | 'id'
+      | 'time'
+      | 'customer'
+      | 'status'
+      | 'branchId'
+      | 'staffId'
+      | 'chanelId'
+      | 'chanelName'
+      | 'noted'
+      | 'updatedAt'
+      | 'returnedAt'
+      | 'total'
+      | 'paymentMethod'
+      | 'discount'
+      | 'createdBy'
+      | 'updatedBy'
+      | 'favorites',
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => {
     setSortState((prev) => ({
@@ -111,6 +155,19 @@ export const Order = () => {
       time: column === 'time' ? mode : 'none',
       customer: column === 'customer' ? mode : 'none',
       status: column === 'status' ? mode : 'none',
+      branchId: column === 'branchId' ? mode : 'none',
+      staffId: column === 'staffId' ? mode : 'none',
+      chanelId: column === 'chanelId' ? mode : 'none',
+      chanelName: column === 'chanelName' ? mode : 'none',
+      noted: column === 'noted' ? mode : 'none',
+      updatedAt: column === 'updatedAt' ? mode : 'none',
+      returnedAt: column === 'returnedAt' ? mode : 'none',
+      total: column === 'total' ? mode : 'none',
+      paymentMethod: column === 'paymentMethod' ? mode : 'none',
+      discount: column === 'discount' ? mode : 'none',
+      createdBy: column === 'createdBy' ? mode : 'none',
+      updatedBy: column === 'updatedBy' ? mode : 'none',
+      favorites: column === 'favorites' ? mode : 'none',
     }));
   };
 
@@ -121,49 +178,43 @@ export const Order = () => {
   const filteredOrders = useMemo(() => {
     let updatedOrders = [...orders];
 
-    // Lọc theo searchQuery (từ ProductHeader)
     if (filters.searchQuery) {
       updatedOrders = updatedOrders.filter((order) =>
         order.id.toLowerCase().includes(filters.searchQuery!.toLowerCase())
       );
     }
 
-    // Lọc theo status
     if (filters.status) {
       updatedOrders = updatedOrders.filter((order) => order.status === filters.status);
     }
 
-    // Lọc theo createdAt
     if (filters.createdFromDate && filters.createdToDate) {
       updatedOrders = updatedOrders.filter((order) => {
-        const orderDate = order.createdAt ? new Date(order.createdAt.toDate()) : null;
+        const orderDate = order.createdAt ? new Date(order.createdAt) : null;
         return (
           orderDate && orderDate >= filters.createdFromDate! && orderDate <= filters.createdToDate!
         );
       });
     } else if (filters.createdFromDate) {
       updatedOrders = updatedOrders.filter((order) => {
-        const orderDate = order.createdAt ? new Date(order.createdAt.toDate()) : null;
+        const orderDate = order.createdAt ? new Date(order.createdAt) : null;
         return orderDate && orderDate >= filters.createdFromDate!;
       });
     } else if (filters.createdToDate) {
       updatedOrders = updatedOrders.filter((order) => {
-        const orderDate = order.createdAt ? new Date(order.createdAt.toDate()) : null;
+        const orderDate = order.createdAt ? new Date(order.createdAt) : null;
         return orderDate && orderDate <= filters.createdToDate!;
       });
     }
 
-    // Lọc theo staffId (Người bán)
     if (filters.staffId) {
       updatedOrders = updatedOrders.filter((order) => order.staffId === filters.staffId);
     }
 
-    // Lọc theo chanelId (Kênh bán)
     if (filters.chanelId) {
       updatedOrders = updatedOrders.filter((order) => order.chanelId === filters.chanelId);
     }
 
-    // Lọc theo paymentMethod
     if (filters.paymentMethod) {
       updatedOrders = updatedOrders.filter(
         (order) => order.paymentInfo?.paymentMethod === filters.paymentMethod
@@ -178,11 +229,7 @@ export const Order = () => {
       (item) => item !== undefined && item.id !== undefined
     );
 
-    if (sortState.status === 'asc') {
-      updatedOrders.sort((a, b) => a.status.localeCompare(b.status));
-    } else if (sortState.status === 'desc') {
-      updatedOrders.sort((a, b) => b.status.localeCompare(a.status));
-    } else if (sortState.status === 'favoritesFirst') {
+    if (sortState.favorites === 'favoritesFirst') {
       updatedOrders.sort((a, b) => {
         const aIsFavorite = favorites.includes(a.id) ? -1 : 1;
         const bIsFavorite = favorites.includes(b.id) ? -1 : 1;
@@ -208,19 +255,110 @@ export const Order = () => {
       updatedOrders.sort((a, b) => b.customer.localeCompare(a.customer));
     }
 
+    if (sortState.status === 'asc') {
+      updatedOrders.sort((a, b) => a.status.localeCompare(b.status));
+    } else if (sortState.status === 'desc') {
+      updatedOrders.sort((a, b) => b.status.localeCompare(a.status));
+    }
+
+    if (sortState.branchId === 'asc') {
+      updatedOrders.sort((a, b) => a.branchId.localeCompare(b.branchId));
+    } else if (sortState.branchId === 'desc') {
+      updatedOrders.sort((a, b) => b.branchId.localeCompare(a.branchId));
+    }
+
+    if (sortState.staffId === 'asc') {
+      updatedOrders.sort((a, b) => a.staffId.localeCompare(b.staffId));
+    } else if (sortState.staffId === 'desc') {
+      updatedOrders.sort((a, b) => b.staffId.localeCompare(a.staffId));
+    }
+
+    if (sortState.chanelId === 'asc') {
+      updatedOrders.sort((a, b) => a.chanelId?.localeCompare(b.chanelId || '') || 0);
+    } else if (sortState.chanelId === 'desc') {
+      updatedOrders.sort((a, b) => b.chanelId?.localeCompare(a.chanelId || '') || 0);
+    }
+
+    if (sortState.chanelName === 'asc') {
+      updatedOrders.sort((a, b) => a.chanelName?.localeCompare(b.chanelName || '') || 0);
+    } else if (sortState.chanelName === 'desc') {
+      updatedOrders.sort((a, b) => b.chanelName?.localeCompare(a.chanelName || '') || 0);
+    }
+
+    if (sortState.noted === 'asc') {
+      updatedOrders.sort((a, b) => (a.noted || '').localeCompare(b.noted || ''));
+    } else if (sortState.noted === 'desc') {
+      updatedOrders.sort((a, b) => (b.noted || '').localeCompare(a.noted || ''));
+    }
+
+    if (sortState.createdBy === 'asc') {
+      updatedOrders.sort((a, b) => a.createdBy?.localeCompare(b.createdBy || '') || 0);
+    } else if (sortState.createdBy === 'desc') {
+      updatedOrders.sort((a, b) => b.createdBy?.localeCompare(a.createdBy || '') || 0);
+    }
+
+    if (sortState.updatedBy === 'asc') {
+      updatedOrders.sort((a, b) => a.updatedBy?.localeCompare(b.updatedBy || '') || 0);
+    } else if (sortState.updatedBy === 'desc') {
+      updatedOrders.sort((a, b) => b.updatedBy?.localeCompare(a.updatedBy || '') || 0);
+    }
+
+    if (sortState.updatedAt === 'asc') {
+      updatedOrders.sort(
+        (a, b) => new Date(a.updatedAt || 0).getTime() - new Date(b.updatedAt || 0).getTime()
+      );
+    } else if (sortState.updatedAt === 'desc') {
+      updatedOrders.sort(
+        (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
+      );
+    }
+
+    if (sortState.returnedAt === 'asc') {
+      updatedOrders.sort(
+        (a, b) => new Date(a.returnedAt || 0).getTime() - new Date(b.returnedAt || 0).getTime()
+      );
+    } else if (sortState.returnedAt === 'desc') {
+      updatedOrders.sort(
+        (a, b) => new Date(b.returnedAt || 0).getTime() - new Date(a.returnedAt || 0).getTime()
+      );
+    }
+
+    if (sortState.total === 'asc') {
+      updatedOrders.sort((a, b) => (a.paymentInfo?.total || 0) - (b.paymentInfo?.total || 0));
+    } else if (sortState.total === 'desc') {
+      updatedOrders.sort((a, b) => (b.paymentInfo?.total || 0) - (a.paymentInfo?.total || 0));
+    }
+
+    if (sortState.paymentMethod === 'asc') {
+      updatedOrders.sort((a, b) =>
+        (a.paymentInfo?.paymentMethod || '').localeCompare(b.paymentInfo?.paymentMethod || '')
+      );
+    } else if (sortState.paymentMethod === 'desc') {
+      updatedOrders.sort((a, b) =>
+        (b.paymentInfo?.paymentMethod || '').localeCompare(a.paymentInfo?.paymentMethod || '')
+      );
+    }
+
+    if (sortState.discount === 'asc') {
+      updatedOrders.sort(
+        (a, b) => (a.paymentInfo?.discount?.value || 0) - (b.paymentInfo?.discount?.value || 0)
+      );
+    } else if (sortState.discount === 'desc') {
+      updatedOrders.sort(
+        (a, b) => (b.paymentInfo?.discount?.value || 0) - (a.paymentInfo?.discount?.value || 0)
+      );
+    }
+
     return updatedOrders;
   }, [sortState, favorites, filteredOrders]);
 
-  // Dữ liệu hiển thị trên giao diện
   const displayOrders = useMemo(() => {
     if (sortedOrders.length === 0 && Object.keys(filters).length > 0) {
-      // Hiển thị alert nếu không tìm thấy dữ liệu sau khi lọc
       Alert.alert(
         'Không tìm thấy dữ liệu',
         'Không có hóa đơn nào khớp với bộ lọc của bạn. Vui lòng thử lại với điều kiện khác.',
         [{ text: 'OK', onPress: () => {} }]
       );
-      // Trả về danh sách gốc nếu không tìm thấy dữ liệu
       return originalOrders;
     }
     return sortedOrders;
@@ -262,6 +400,7 @@ export const Order = () => {
     <Block className="flex-1 bg-white">
       <Block className="mt-2 flex-1">
         <ProductHeader
+          branchId={branchId}
           products={displayOrders}
           setProducts={setOrders}
           applyFilters={applyFilters}

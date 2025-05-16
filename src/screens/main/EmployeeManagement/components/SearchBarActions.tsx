@@ -20,10 +20,9 @@ export const SearchBarActions: React.FC<SearchBarActionsProps> = ({
   onSearchPress,
 }) => {
   return (
-    // Container chính - Tăng gap ở đây lên gap-3 hoặc gap-4
     <Block className="flex-row items-center p-3 bg-white border-b border-gray-200 gap-3">
 
-      {/* Khối chứa ô tìm kiếm - giữ nguyên flex-[2] */}
+      {/* Khối chứa ô tìm kiếm  */}
       <Block className="flex-[2]">
         <View className="relative justify-center">
             <TextField
@@ -44,7 +43,7 @@ export const SearchBarActions: React.FC<SearchBarActionsProps> = ({
         </View>
       </Block>
 
-      {/* Khối chứa 2 nút - giữ nguyên flex-[1] và gap-2 giữa các nút */}
+      {/* Khối chứa 2 nút  */}
       <Block className="flex-[1] flex-row items-center justify-end gap-2"> 
           {/* Nút Thêm nhân viên */}
           <Button

@@ -209,7 +209,6 @@ export const Table: React.FC<ReusableTableProps> = ({
             {/* Pagination Status */}
             <Text type="medium14" className="mt-2 text-xs text-gray-600">
               Hiển thị {startIndex + 1} - {Math.min(endIndex, totalItems)} / Tổng số {totalItems}{' '}
-              hàng hóa
             </Text>
           </Block>
         </Block>

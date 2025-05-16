@@ -17,14 +17,44 @@ type TableColumnsProps = {
   toggleSelect: (id: string) => void;
   toggleFavorite: (id: string) => void;
   handleSort: (
-    column: 'id' | 'time' | 'customer' | 'status',
+    column:
+      | 'id'
+      | 'time'
+      | 'customer'
+      | 'status'
+      | 'branchId'
+      | 'staffId'
+      | 'chanelId'
+      | 'chanelName'
+      | 'noted'
+      | 'updatedAt'
+      | 'returnedAt'
+      | 'total'
+      | 'paymentMethod'
+      | 'discount'
+      | 'createdBy'
+      | 'updatedBy'
+      | 'favorites',
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => void;
   sortState: {
     id: 'asc' | 'desc' | 'none';
     time: 'asc' | 'desc' | 'none';
     customer: 'asc' | 'desc' | 'none';
-    status: 'asc' | 'desc' | 'favoritesFirst' | 'none';
+    status: 'asc' | 'desc' | 'none';
+    branchId: 'asc' | 'desc' | 'none';
+    staffId: 'asc' | 'desc' | 'none';
+    chanelId: 'asc' | 'desc' | 'none';
+    chanelName: 'asc' | 'desc' | 'none';
+    noted: 'asc' | 'desc' | 'none';
+    updatedAt: 'asc' | 'desc' | 'none';
+    returnedAt: 'asc' | 'desc' | 'none';
+    total: 'asc' | 'desc' | 'none';
+    paymentMethod: 'asc' | 'desc' | 'none';
+    discount: 'asc' | 'desc' | 'none';
+    createdBy: 'asc' | 'desc' | 'none';
+    updatedBy: 'asc' | 'desc' | 'none';
+    favorites: 'asc' | 'desc' | 'favoritesFirst' | 'none';
   };
 };
 
@@ -37,67 +67,58 @@ export const TableColumns = ({
   handleSort,
   sortState,
 }: TableColumnsProps): Column[] => {
-  const getStatusIcon = () => {
-    if (sortState.status === 'asc') {
-      return 'arrowup';
-    } else if (sortState.status === 'desc') {
-      return 'arrowdown';
-    } else if (sortState.status === 'favoritesFirst') {
-      return 'star';
+  const formatDate = (date: any) => {
+    if (!date || Object.keys(date).length === 0) return '--';
+    if (date.seconds) {
+      return new Date(date.seconds * 1000).toLocaleString();
     }
+    return typeof date.toDate === 'function'
+      ? date.toDate().toLocaleString()
+      : new Date(date).toLocaleString();
+  };
+
+  const formatDiscount = (discount: { type: string; value: number } | undefined) => {
+    if (!discount) return '--';
+    return `${discount.value}${discount.type === 'percent' ? '%' : ' VND'}`;
+  };
+
+  const getFavoritesIcon = () => {
+    if (sortState.favorites === 'asc') return 'arrowup';
+    if (sortState.favorites === 'desc') return 'arrowdown';
+    if (sortState.favorites === 'favoritesFirst') return 'star';
     return 'staro';
   };
 
-  const getStatusColor = () => {
+  const getFavoritesColor = () => {
     if (
-      sortState.status === 'asc' ||
-      sortState.status === 'desc' ||
-      sortState.status === 'favoritesFirst'
+      sortState.favorites === 'asc' ||
+      sortState.favorites === 'desc' ||
+      sortState.favorites === 'favoritesFirst'
     ) {
       return '#facc15';
     }
     return 'gray';
   };
 
-  const handleStatusPress = () => {
-    if (sortState.status === 'none') {
-      handleSort('status', 'asc');
-    } else if (sortState.status === 'asc') {
-      handleSort('status', 'desc');
-    } else if (sortState.status === 'desc') {
-      handleSort('status', 'favoritesFirst');
-    } else if (sortState.status === 'favoritesFirst') {
-      handleSort('status', 'none');
+  const handleFavoritesPress = () => {
+    if (sortState.favorites === 'none') {
+      handleSort('favorites', 'asc');
+    } else if (sortState.favorites === 'asc') {
+      handleSort('favorites', 'desc');
+    } else if (sortState.favorites === 'desc') {
+      handleSort('favorites', 'favoritesFirst');
+    } else {
+      handleSort('favorites', 'none');
     }
   };
 
-  const handleIdSort = () => {
-    if (sortState.id === 'none') {
-      handleSort('id', 'asc');
-    } else if (sortState.id === 'asc') {
-      handleSort('id', 'desc');
-    } else if (sortState.id === 'desc') {
-      handleSort('id', 'none');
-    }
-  };
-
-  const handleTimeSort = () => {
-    if (sortState.time === 'none') {
-      handleSort('time', 'asc');
-    } else if (sortState.time === 'asc') {
-      handleSort('time', 'desc');
-    } else if (sortState.time === 'desc') {
-      handleSort('time', 'none');
-    }
-  };
-
-  const handleCustomerSort = () => {
-    if (sortState.customer === 'none') {
-      handleSort('customer', 'asc');
-    } else if (sortState.customer === 'asc') {
-      handleSort('customer', 'desc');
-    } else if (sortState.customer === 'desc') {
-      handleSort('customer', 'none');
+  const createSortHandler = (column: keyof typeof sortState) => () => {
+    if (sortState[column] === 'none') {
+      handleSort(column, 'asc');
+    } else if (sortState[column] === 'asc') {
+      handleSort(column, 'desc');
+    } else {
+      handleSort(column, 'none');
     }
   };
 
@@ -125,10 +146,10 @@ export const TableColumns = ({
       ),
     },
     {
-      key: 'status',
+      key: 'favorites',
       title: (
-        <TouchableOpacity onPress={handleStatusPress}>
-          <AntDesign name={getStatusIcon()} size={20} color={getStatusColor()} />
+        <TouchableOpacity onPress={handleFavoritesPress}>
+          <AntDesign name={getFavoritesIcon()} size={20} color={getFavoritesColor()} />
         </TouchableOpacity>
       ),
       render: (_: any, row: any) => (
@@ -144,7 +165,7 @@ export const TableColumns = ({
     {
       key: 'id',
       title: (
-        <TouchableOpacity onPress={handleIdSort} className="flex-row items-center">
+        <TouchableOpacity onPress={createSortHandler('id')} className="flex-row items-center">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
             Mã hóa đơn
           </Text>
@@ -158,11 +179,12 @@ export const TableColumns = ({
           )}
         </TouchableOpacity>
       ),
+      render: (value: string) => <Text>{value || 'N/A'}</Text>,
     },
     {
       key: 'time',
       title: (
-        <TouchableOpacity onPress={handleTimeSort} className="flex-row items-center">
+        <TouchableOpacity onPress={createSortHandler('time')} className="flex-row items-center">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
             Thời gian
           </Text>
@@ -176,6 +198,7 @@ export const TableColumns = ({
           )}
         </TouchableOpacity>
       ),
+      render: (value: string) => <Text>{value || '--'}</Text>,
     },
   ];
 };

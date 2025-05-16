@@ -3,6 +3,7 @@ import { TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Text } from '@components/base/Text';
 import { CheckBox } from '@components';
+import { formatCurrency } from '@utils/helper';
 
 type Column = {
   key: string;
@@ -18,29 +19,25 @@ type InventoryColumnsProps = {
   toggleFavorite: (id: string) => void;
   handleSort: (
     column:
-      | 'inventoryCode'
-      | 'time'
-      | 'balanceDate'
-      | 'actualQuantity'
-      | 'totalDifference'
-      | 'increaseDifference'
-      | 'decreaseDifference'
-      | 'star'
+      | 'id'
+      | 'orderCode'
       | 'status'
-      | 'totalPriceDifference',
+      | 'createdAt'
+      | 'updatedAt'
+      | 'supplierName'
+      | 'total'
+      | 'star',
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => void;
   sortState: {
-    inventoryCode: 'asc' | 'desc' | 'none';
-    time: 'asc' | 'desc' | 'none';
-    balanceDate: 'asc' | 'desc' | 'none';
-    actualQuantity: 'desc' | 'asc' | 'none';
-    totalDifference: 'desc' | 'asc' | 'none';
-    increaseDifference: 'desc' | 'asc' | 'none';
-    decreaseDifference: 'desc' | 'asc' | 'none';
-    star: 'asc' | 'desc' | 'favoritesFirst' | 'none';
+    id: 'asc' | 'desc' | 'none';
+    orderCode: 'asc' | 'desc' | 'none';
     status: 'asc' | 'desc' | 'none';
-    totalPriceDifference: 'desc' | 'asc' | 'none';
+    createdAt: 'asc' | 'desc' | 'none';
+    updatedAt: 'asc' | 'desc' | 'none';
+    supplierName: 'asc' | 'desc' | 'none';
+    total: 'desc' | 'asc' | 'none';
+    star: 'asc' | 'desc' | 'favoritesFirst' | 'none';
   };
 };
 
@@ -53,83 +50,63 @@ export const ColumnsReturnIMPGoods = ({
   handleSort,
   sortState,
 }: InventoryColumnsProps): Column[] => {
-  // Logic cho cột Star
   const getStarIcon = () => {
-    if (sortState.star === 'asc') {
-      return 'arrowup';
-    } else if (sortState.star === 'desc') {
-      return 'arrowdown';
-    } else if (sortState.star === 'favoritesFirst') {
-      return 'star';
-    }
+    if (sortState.star === 'favoritesFirst') return 'star';
     return 'staro';
   };
 
   const getStarColor = () => {
-    if (
-      sortState.star === 'asc' ||
-      sortState.star === 'desc' ||
-      sortState.star === 'favoritesFirst'
-    ) {
-      return '#facc15';
-    }
-    return 'gray';
+    return sortState.star === 'favoritesFirst' ? '#facc15' : '#9ca3af';
   };
 
   const handleStarPress = () => {
-    if (sortState.star === 'none') {
-      handleSort('star', 'asc');
-    } else if (sortState.star === 'asc') {
-      handleSort('star', 'desc');
-    } else if (sortState.star === 'desc') {
-      handleSort('star', 'favoritesFirst');
-    } else if (sortState.star === 'favoritesFirst') {
+    if (sortState.star === 'favoritesFirst') {
       handleSort('star', 'none');
+    } else {
+      handleSort('star', 'favoritesFirst');
     }
   };
 
-  // Logic cho cột inventoryCode
-  const handleInventoryCodeSort = () => {
-    if (sortState.inventoryCode === 'none') {
-      handleSort('inventoryCode', 'asc');
-    } else if (sortState.inventoryCode === 'asc') {
-      handleSort('inventoryCode', 'desc');
-    } else if (sortState.inventoryCode === 'desc') {
-      handleSort('inventoryCode', 'none');
-    }
+  const handleIdSort = () => {
+    if (sortState.id === 'none') handleSort('id', 'asc');
+    else if (sortState.id === 'asc') handleSort('id', 'desc');
+    else handleSort('id', 'none');
   };
 
-  // Logic cho cột time
-  const handleTimeSort = () => {
-    if (sortState.time === 'none') {
-      handleSort('time', 'asc');
-    } else if (sortState.time === 'asc') {
-      handleSort('time', 'desc');
-    } else if (sortState.time === 'desc') {
-      handleSort('time', 'none');
-    }
+  const handleOrderCodeSort = () => {
+    if (sortState.orderCode === 'none') handleSort('orderCode', 'asc');
+    else if (sortState.orderCode === 'asc') handleSort('orderCode', 'desc');
+    else handleSort('orderCode', 'none');
   };
 
-  // Logic cho cột status
   const handleStatusSort = () => {
-    if (sortState.status === 'none') {
-      handleSort('status', 'asc');
-    } else if (sortState.status === 'asc') {
-      handleSort('status', 'desc');
-    } else if (sortState.status === 'desc') {
-      handleSort('status', 'none');
-    }
+    if (sortState.status === 'none') handleSort('status', 'asc');
+    else if (sortState.status === 'asc') handleSort('status', 'desc');
+    else handleSort('status', 'none');
   };
 
-  // Logic cho cột totalPriceDifference
-  const handleTotalPriceDifferenceSort = () => {
-    if (sortState.totalPriceDifference === 'none') {
-      handleSort('totalPriceDifference', 'desc');
-    } else if (sortState.totalPriceDifference === 'desc') {
-      handleSort('totalPriceDifference', 'asc');
-    } else if (sortState.totalPriceDifference === 'asc') {
-      handleSort('totalPriceDifference', 'none');
-    }
+  const handleCreatedAtSort = () => {
+    if (sortState.createdAt === 'none') handleSort('createdAt', 'asc');
+    else if (sortState.createdAt === 'asc') handleSort('createdAt', 'desc');
+    else handleSort('createdAt', 'none');
+  };
+
+  const handleUpdatedAtSort = () => {
+    if (sortState.updatedAt === 'none') handleSort('updatedAt', 'asc');
+    else if (sortState.updatedAt === 'asc') handleSort('updatedAt', 'desc');
+    else handleSort('updatedAt', 'none');
+  };
+
+  const handleSupplierNameSort = () => {
+    if (sortState.supplierName === 'none') handleSort('supplierName', 'asc');
+    else if (sortState.supplierName === 'asc') handleSort('supplierName', 'desc');
+    else handleSort('supplierName', 'none');
+  };
+
+  const handleTotalSort = () => {
+    if (sortState.total === 'none') handleSort('total', 'desc');
+    else if (sortState.total === 'desc') handleSort('total', 'asc');
+    else handleSort('total', 'none');
   };
 
   return [
@@ -143,9 +120,7 @@ export const ColumnsReturnIMPGoods = ({
               selected.forEach((id) => toggleSelect(id));
             } else {
               inventories.forEach((inv) => {
-                if (!selected.includes(inv.id)) {
-                  toggleSelect(inv.id);
-                }
+                if (!selected.includes(inv.id)) toggleSelect(inv.id);
               });
             }
           }}
@@ -167,23 +142,23 @@ export const ColumnsReturnIMPGoods = ({
           <AntDesign
             name={favorites.includes(row.id) ? 'star' : 'staro'}
             size={20}
-            color={favorites.includes(row.id) ? '#facc15' : 'gray'}
+            color={favorites.includes(row.id) ? '#facc15' : '#9ca3af'}
           />
         </TouchableOpacity>
       ),
     },
     {
-      key: 'inventoryCode',
+      key: 'id',
       title: (
-        <TouchableOpacity onPress={handleInventoryCodeSort} className="flex-row items-center">
+        <TouchableOpacity onPress={handleIdSort} className="flex-row items-center">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
             Mã trả hàng nhập
           </Text>
-          {sortState.inventoryCode !== 'none' && (
+          {sortState.id !== 'none' && (
             <AntDesign
-              name={sortState.inventoryCode === 'asc' ? 'arrowup' : 'arrowdown'}
-              size={16}
-              color="#000"
+              name={sortState.id === 'asc' ? 'caretup' : 'caretdown'}
+              size={12}
+              color="#9ca3af"
               style={{ marginLeft: 4 }}
             />
           )}
@@ -191,24 +166,25 @@ export const ColumnsReturnIMPGoods = ({
       ),
       render: (val) => <Text type="medium14">{val || 'N/A'}</Text>,
     },
+
     {
-      key: 'time',
+      key: 'total',
       title: (
-        <TouchableOpacity onPress={handleTimeSort} className="flex-row items-center">
+        <TouchableOpacity onPress={handleTotalSort} className="flex-row items-center">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
-            Thời gian
+            Tổng tiền
           </Text>
-          {sortState.time !== 'none' && (
+          {sortState.total !== 'none' && (
             <AntDesign
-              name={sortState.time === 'asc' ? 'arrowup' : 'arrowdown'}
-              size={16}
-              color="#000"
+              name={sortState.total === 'asc' ? 'caretup' : 'caretdown'}
+              size={12}
+              color="#9ca3af"
               style={{ marginLeft: 4 }}
             />
           )}
         </TouchableOpacity>
       ),
-      render: (val) => <Text type="medium14">{val || 'N/A'}</Text>,
+      render: (val) => <Text type="medium14">{formatCurrency(val || 0)}</Text>,
     },
   ];
 };

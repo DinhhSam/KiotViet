@@ -60,7 +60,6 @@ export const AddTransactionCategoryModal: React.FC<AddTransactionCategoryModalPr
       onBackdropPress={handleClose}
       position="top"
       containerStyle={styles.modalContainer}
-
     >
       <Block className="bg-white rounded-lg shadow-lg w-full max-w-md">
         {/* Header */}
@@ -131,7 +130,6 @@ export const AddTransactionCategoryModal: React.FC<AddTransactionCategoryModalPr
             onTap={handleClose}
             buttonClassName="bg-gray-500"
             textClassName="text-white"
-            
           />
         </Block>
       </Block>

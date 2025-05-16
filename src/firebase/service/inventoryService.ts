@@ -1,15 +1,26 @@
 import * as XLSX from 'xlsx';
 import { setDocument, queryCollection, updateDocument, addDocument } from './firestoreService';
 import { Product } from 'firebase/types';
-import { ExcelRow, InventoryTransaction, InventoryTransactionDraft, InventoryTransactionStatus, InventoryTransactionType } from 'firebase/types/inventory-transactions.ts';
+import {
+  ExcelRow,
+  InventoryTransaction,
+  InventoryTransactionDraft,
+  InventoryTransactionStatus,
+  InventoryTransactionType,
+} from 'firebase/types/inventory-transactions.ts';
 
 class InventoryService {
-  private async generateTransactionCode(type: InventoryTransactionType, itemIndex: number, branchId: string): Promise<string> {
-    const prefix = type === InventoryTransactionType.TRANSFER
-      ? 'CH'
-      : type === InventoryTransactionType.CHECK
-      ? 'KK'
-      : 'XH';
+  private async generateTransactionCode(
+    type: InventoryTransactionType,
+    itemIndex: number,
+    branchId: string
+  ): Promise<string> {
+    const prefix =
+      type === InventoryTransactionType.TRANSFER
+        ? 'CH'
+        : type === InventoryTransactionType.CHECK
+          ? 'KK'
+          : 'XH';
     const transactions = await queryCollection<InventoryTransaction>(
       `inventoryTransactions/${branchId}/inventoryTransactions`,
       [{ field: 'type', operator: '==', value: type }]
@@ -20,13 +31,10 @@ class InventoryService {
   }
 
   private async getProduct(productId: string, branchId: string): Promise<Product> {
-    const products = await queryCollection<Product>(
-      `products/${branchId}/products`,
-      [
-        { field: 'id', operator: '==', value: productId },
-      ]
-    );
-    
+    const products = await queryCollection<Product>(`products/${branchId}/products`, [
+      { field: 'id', operator: '==', value: productId },
+    ]);
+
     if (!products.length) {
       throw new Error(`Product with ID ${productId} not found in branch ${branchId}`);
     }
@@ -41,40 +49,29 @@ class InventoryService {
   ): Promise<void> {
     const inventories = await queryCollection<BranchInventory>(
       `branchInventories/${branchId}/branchInventories`,
-      [
-        { field: 'productId', operator: '==', value: productId },
-      ]
+      [{ field: 'productId', operator: '==', value: productId }]
     );
 
     if (inventories.length > 0) {
       const inventory = inventories[0];
       const currentStock = inventory.stock;
-      const newStock = isIncrement
-        ? currentStock + quantityChange
-        : currentStock - quantityChange;
+      const newStock = isIncrement ? currentStock + quantityChange : currentStock - quantityChange;
 
       if (newStock < 0) {
         throw new Error(`Not enough stock for product ${productId} in branch ${branchId}`);
       }
 
-      await updateDocument(
-        `branchInventories/${branchId}/branchInventories`,
-        inventory.id,
-        {
-          stock: newStock,
-          lastUpdated: new Date(),
-        }
-      );
+      await updateDocument(`branchInventories/${branchId}/branchInventories`, inventory.id, {
+        stock: newStock,
+        lastUpdated: new Date(),
+      });
     } else if (isIncrement) {
-      await addDocument(
-        `branchInventories/${branchId}/branchInventories`,
-        {
-          branchId,
-          productId,
-          stock: quantityChange,
-          lastUpdated: new Date(),
-        }
-      );
+      await addDocument(`branchInventories/${branchId}/branchInventories`, {
+        branchId,
+        productId,
+        stock: quantityChange,
+        lastUpdated: new Date(),
+      });
     } else {
       throw new Error(`Inventory not found for product ${productId} in branch ${branchId}`);
     }
@@ -88,14 +85,22 @@ class InventoryService {
     status: InventoryTransactionStatus
   ): Promise<string> {
     const createdAt = new Date();
-    const baseCode = await this.generateTransactionCode(InventoryTransactionType.TRANSFER, 0, sourceBranchId);
+    const baseCode = await this.generateTransactionCode(
+      InventoryTransactionType.TRANSFER,
+      0,
+      sourceBranchId
+    );
     const codePrefix = baseCode.split('-')[0];
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const product = await this.getProduct(item.productId, sourceBranchId);
 
-      const docId = await this.generateTransactionCode(InventoryTransactionType.TRANSFER, i + 1, sourceBranchId);
+      const docId = await this.generateTransactionCode(
+        InventoryTransactionType.TRANSFER,
+        i + 1,
+        sourceBranchId
+      );
 
       const transaction = {
         id: docId,
@@ -143,24 +148,45 @@ class InventoryService {
     items: InventoryTransactionDraft[],
     status: InventoryTransactionStatus
   ): Promise<string> {
+    if (!items || items.length === 0) {
+      throw new Error('Không có dữ liệu giao dịch để lưu.');
+    }
+
     const createdAt = new Date();
-    const baseCode = await this.generateTransactionCode(InventoryTransactionType.CHECK, 0, branchId);
+    const baseCode = await this.generateTransactionCode(
+      InventoryTransactionType.CHECK,
+      0,
+      branchId
+    );
     const codePrefix = baseCode.split('-')[0];
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      const product = await this.getProduct(item.productId, branchId);
-      const discrepancy = (item.stockAfter || 0) - (item.stockBefore || 0);
+      if (!item.productId) {
+        throw new Error(`Giao dịch thứ ${i + 1} thiếu productId.`);
+      }
 
-      const docId = await this.generateTransactionCode(InventoryTransactionType.CHECK, i + 1, branchId);
+      let product: Product;
+      try {
+        product = await this.getProduct(item.productId, branchId);
+      } catch (error) {
+        throw new Error(`Không tìm thấy sản phẩm với productId: ${item.productId}`);
+      }
+
+      const discrepancy = (item.stockAfter || 0) - (item.stockBefore || 0);
+      const docId = await this.generateTransactionCode(
+        InventoryTransactionType.CHECK,
+        i + 1,
+        branchId
+      );
 
       const transaction = {
         id: docId,
         createdAt,
         updatedAt: createdAt,
         productId: item.productId,
-        quantity: item.quantity,
-        unitCost: product.costPrice,
+        quantity: item.quantity || discrepancy,
+        unitCost: item.unitCost || product.costPrice,
         type: InventoryTransactionType.CHECK,
         stockBefore: item.stockBefore || 0,
         stockAfter: item.stockAfter || 0,
@@ -168,8 +194,8 @@ class InventoryService {
         branchId,
         staffId,
         relatedBranchIds: [branchId],
-        status: status,
-        reason: item.reason,
+        status,
+        reason: item.reason || '',
       };
 
       await setDocument(
@@ -178,43 +204,25 @@ class InventoryService {
         transaction
       );
 
-      if (status === InventoryTransactionStatus.COMPLETED && discrepancy === 0) {
-        await updateDocument(
-          `inventoryTransactions/${branchId}/inventoryTransactions`,
-          docId,
-          {
-            status: InventoryTransactionStatus.BALANCED,
-            updatedAt: new Date(),
-          }
-        );
-      } else if (status === InventoryTransactionStatus.COMPLETED && item.stockAfter !== undefined) {
+      if (status === InventoryTransactionStatus.COMPLETED && item.stockAfter !== undefined) {
         const inventories = await queryCollection<BranchInventory>(
           `branchInventories/${branchId}/branchInventories`,
-          [
-            { field: 'productId', operator: '==', value: item.productId },
-          ]
+          [{ field: 'productId', operator: '==', value: item.productId }]
         );
 
         if (inventories.length > 0) {
           const inventory = inventories[0];
-          await updateDocument(
-            `branchInventories/${branchId}/branchInventories`,
-            inventory.id,
-            {
-              stock: item.stockAfter,
-              lastUpdated: new Date(),
-            }
-          );
+          await updateDocument(`branchInventories/${branchId}/branchInventories`, inventory.id, {
+            stock: item.stockAfter,
+            lastUpdated: new Date(),
+          });
         } else {
-          await addDocument(
-            `branchInventories/${branchId}/branchInventories`,
-            {
-              branchId,
-              productId: item.productId,
-              stock: item.stockAfter,
-              lastUpdated: new Date(),
-            }
-          );
+          await addDocument(`branchInventories/${branchId}/branchInventories`, {
+            branchId,
+            productId: item.productId,
+            stock: item.stockAfter,
+            lastUpdated: new Date(),
+          });
         }
       }
     }
@@ -229,14 +237,22 @@ class InventoryService {
     status: InventoryTransactionStatus
   ): Promise<string> {
     const createdAt = new Date();
-    const baseCode = await this.generateTransactionCode(InventoryTransactionType.DESTROY, 0, branchId);
+    const baseCode = await this.generateTransactionCode(
+      InventoryTransactionType.DESTROY,
+      0,
+      branchId
+    );
     const codePrefix = baseCode.split('-')[0];
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const product = await this.getProduct(item.productId, branchId);
 
-      const docId = await this.generateTransactionCode(InventoryTransactionType.DESTROY, i + 1, branchId);
+      const docId = await this.generateTransactionCode(
+        InventoryTransactionType.DESTROY,
+        i + 1,
+        branchId
+      );
 
       const transaction = {
         id: docId,
@@ -331,37 +347,31 @@ class InventoryService {
       } else if (transaction.type === InventoryTransactionType.CHECK) {
         const inventories = await queryCollection<BranchInventory>(
           `branchInventories/${branchId}/branchInventories`,
-          [
-            { field: 'productId', operator: '==', value: transaction.productId },
-          ]
+          [{ field: 'productId', operator: '==', value: transaction.productId }]
         );
 
         if (inventories.length > 0) {
           const inventory = inventories[0];
-          await updateDocument(
-            `branchInventories/${branchId}/branchInventories`,
-            inventory.id,
-            {
-              stock: transaction.stockAfter,
-              lastUpdated: new Date(),
-            }
-          );
+          await updateDocument(`branchInventories/${branchId}/branchInventories`, inventory.id, {
+            stock: transaction.stockAfter,
+            lastUpdated: new Date(),
+          });
         } else {
-          await addDocument(
-            `branchInventories/${branchId}/branchInventories`,
-            {
-              branchId: transaction.branchId,
-              productId: transaction.productId,
-              stock: transaction.stockAfter,
-              lastUpdated: new Date(),
-            }
-          );
+          await addDocument(`branchInventories/${branchId}/branchInventories`, {
+            branchId: transaction.branchId,
+            productId: transaction.productId,
+            stock: transaction.stockAfter,
+            lastUpdated: new Date(),
+          });
         }
         await updateDocument(
           `inventoryTransactions/${branchId}/inventoryTransactions`,
           transaction.id,
           {
-            status: transaction.discrepancy === 0 ? InventoryTransactionStatus.BALANCED : InventoryTransactionStatus.COMPLETED,
+            status:
+              transaction.discrepancy === 0
+                ? InventoryTransactionStatus.BALANCED
+                : InventoryTransactionStatus.COMPLETED,
             updatedAt: new Date(),
           }
         );
@@ -384,7 +394,11 @@ class InventoryService {
     }
   }
 
-  async parseExcelFile(file: File, type: InventoryTransactionType, branchId: string): Promise<InventoryTransactionDraft[]> {
+  async parseExcelFile(
+    file: File,
+    type: InventoryTransactionType,
+    branchId: string
+  ): Promise<InventoryTransactionDraft[]> {
     const arrayBuffer = await file.arrayBuffer();
     const workbook = XLSX.read(arrayBuffer, { type: 'array' });
     const sheetName = workbook.SheetNames[0];
@@ -396,8 +410,14 @@ class InventoryService {
     for (const row of jsonData as any[]) {
       const productId = row['Mã hàng'] || row['MaHang'];
       const quantity = Number(row['Số lượng'] || row['SoLuong']) || 0;
-      const stockBefore = type === InventoryTransactionType.CHECK ? Number(row['Tồn kho'] || row['TonKho']) || 0 : undefined;
-      const stockAfter = type === InventoryTransactionType.CHECK ? Number(row['Thực tế'] || row['ThucTe']) || 0 : undefined;
+      const stockBefore =
+        type === InventoryTransactionType.CHECK
+          ? Number(row['Tồn kho'] || row['TonKho']) || 0
+          : undefined;
+      const stockAfter =
+        type === InventoryTransactionType.CHECK
+          ? Number(row['Thực tế'] || row['ThucTe']) || 0
+          : undefined;
       const reason = row['Lý do'] || row['LyDo'] || undefined;
 
       if (!productId || quantity <= 0) {
@@ -410,7 +430,7 @@ class InventoryService {
         quantity,
         unitCost: product.costPrice,
         stockBefore,
-        stockAfter, 
+        stockAfter,
         reason,
         createdBy: '',
       };
@@ -421,18 +441,38 @@ class InventoryService {
     return items;
   }
 
-  async getTransferTransactions(branchId: string): Promise<{ data: { id: string; createdAt: Date; updatedAt: Date; transferDate: Date; receiveDate?: Date; transferValue: number; receiveValue?: number; sourceBranchId: string; destinationBranchId: string; branchId: string; unitCost: number; status: InventoryTransactionStatus }[]; lastDoc: any }> {
+  async getTransferTransactions(branchId: string): Promise<{
+    data: {
+      id: string;
+      createdAt: Date;
+      updatedAt: Date;
+      transferDate: Date;
+      receiveDate?: Date;
+      transferValue: number;
+      receiveValue?: number;
+      sourceBranchId: string;
+      destinationBranchId: string;
+      branchId: string;
+      unitCost: number;
+      status: InventoryTransactionStatus;
+    }[];
+    lastDoc: any;
+  }> {
     const transactions = await queryCollection<InventoryTransaction>(
       `inventoryTransactions/${branchId}/inventoryTransactions`,
       [{ field: 'type', operator: '==', value: InventoryTransactionType.TRANSFER }]
     );
-  
+
     const transferData = transactions.map((transaction) => {
       const transferValue = transaction.quantity * transaction.unitCost;
-      const receiveValue = transaction.status === InventoryTransactionStatus.RECEIVED ? transferValue : undefined;
+      const receiveValue =
+        transaction.status === InventoryTransactionStatus.RECEIVED ? transferValue : undefined;
       const transferDate = transaction.createdAt;
-      const receiveDate = transaction.status === InventoryTransactionStatus.RECEIVED ? transaction.updatedAt : undefined;
-  
+      const receiveDate =
+        transaction.status === InventoryTransactionStatus.RECEIVED
+          ? transaction.updatedAt
+          : undefined;
+
       return {
         id: transaction.id,
         createdAt: transaction.createdAt,
@@ -448,11 +488,28 @@ class InventoryService {
         status: transaction.status,
       };
     });
-  
+
     return { data: transferData, lastDoc: null };
   }
 
-  async getStockCheckTransactions(branchId: string): Promise<{ data: { id: string; createdAt: Date; updatedAt: Date; stockBefore: number; stockAfter: number; discrepancy: number; reason: string; totalActual: number; branchId: string; increaseDiscrepancy: number; decreaseDiscrepancy: number, status: InventoryTransactionStatus, staffId: string  }[]; lastDoc: any }> {
+  async getStockCheckTransactions(branchId: string): Promise<{
+    data: {
+      id: string;
+      createdAt: Date;
+      updatedAt: Date;
+      stockBefore: number;
+      stockAfter: number;
+      discrepancy: number;
+      reason: string;
+      totalActual: number;
+      branchId: string;
+      increaseDiscrepancy: number;
+      decreaseDiscrepancy: number;
+      status: InventoryTransactionStatus;
+      staffId: string;
+    }[];
+    lastDoc: any;
+  }> {
     const transactions = await queryCollection<InventoryTransaction>(
       `inventoryTransactions/${branchId}/inventoryTransactions`,
       [{ field: 'type', operator: '==', value: InventoryTransactionType.CHECK }]
@@ -460,8 +517,10 @@ class InventoryService {
 
     const stockCheckData = transactions.map((transaction) => {
       const totalActual = (transaction.stockAfter || 0) * transaction.unitCost;
-      const increaseDiscrepancy = (transaction.discrepancy || 0) > 0 ? (transaction.discrepancy || 0) : 0;
-      const decreaseDiscrepancy = (transaction.discrepancy || 0) < 0 ? Math.abs((transaction.discrepancy || 0)) : 0;
+      const increaseDiscrepancy =
+        (transaction.discrepancy || 0) > 0 ? transaction.discrepancy || 0 : 0;
+      const decreaseDiscrepancy =
+        (transaction.discrepancy || 0) < 0 ? Math.abs(transaction.discrepancy || 0) : 0;
 
       return {
         id: transaction.id,
@@ -483,7 +542,20 @@ class InventoryService {
     return { data: stockCheckData, lastDoc: null };
   }
 
-  async getDestroyTransactions(branchId: string): Promise<{ data: { id: string; createdAt: Date; updatedAt: Date; totalValue: number; staffId: string; destroyerId: string; reason: string; branchId: string; status: InventoryTransactionStatus }[]; lastDoc: any }> {
+  async getDestroyTransactions(branchId: string): Promise<{
+    data: {
+      id: string;
+      createdAt: Date;
+      updatedAt: Date;
+      totalValue: number;
+      staffId: string;
+      destroyerId: string;
+      reason: string;
+      branchId: string;
+      status: InventoryTransactionStatus;
+    }[];
+    lastDoc: any;
+  }> {
     const transactions = await queryCollection<InventoryTransaction>(
       `inventoryTransactions/${branchId}/inventoryTransactions`,
       [{ field: 'type', operator: '==', value: InventoryTransactionType.DESTROY }]
@@ -589,7 +661,7 @@ class InventoryService {
   }
 
   async importFromExcel(
-    file: File,
+    file: any,
     sourceBranchId: string,
     destinationBranchId: string,
     staffId: string,
@@ -597,8 +669,16 @@ class InventoryService {
     status: InventoryTransactionStatus = InventoryTransactionStatus.DRAFT
   ): Promise<string> {
     try {
-      // Đọc file Excel
-      const arrayBuffer = await file.arrayBuffer();
+      let arrayBuffer: Uint8Array;
+
+      if (file instanceof File) {
+        arrayBuffer = new Uint8Array(await file.arrayBuffer());
+      } else if (file && file.arrayBuffer instanceof Uint8Array) {
+        arrayBuffer = file.arrayBuffer;
+      } else {
+        throw new Error('Định dạng file không được hỗ trợ.');
+      }
+
       const workbook = XLSX.read(arrayBuffer, { type: 'array' });
       const sheetName = workbook.SheetNames[0];
       const sheet = workbook.Sheets[sheetName];
@@ -610,7 +690,6 @@ class InventoryService {
 
       const items: InventoryTransactionDraft[] = [];
 
-      // Phân tích dữ liệu Excel và xử lý từng dòng
       for (const row of jsonData) {
         const productId = row['Mã hàng'] || row['MaHang'] || row['ProductId'];
         const quantity = Number(row['Số lượng'] || row['SoLuong'] || row['Quantity']) || 0;
@@ -634,8 +713,10 @@ class InventoryService {
         };
 
         if (type === InventoryTransactionType.CHECK) {
-          item.stockBefore = Number(row['Tồn kho'] || row['TonKho'] || row['StockBefore']) || undefined;
-          item.stockAfter = Number(row['Thực tế'] || row['ThucTe'] || row['StockAfter']) || undefined;
+          item.stockBefore =
+            Number(row['Tồn kho'] || row['TonKho'] || row['StockBefore']) || undefined;
+          item.stockAfter =
+            Number(row['Thực tế'] || row['ThucTe'] || row['StockAfter']) || undefined;
           item.reason = row['Lý do'] || row['LyDo'] || row['Reason'] || undefined;
         } else if (type === InventoryTransactionType.DESTROY) {
           item.reason = row['Lý do'] || row['LyDo'] || row['Reason'] || undefined;
@@ -655,7 +736,13 @@ class InventoryService {
       let result: string;
       switch (type) {
         case InventoryTransactionType.TRANSFER:
-          result = await this.createTransfer(sourceBranchId, destinationBranchId, staffId, items, status);
+          result = await this.createTransfer(
+            sourceBranchId,
+            destinationBranchId,
+            staffId,
+            items,
+            status
+          );
           break;
         case InventoryTransactionType.CHECK:
           result = await this.createStockCheck(sourceBranchId, staffId, items, status);

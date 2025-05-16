@@ -32,6 +32,7 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
   branchId,
   createdBy,
   onPartnerAdded,
+
 }) => {
   const modalTitle = type === 'receipt' ? 'Thêm người nộp' : 'Thêm người nhận';
   const partnerLabel = type === 'receipt' ? 'Người nộp' : 'Người nhận';
@@ -45,9 +46,9 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
   const [note, setNote] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
+
   useEffect(() => {
     if (isVisible) {
-      // Reset form khi modal mở
       setName('');
       setPhone('');
       setAddress('');
@@ -92,19 +93,18 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
     }
 
     const personData: PersonSendOrReceive = {
-      id: '', // ID sẽ được sinh tự động trong TransactionService
+      id: '', 
       name: name.trim(),
       type: type === 'receipt' ? 'PersonSend' : 'PersonReceive',
       phone: phone.trim(),
       address: address.trim(),
       region: region.trim(),
       ward: ward.trim(),
-      note: note.trim() || null, // Thay undefined bằng null
+      note: note.trim() || null, 
       createdAt: new Date(),
       createdBy,
     };
 
-    // Loại bỏ các trường undefined (đề phòng)
     const cleanedPersonData = removeUndefinedFields(personData);
 
     try {
@@ -124,7 +124,7 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
       // Trả dữ liệu về component cha
       onPartnerAdded?.(savedPerson);
 
-      // Thông báo thành công
+
       alert(`Đã thêm ${partnerLabel} với ID: ${result.personId}`);
       Keyboard.dismiss();
       onClose();
