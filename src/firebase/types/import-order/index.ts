@@ -35,6 +35,7 @@ export interface ImportOrder {
 
   createdAt?: Date; // Ngày tạo phiếu
   createdBy?: string; // Người tạo
+  returnBy?: string; // Người trả
   updatedAt?: Date; // Ngày cập nhật
   updatedBy?: string; // Người cập nhật
 }

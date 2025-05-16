@@ -297,6 +297,10 @@ class SupplierService {
         throw new Error('Nhà cung cấp và chi nhánh không được để trống');
       }
 
+      if (!returnData.returnBy) {
+        throw new Error('Người trả không được để trống');
+      }
+
       // Kiểm tra đơn nhập hàng
       const importDoc = await firestore()
         .collection(COLLECTIONS.SUPPLY)
@@ -409,7 +413,7 @@ class SupplierService {
       status?: ImportOrderStatus[];
       dateRange?: { from: Date; to: Date };
       createdBy?: string[];
-      importedBy?: string[];
+      returnBy?: string[];
       supplierIds?: string[];
     }
   ): Promise<ImportOrder[]> {
@@ -436,6 +440,11 @@ class SupplierService {
       // Lọc theo người tạo
       if (filters.createdBy && filters.createdBy.length > 0) {
         query = query.where('createdBy', 'in', filters.createdBy);
+      }
+
+      // Lọc theo người trả hàng
+      if (filters.returnBy && filters.returnBy.length > 0) {
+        query = query.where('returnBy', 'in', filters.returnBy);
       }
 
       // Lọc theo nhà cung cấp
