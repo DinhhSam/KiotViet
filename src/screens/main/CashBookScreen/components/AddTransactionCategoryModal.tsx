@@ -79,7 +79,7 @@ export const AddTransactionCategoryModal: React.FC<AddTransactionCategoryModalPr
               placeholder={categoryPlaceholder}
               value={categoryName}
               onChangeText={setCategoryName}
-              className="text-black py-2" // Added py-2 for vertical padding
+              className="text-black py-2" 
               containerClassName="border-b border-green-500 h-10"
               autoFocus
             />

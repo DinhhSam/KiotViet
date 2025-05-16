@@ -5,10 +5,10 @@ import { Block } from './Block';
 
 type CustomCheckBoxProps = {
   value: boolean;
-  onValueChange: () => void;
-  label?: string; // Thêm prop label (tùy chọn)
-  labelClassName?: string; // Thêm prop labelClassName (tùy chọn)
-  showLabel?: boolean; // Thêm prop showLabel (tùy chọn)
+  onValueChange: (newValue: boolean) => void; // Cập nhật kiểu
+  label?: string;
+  labelClassName?: string;
+  showLabel?: boolean;
 };
 
 export const CheckBox: React.FC<CustomCheckBoxProps> = ({
@@ -16,16 +16,16 @@ export const CheckBox: React.FC<CustomCheckBoxProps> = ({
   onValueChange,
   label,
   labelClassName,
-  showLabel = true, // Mặc định hiển thị label
+  showLabel = true,
 }) => {
   return (
     <View className="flex-row items-center">
-      {/* Checkbox */}
       <TouchableOpacity
-        onPress={onValueChange}
+        onPress={() => onValueChange(!value)} 
         className={`h-5 w-5 items-center justify-center rounded ${
           value ? 'border-none bg-green-500' : 'border border-gray-950 bg-white'
-        }`}>
+        }`}
+      >
         {value && (
           <Block className="items-center justify-center border-none">
             <AntDesign name="check" size={16} color="#fff" />
