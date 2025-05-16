@@ -228,7 +228,6 @@ class SupplierService {
 
       const importOrder = {
         id: importId,
-        status: ImportOrderStatus.IMPORTED,
         orderCode: importCode,
         total: orderData.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
         ...orderData,
