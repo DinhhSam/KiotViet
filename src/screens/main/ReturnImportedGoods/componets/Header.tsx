@@ -16,7 +16,7 @@ interface HeaderProps {
       endDate?: Date;
       status?: string[];
       createdBy?: string[];
-      importedBy?: string[];
+      returnBy?: string[];
     },
     filterState: {
       selectedCreatedTime: string;
@@ -25,7 +25,7 @@ interface HeaderProps {
       createdToDate: Date | null;
       selectedStatuses: string[];
       createdBy: string;
-      importedBy: string;
+      returnBy: string;
     }
   ) => void;
   onResetFilter: () => void;
@@ -36,11 +36,18 @@ interface HeaderProps {
     createdToDate: Date | null;
     selectedStatuses: string[];
     createdBy: string;
-    importedBy: string;
+    returnBy: string;
   };
+  updateInventories?: (newOrder: ImportOrder) => void; // Add updateInventories prop
 }
 
-const Header = ({ onSearch, onApplyFilter, onResetFilter, initialFilterState }: HeaderProps) => {
+const Header = ({
+  onSearch,
+  onApplyFilter,
+  onResetFilter,
+  initialFilterState,
+  updateInventories,
+}: HeaderProps) => {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
   const [searchCode, setSearchCode] = useState<string>('');
@@ -48,13 +55,12 @@ const Header = ({ onSearch, onApplyFilter, onResetFilter, initialFilterState }: 
   const navigateTo = (route?: keyof DrawerParamList) => {
     if (route) {
       requestCloseDrawer();
-      requestNavigate(route);
+      requestNavigate(route, { updateInventories }); // Pass updateInventories via navigation params
     } else {
       console.log('Item without route clicked or section header');
     }
   };
 
-  // Danh sách các mục trong menu
   const [menuItems, setMenuItems] = useState([
     { label: 'Mã xuất Trả hàng nhập', checked: true },
     { label: 'Mã nhập hàng', checked: false },
@@ -74,7 +80,6 @@ const Header = ({ onSearch, onApplyFilter, onResetFilter, initialFilterState }: 
     { label: 'Trạng thái', checked: true },
   ]);
 
-  // Hàm toggle trạng thái checked của một mục
   const toggleMenuItem = (index: number) => {
     setMenuItems((prevItems) =>
       prevItems.map((item, i) => (i === index ? { ...item, checked: !item.checked } : item))
@@ -88,14 +93,12 @@ const Header = ({ onSearch, onApplyFilter, onResetFilter, initialFilterState }: 
 
   return (
     <Block className="z-50 bg-gray-100">
-      {/* Header chính */}
       <Block className="relative">
         <Block className="flex-row items-center bg-white p-2">
           <TouchableOpacity className="mr-3" onPress={() => setIsFilterModalVisible(true)}>
             <AntDesign name="filter" size={20} color="#3b82f6" />
           </TouchableOpacity>
 
-          {/* Block chứa TextInput và Icon Dropdown */}
           <Block className="mr-1 flex-1 flex-row items-center rounded-lg border border-stone-300 p-2">
             <TextInput
               placeholder="Theo mã phiếu kiểm"
@@ -109,14 +112,12 @@ const Header = ({ onSearch, onApplyFilter, onResetFilter, initialFilterState }: 
             </TouchableOpacity>
           </Block>
 
-          {/* Nút Thêm (Plus) */}
           <TouchableOpacity
             className="mr-1 rounded-md bg-green-500 p-2"
             onPress={() => navigateTo(routes.IMPORT_FILE_RETURN_IMPORTED_GOODS)}>
             <AntDesign name="plus" size={20} color="#fff" />
           </TouchableOpacity>
 
-          {/* Nút Menu (Bars) */}
           <TouchableOpacity
             onPress={() => setIsMenuVisible(!isMenuVisible)}
             className="flex-row items-center justify-center rounded-md bg-green-500 p-2">
@@ -125,7 +126,6 @@ const Header = ({ onSearch, onApplyFilter, onResetFilter, initialFilterState }: 
           </TouchableOpacity>
         </Block>
 
-        {/* Menu hiển thị khi nhấn nút Menu */}
         {isMenuVisible && (
           <Block className="absolute right-3 top-12 w-96 rounded-lg border border-gray-300 bg-white p-3 shadow-lg">
             <Block className="flex-row">

@@ -15,7 +15,7 @@ import {
   ReturnGoods,
   EmployeeManagementScreen,
   Payment,
-  CashBookScreen
+  CashBookScreen,
 } from '@screens/main';
 import { PricebookScreen } from '@screens/main/PriceSettingsScreen';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
@@ -34,12 +34,6 @@ import CommodityAnalysis from '@screens/main/CommodityAnalysis';
 import CustomerAnalysis from '@screens/main/CustomerAnalysis';
 import FinancialAnalysis from '@screens/main/FinancialAnalysis';
 import { BranchManagementScreen } from '@screens/main/BranchManagement';
-
-
-
-
-
-
 
 export type DrawerParamList = {
   [routes.DASHBOARD]: undefined;
@@ -64,7 +58,7 @@ export type DrawerParamList = {
   [routes.CUSTOMER_ANALYSIS]: undefined;
   [routes.FINANCIAL_ANALYSIS]: undefined;
   [routes.PAYMENT]: undefined;
-  [routes.CASH_BOOK]: undefined
+  [routes.CASH_BOOK]: undefined;
   [routes.BRANCH_MANAGEMENT]: undefined;
 };
 
@@ -171,13 +165,6 @@ export const MainStack = () => {
         <Drawer.Screen
           name={routes.IMPORT_FILE_RETURN_IMPORTED_GOODS}
           component={ImpFileReturnImportedGoods}
-          listeners={({ navigation }) => ({
-            focus: () => {
-              navigation.navigate(routes.IMPORTGOODS, {
-                screen: 'ImportGoodsIndex',
-              });
-            },
-          })}
           options={({ navigation }) => ({
             header: () => (
               <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
@@ -227,47 +214,20 @@ export const MainStack = () => {
           })}
         />
 
-        <Drawer.Screen
-          name={routes.EMPLOYEE_MANAGEMENT}
-          component={EmployeeManagementScreen}
-        />
+        <Drawer.Screen name={routes.EMPLOYEE_MANAGEMENT} component={EmployeeManagementScreen} />
 
-        <Drawer.Screen
-            name={routes.USER_SCREEN}
-            component={UserScreen}
-        />
-        <Drawer.Screen
-          name={routes.END_OF_DAY_REPORT}
-          component={EndOfDayReportScreen}
-        />
-         <Drawer.Screen
-          name={routes.SALES_ANALYTICS}
-          component={SalesAnalyticsScreen}
-        />
-         <Drawer.Screen
-          name={routes.ORDER_ANALYSIS}
-          component={OrderAnalysis}
-        />
-         <Drawer.Screen
-          name={routes.COMMODITY_ANALYSIS}
-          component={CommodityAnalysis}
-        />
-        <Drawer.Screen
-          name={routes.CUSTOMER_ANALYSIS}
-          component={CustomerAnalysis}
-        />
-        <Drawer.Screen
-          name={routes.FINANCIAL_ANALYSIS}
-          component={FinancialAnalysis}
-        />
+        <Drawer.Screen name={routes.USER_SCREEN} component={UserScreen} />
+        <Drawer.Screen name={routes.END_OF_DAY_REPORT} component={EndOfDayReportScreen} />
+        <Drawer.Screen name={routes.SALES_ANALYTICS} component={SalesAnalyticsScreen} />
+        <Drawer.Screen name={routes.ORDER_ANALYSIS} component={OrderAnalysis} />
+        <Drawer.Screen name={routes.COMMODITY_ANALYSIS} component={CommodityAnalysis} />
+        <Drawer.Screen name={routes.CUSTOMER_ANALYSIS} component={CustomerAnalysis} />
+        <Drawer.Screen name={routes.FINANCIAL_ANALYSIS} component={FinancialAnalysis} />
         <Drawer.Screen name={routes.PAYMENT} component={Payment} />
         {/* <Drawer.Screen name={routes.USER_SCREEN} component={UserScreen} /> */}
 
         <Drawer.Screen name={routes.CASH_BOOK} component={CashBookScreen} />
-        <Drawer.Screen
-           name={routes.BRANCH_MANAGEMENT}
-           component={BranchManagementScreen}
-        />
+        <Drawer.Screen name={routes.BRANCH_MANAGEMENT} component={BranchManagementScreen} />
       </Drawer.Navigator>
 
       <RightDrawerModal isVisible={isRightDrawerVisible} onClose={toggleRightDrawer} />
