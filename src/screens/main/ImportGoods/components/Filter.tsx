@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
-import { Modal, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, TextInput, View, Keyboard } from 'react-native';
+import { Modal, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Block, Text } from '@components';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppSelector } from '@hooks';
+import SupplierService from 'firebase/service/supplyService';
 
 type Props = {
   visible: boolean;
   onClose: () => void;
+  onFilter: (orders: any[]) => void;
 };
 
-const FilterModal = ({ visible, onClose }: Props) => {
-  const [selectedOption, setSelectedOption] = useState<'this_month' | 'custom'>('this_month');
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [customDate, setCustomDate] = useState(new Date());
+const FilterModal = ({ visible, onClose, onFilter }: Props) => {
   const [selectedCreatedTime, setSelectedCreatedTime] = useState('Toàn thời gian');
   const [showTimeOptions, setShowTimeOptions] = useState(false);
   const [selectedPresetTime, setSelectedPresetTime] = useState<string>('Toàn thời gian');
@@ -21,7 +21,10 @@ const FilterModal = ({ visible, onClose }: Props) => {
   const [createdFromDate, setCreatedFromDate] = useState<Date | null>(null);
   const [showCreatedToDate, setShowCreatedToDate] = useState(false);
   const [createdToDate, setCreatedToDate] = useState<Date | null>(null);
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
+
+  const authState = useAppSelector((state) => state.root?.auth);
+  const user = authState?.user;
+  const branchId = user?.branch;
 
   const timeOptions = [
     { label: 'Hôm nay', group: 'Theo ngày' },
@@ -41,24 +44,109 @@ const FilterModal = ({ visible, onClose }: Props) => {
     { label: 'Năm trước (âm lịch)', group: 'Theo năm' },
   ];
 
+  const getDateRangeFromPreset = (preset: string): { from: Date; to: Date } | undefined => {
+    const now = new Date();
+    const startOfDay = new Date(now.setHours(0, 0, 0, 0));
+    const endOfDay = new Date(now.setHours(23, 59, 59, 999));
+
+    switch (preset) {
+      case 'Hôm nay':
+        return { from: startOfDay, to: endOfDay };
+      case 'Hôm qua':
+        const yesterday = new Date(startOfDay);
+        yesterday.setDate(yesterday.getDate() - 1);
+        return { from: yesterday, to: new Date(yesterday.setHours(23, 59, 59, 999)) };
+      case 'Tuần này':
+        const startOfWeek = new Date(startOfDay);
+        startOfWeek.setDate(startOfDay.getDate() - startOfDay.getDay());
+        return { from: startOfWeek, to: endOfDay };
+      case 'Tuần trước':
+        const startOfLastWeek = new Date(startOfDay);
+        startOfLastWeek.setDate(startOfDay.getDate() - startOfDay.getDay() - 7);
+        const endOfLastWeek = new Date(startOfLastWeek);
+        endOfLastWeek.setDate(startOfLastWeek.getDate() + 6);
+        return { from: startOfLastWeek, to: new Date(endOfLastWeek.setHours(23, 59, 59, 999)) };
+      case '7 ngày qua':
+        const sevenDaysAgo = new Date(startOfDay);
+        sevenDaysAgo.setDate(startOfDay.getDate() - 7);
+        return { from: sevenDaysAgo, to: endOfDay };
+      case 'Tháng này':
+        const startOfMonth = new Date(startOfDay.getFullYear(), startOfDay.getMonth(), 1);
+        return { from: startOfMonth, to: endOfDay };
+      case 'Tháng trước':
+        const startOfLastMonth = new Date(startOfDay.getFullYear(), startOfDay.getMonth() - 1, 1);
+        const endOfLastMonth = new Date(startOfDay.getFullYear(), startOfDay.getMonth(), 0);
+        return { from: startOfLastMonth, to: new Date(endOfLastMonth.setHours(23, 59, 59, 999)) };
+      case '30 ngày qua':
+        const thirtyDaysAgo = new Date(startOfDay);
+        thirtyDaysAgo.setDate(startOfDay.getDate() - 30);
+        return { from: thirtyDaysAgo, to: endOfDay };
+      case 'Quý này':
+        const startOfQuarter = new Date(startOfDay.getFullYear(), Math.floor(startOfDay.getMonth() / 3) * 3, 1);
+        return { from: startOfQuarter, to: endOfDay };
+      case 'Quý Trước':
+        const startOfLastQuarter = new Date(startOfDay.getFullYear(), Math.floor(startOfDay.getMonth() / 3) * 3 - 3, 1);
+        const endOfLastQuarter = new Date(startOfDay.getFullYear(), Math.floor(startOfDay.getMonth() / 3) * 3, 0);
+        return { from: startOfLastQuarter, to: new Date(endOfLastQuarter.setHours(23, 59, 59, 999)) };
+      case 'Năm nay':
+        const startOfYear = new Date(startOfDay.getFullYear(), 0, 1);
+        return { from: startOfYear, to: endOfDay };
+      case 'Năm trước':
+        const startOfLastYear = new Date(startOfDay.getFullYear() - 1, 0, 1);
+        const endOfLastYear = new Date(startOfDay.getFullYear() - 1, 11, 31);
+        return { from: startOfLastYear, to: new Date(endOfLastYear.setHours(23, 59, 59, 999)) };
+      default:
+        return undefined;
+    }
+  };
+
+  const handleFilter = async () => {
+    if (!branchId) {
+      console.error('Branch ID is not available');
+      return;
+    }
+
+    try {
+      const filters: {
+        dateRange?: { from: Date; to: Date };
+      } = {};
+
+      if (selectedCreatedTime === 'Lựa chọn khác' && createdFromDate && createdToDate) {
+        filters.dateRange = {
+          from: createdFromDate,
+          to: createdToDate,
+        };
+      } else if (selectedCreatedTime === 'Toàn thời gian') {
+        const dateRange = getDateRangeFromPreset(selectedPresetTime);
+        if (dateRange) {
+          filters.dateRange = dateRange;
+        }
+      }
+
+      const orders = await SupplierService.filterOrder(branchId, filters);
+      onFilter(orders);
+      onClose();
+    } catch (error) {
+      console.error('Error filtering orders:', error);
+    }
+  };
+
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
-        keyboardVerticalOffset={Platform.OS === 'android' ? 45 : 30} 
+        keyboardVerticalOffset={Platform.OS === 'android' ? 45 : 30}
       >
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
           <Block className="flex-1 justify-end bg-black/50 bg-opacity-50">
             <Block className="relative h-[80%] rounded-t-2xl bg-white p-4">
-              {/* Nút đóng */}
               <TouchableOpacity onPress={onClose} className="absolute right-4 top-4 z-10">
                 <AntDesign name="closecircle" size={24} color="gray" />
               </TouchableOpacity>
 
               <Text className="mb-4 text-xl font-bold">Phiếu xuất huỷ</Text>
 
-              {/* Thời gian */}
               <Block className="mb-6 mt-3">
                 <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
                   Thời gian tạo
@@ -179,56 +267,7 @@ const FilterModal = ({ visible, onClose }: Props) => {
                 )}
               </Block>
 
-              {/* Trạng thái */}
-              <Block className="mb-4 mt-3">
-                <Text type="bold16" className="mb-2 font-medium">
-                  Trạng thái
-                </Text>
-                <Block className="flex-row flex-wrap gap-2">
-                  {['Phiếu tạm', 'Hoàn thành', 'Đã hủy'].map((status, index) => {
-                    const isSelected = selectedStatuses.includes(status);
-                    return (
-                      <TouchableOpacity
-                        key={index}
-                        onPress={() => {
-                          setSelectedStatuses((prev) =>
-                            prev.includes(status) ? prev.filter((s) => s !== status) : [...prev, status]
-                          );
-                        }}
-                        className={`rounded border px-3 py-2 ${
-                          isSelected ? 'border-green-500 bg-green-500' : 'border-slate-400 bg-white'
-                        }`}>
-                        <Text type="medium14" className={`${isSelected ? 'text-white' : 'text-black'}`}>
-                          {status}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </Block>
-              </Block>
-
-              {/* Người tạo */}
-              <Block className="mb-4 mt-3">
-                <Text type="bold14" className="mb-2 font-medium">
-                  Người tạo
-                </Text>
-                <TextInput
-                  placeholder="Chọn người tạo"
-                  className="rounded border border-gray-300 px-3 py-2"
-                />
-              </Block>
-
-              <Block className="mb-4 mt-3">
-                <Text type="bold14" className="mb-2 font-medium">
-                  Người xuất huỷ
-                </Text>
-                <TextInput
-                  placeholder="Người xuất huỷ"
-                  className="rounded border border-gray-300 px-3 py-2"
-                />
-              </Block>
-              {/* Nút hoàn tất */}
-              <TouchableOpacity onPress={onClose} className="mt-2 rounded-xl bg-green-500 py-3">
+              <TouchableOpacity onPress={handleFilter} className="mt-2 rounded-xl bg-green-500 py-3">
                 <Text type="bold14" className="text-center font-medium text-white">
                   Hoàn tất
                 </Text>
