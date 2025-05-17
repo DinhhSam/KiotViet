@@ -10,6 +10,7 @@ import ImportGoodsHeader from '@screens/main/ImportGoods/components/ImportGoodsH
 import SupplierService from 'firebase/service/supplyService';
 import { getFirestore, collection, doc, getDoc } from '@react-native-firebase/firestore';
 import COLLECTIONS from 'firebase/collectionNames';
+import { useAppSelector } from '@hooks';
 
 // Helper to format currency in VND
 const formatCurrency = (num: number) =>
@@ -75,6 +76,10 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
 };
 
 const ImportGoodsTableScreen = () => {
+  const authState = useAppSelector((state) => state.root?.auth);
+  const user = authState?.user;
+  const branchId = user?.branch;
+
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [starredRows, setStarredRows] = useState<string[]>([]);
   const [importData, setImportData] = useState<any[]>([]);
@@ -88,12 +93,16 @@ const ImportGoodsTableScreen = () => {
     star: 'none',
   });
 
-  // Fetch import orders from Firebase
   useEffect(() => {
     const fetchImportOrders = async () => {
+      if (!branchId) {
+        console.error('Branch ID is not available');
+        setLoading(false);
+        return;
+      }
+
       try {
         setLoading(true);
-        const branchId = 'branch10'; // Thay bằng branchId thực tế
         const orders = await SupplierService.getAllImport(branchId);
 
         const enrichedOrders = await Promise.all(
@@ -127,7 +136,19 @@ const ImportGoodsTableScreen = () => {
     };
 
     fetchImportOrders();
-  }, []);
+  }, [branchId]);
+
+  const handleFilter = (orders: any[]) => {
+    const enrichedOrders = orders.map((order) => ({
+      ...order,
+      date: formatTimestamp(order.createdAt),
+      updatedAt: formatTimestamp(order.updatedAt),
+      supplier: order.supplierName,
+      creator: order.createdBy || 'Unknown',
+      branch: order.branchId,
+    }));
+    setImportData(enrichedOrders);
+  };
 
   const isAllSelected = selectedRows.length === importData.length;
   const isAllStarred = starredRows.length === importData.length;
@@ -151,14 +172,14 @@ const ImportGoodsTableScreen = () => {
   const handleSearch = (code: string) => {
     setSearchCode(code);
     if (!code.trim()) {
-      setImportData(originalImportData); // Trả dữ liệu về trạng thái ban đầu
+      setImportData(originalImportData);
     } else {
       const filtered = originalImportData.filter(
         (order) =>
           order.id?.toLowerCase().includes(code.toLowerCase()) ||
           order.orderCode?.toLowerCase().includes(code.toLowerCase())
       );
-      setImportData(filtered); // Cập nhật dữ liệu lọc
+      setImportData(filtered);
     }
   };
 
@@ -493,41 +514,6 @@ const ImportGoodsTableScreen = () => {
           <InfoRow label="Tổng tiền hàng" value={row.total} />
           <InfoRow label="Tổng cộng" value={row.total} />
         </Block>
-
-        <Block className="flex-row justify-between">
-          <TouchableOpacity
-            onPress={handleSave}
-            className="flex-row items-center rounded bg-green-500 px-4 py-2">
-            <MaterialIcons name="save" size={20} color="white" style={{ marginRight: 8 }} />
-            <Text type="medium14" className="text-sm text-white">
-              Lưu
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handlePrint}
-            className="flex-row items-center rounded bg-gray-500 px-4 py-2">
-            <AntDesign name="printer" size={20} color="white" style={{ marginRight: 8 }} />
-            <Text type="medium14" className="text-sm text-white">
-              In
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handleCopy}
-            className="flex-row items-center rounded bg-green-500 px-4 py-2">
-            <Feather name="copy" size={20} color="white" style={{ marginRight: 8 }} />
-            <Text type="medium14" className="text-sm text-white">
-              Sao chép
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handleCancel}
-            className="flex-row items-center rounded bg-red-500 px-4 py-2">
-            <Feather name="trash-2" size={20} color="white" style={{ marginRight: 8 }} />
-            <Text type="medium14" className="text-sm text-white">
-              Hủy bỏ
-            </Text>
-          </TouchableOpacity>
-        </Block>
       </Block>
     );
   };
@@ -542,7 +528,7 @@ const ImportGoodsTableScreen = () => {
 
   return (
     <Block className="flex-1 bg-white">
-      <ImportGoodsHeader onSearch={handleSearch} />
+      <ImportGoodsHeader onSearch={handleSearch} onFilter={handleFilter} />
       <Table
         columns={columns}
         data={sortedImportData}

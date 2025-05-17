@@ -1,303 +1,551 @@
-import React, { useState } from 'react';
-import { TextInput, TouchableOpacity, ScrollView, Alert } from 'react-native';
-import { AntDesign, Feather } from '@expo/vector-icons';
-import * as DocumentPicker from 'expo-document-picker';
-import * as XLSX from 'xlsx';
-import { Block, Table, Text, Image, Container } from '@components';
-import { useNavigation } from '@react-navigation/native';
-import ProductCreateModal from '../product-create/ProductCreateModal';
-import { back, barcode, eye, printer, magnify, list, plus } from '@config/images';
+import React, { useState, useEffect } from 'react';
+import { Text, TouchableOpacity, Modal, TextInput, ScrollView } from 'react-native';
+import { Timestamp } from '@react-native-firebase/firestore';
+import productService from '../../../../firebase/service/productService';
+import SupplierService from '../../../../firebase/service/supplyService';
+import { useAppSelector } from '@hooks';
+import { HeaderSearch } from './componentsPayment/HeaderSearch';
+import { ProductListModal } from './componentsPayment/ProductListModal';
+import { SelectedProductList } from './componentsPayment/SelectedProductList';
+import { FooterSummary } from './componentsPayment/FooterSummary';
+import { Block } from '@components';
+import { Supplier } from '../../../../firebase/types/supplier';
+import { ImportOrderItem, ImportOrderStatus, ImportOrder } from '../../../../firebase/types/import-order';
+import { Discount, DiscountType } from 'firebase/types/receipt';
 
-const formatCurrentDateTime = () => {
-  const now = new Date();
-  const day = String(now.getDate()).padStart(2, '0');
-  const month = String(now.getMonth() + 1).padStart(2, '0'); // Tháng bắt đầu từ 0
-  const year = now.getFullYear();
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  return `${day}/${month}/${year} ${hours}:${minutes}`;
-};
+interface Product {
+  id: string;
+  name: string;
+  price: number; // Giá nhập
+  image: string;
+  quantity?: number;
+  total?: number;
+  notes?: string;
+  discount?: Discount;
+}
 
-const CreateReceiptFullScreen = () => {
-  const navigation = useNavigation(); // Khởi tạo useNavigation hook
-  const [excelData, setExcelData] = useState<any[]>([]);
-  const [isFileSelected, setIsFileSelected] = useState(false);
-  const [barcodeActive, setBarcodeActive] = useState(false);
-  const [searchText, setSearchText] = useState('');
-  const [showCreateModal, setShowCreateModal] = useState(false); // State cho modal tạo sản phẩm
+export const CreateImportOrder = () => {
+  const [selectedProducts, setSelectedProducts] = useState<Product[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [supplierSearchQuery, setSupplierSearchQuery] = useState('');
+  const [productsModalVisible, setProductsModalVisible] = useState(false);
+  const [suppliersModalVisible, setSuppliersModalVisible] = useState(false);
+  const [createSupplierModalVisible, setCreateSupplierModalVisible] = useState(false);
+  const [confirmModalVisible, setConfirmModalVisible] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
+  const [newSupplier, setNewSupplier] = useState({
+    name: '',
+    phone: '',
+    email: '',
+    address: '',
+    note: '',
+  });
+  const [discount, setDiscount] = useState(0);
+  const [noted, setNoted] = useState('');
+  const [paidByCash, setPaidByCash] = useState(0);
+  const [paidByBank, setPaidByBank] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleBarcodePress = () => {
-    setBarcodeActive(!barcodeActive);
-    console.log('Barcode pressed');
-  };
+  const authState = useAppSelector((state) => state.root?.auth);
+  const user = authState?.user;
+  const branchId = user?.branch;
 
-  const handlePickFile = async () => {
+  const fetchProducts = async () => {
+    if (!branchId) {
+      setError('Không tìm thấy chi nhánh. Vui lòng đăng nhập lại.');
+      setLoading(false);
+      return;
+    }
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: [
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          'application/vnd.ms-excel',
-        ],
-        copyToCacheDirectory: true,
-      });
-
-      if (result.canceled) {
-        console.log('User cancelled the picker');
-        return;
+      const productsData = await productService.getAllProducts(branchId);
+      const mappedProducts: Product[] = productsData.map((item: any) => ({
+        id: item.id,
+        name: item.name,
+        price: item.importPrice || item.sellingPrice || 0,
+        image: item.imgs && item.imgs.length > 0 ? item.imgs[0] : '',
+      }));
+      setProducts(mappedProducts);
+      setLoading(false);
+      if (mappedProducts.length === 0) {
+        setError('Không tìm thấy sản phẩm nào cho chi nhánh này.');
       }
-
-      const { uri } = result.assets[0];
-
-      const response = await fetch(uri);
-      const arrayBuffer = await response.arrayBuffer();
-      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
-      const sheetName = workbook.SheetNames[0];
-      const worksheet = workbook.Sheets[sheetName];
-      const jsonData = XLSX.utils.sheet_to_json(worksheet);
-
-      setExcelData(jsonData);
-      setIsFileSelected(true);
-      Alert.alert('Thành công', 'Đã tải dữ liệu từ file Excel.');
-    } catch (err: any) {
-      console.error('Error picking file:', err);
-      Alert.alert('Lỗi', 'Không thể đọc file Excel: ' + err.message);
+    } catch (err) {
+      setError('Không thể tải danh sách sản phẩm: ' + (err as Error).message);
+      setLoading(false);
     }
   };
 
-  const columns = [
-    {
-      key: 'index',
-      title: 'STT',
-      render: (_: any, _row: any, index: number) => <Text type={'regular12'}>{index + 1}</Text>,
-    },
-    {
-      key: 'code',
-      title: 'Mã hàng',
-      render: (val: any) => <Text type={'regular12'}>{val || '---'}</Text>,
-    },
-    {
-      key: 'name',
-      title: 'Tên hàng',
-      render: (val: any) => <Text type={'regular12'}>{val || '---'}</Text>,
-    },
-    {
-      key: 'quantity',
-      title: 'Số lượng',
-      render: (val: any) => <Text type={'regular12'}>{val || 0}</Text>,
-    },
-  ];
+  const fetchSuppliers = async () => {
+    if (!branchId) {
+      setError('Không tìm thấy chi nhánh. Vui lòng đăng nhập lại.');
+      return;
+    }
+    try {
+      const supplierData = await SupplierService.getAllSuppliers(branchId);
+      setSuppliers(supplierData || []);
+      if (supplierData.length === 0) {
+        setError('Không tìm thấy nhà cung cấp nào cho chi nhánh này.');
+      }
+    } catch (err) {
+      setError('Không thể tải danh sách nhà cung cấp: ' + (err as Error).message);
+    }
+  };
+
+  useEffect(() => {
+    fetchProducts();
+    fetchSuppliers();
+  }, [branchId]);
+
+  const totalQuantity = selectedProducts.reduce((sum, product) => sum + (product.quantity || 1), 0);
+  const totalAmount = selectedProducts.reduce((sum, product) => {
+    const productTotal = (product.quantity || 1) * (product.price || 0);
+    const discountValue = product.discount?.type === DiscountType.PERCENTAGE
+      ? (product.discount.value / 100) * productTotal
+      : product.discount?.value || 0;
+    return sum + (productTotal - discountValue);
+  }, 0);
+  const amountDue = totalAmount - discount;
+  const debt = amountDue - (paidByCash + paidByBank);
+
+  const addProduct = (product: Product) => {
+    const existingProduct = selectedProducts.find((item) => item.id === product.id);
+    if (existingProduct) {
+      setSelectedProducts((prevProducts) =>
+        prevProducts.map((item) =>
+          item.id === product.id
+            ? {
+                ...item,
+                quantity: (item.quantity || 1) + 1,
+                total:
+                  ((item.quantity || 1) + 1) * item.price -
+                  (item.discount?.type === DiscountType.PERCENTAGE
+                    ? ((item.discount.value || 0) / 100) * ((item.quantity || 1) + 1) * item.price
+                    : item.discount?.value || 0),
+              }
+            : item
+        )
+      );
+    } else {
+      setSelectedProducts((prevProducts) => [
+        ...prevProducts,
+        { ...product, quantity: 1, total: product.price, notes: '', discount: { type: DiscountType.VND, value: 0 } },
+      ]);
+    }
+  };
+
+  const selectSupplier = (supplier: Supplier) => {
+    setSelectedSupplier(supplier);
+    setSuppliersModalVisible(false);
+  };
+
+  const createNewSupplier = async () => {
+    if (!newSupplier.name) {
+      setError('Tên nhà cung cấp không được để trống.');
+      return;
+    }
+    try {
+      const supplier: Supplier = {
+        branch: branchId!,
+        name: newSupplier.name,
+        phone: newSupplier.phone,
+        email: newSupplier.email,
+        address: { street: newSupplier.address },
+        note: newSupplier.note,
+        createdBy: user?.fullName || 'Unknown',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        updatedBy: user?.fullName || 'Unknown',
+      };
+      const supplierId = await SupplierService.createSupplier(supplier);
+      setSuppliers((prev) => [...prev, { ...supplier, id: supplierId }]);
+      setSelectedSupplier({ ...supplier, id: supplierId });
+      setCreateSupplierModalVisible(false);
+      setNewSupplier({ name: '', phone: '', email: '', address: '', note: '' });
+      setError(null);
+    } catch (err) {
+      setError('Không thể tạo nhà cung cấp: ' + (err as Error).message);
+    }
+  };
+
+  const increaseQuantity = (id: string) => {
+    setSelectedProducts((prevProducts) =>
+      prevProducts.map((product) =>
+        product.id === id
+          ? {
+              ...product,
+              quantity: (product.quantity || 1) + 1,
+              total:
+                ((product.quantity || 1) + 1) * product.price -
+                (product.discount?.type === DiscountType.PERCENTAGE
+                  ? ((product.discount.value || 0) / 100) * ((product.quantity || 1) + 1) * product.price
+                  : item.discount?.value || 0),
+            }
+          : product
+      )
+    );
+  };
+
+  const decreaseQuantity = (id: string) => {
+    setSelectedProducts((prevProducts) =>
+      prevProducts.map((product) =>
+        product.id === id && (product.quantity || 1) > 1
+          ? {
+              ...product,
+              quantity: (product.quantity || 1) - 1,
+              total:
+                ((product.quantity || 1) - 1) * product.price -
+                (product.discount?.type === DiscountType.PERCENTAGE
+                  ? ((product.discount.value || 0) / 100) * ((product.quantity || 1) - 1) * product.price
+                  : product.discount?.value || 0),
+            }
+          : product
+      )
+    );
+  };
+
+  const removeProduct = (id: string) => {
+    setSelectedProducts((prevProducts) => prevProducts.filter((product) => product.id !== id));
+  };
+
+  const updateNotes = (id: string, notes: string) => {
+    setSelectedProducts((prevProducts) =>
+      prevProducts.map((product) =>
+        product.id === id ? { ...product, notes } : product
+      )
+    );
+  };
+
+  const updateDiscount = (id: string, discount: Discount) => {
+    setSelectedProducts((prevProducts) =>
+      prevProducts.map((product) =>
+        product.id === id
+          ? {
+              ...product,
+              discount: {
+                ...discount,
+                value: Math.max(0, discount.type === DiscountType.PERCENTAGE ? Math.min(discount.value, 100) : discount.value),
+              },
+              total:
+                (product.quantity || 1) * product.price -
+                (discount.type === DiscountType.PERCENTAGE
+                  ? (Math.min(discount.value, 100) / 100) * (product.quantity || 1) * product.price
+                  : discount.value),
+            }
+          : product
+      )
+    );
+  };
+
+  const handleConfirm = () => {
+    if (!branchId) {
+      setError('Không tìm thấy chi nhánh. Vui lòng đăng nhập lại.');
+      return;
+    }
+    if (!user?.id || !user?.fullName) {
+      setError('Thông tin người dùng không hợp lệ. Vui lòng đăng nhập lại.');
+      return;
+    }
+    if (selectedProducts.length === 0) {
+      setError('Vui lòng chọn ít nhất một sản phẩm.');
+      return;
+    }
+    if (!selectedSupplier) {
+      setError('Vui lòng chọn một nhà cung cấp.');
+      return;
+    }
+    if (amountDue < 0) {
+      setError('Tổng tiền nhập hàng không hợp lệ.');
+      return;
+    }
+    setConfirmModalVisible(true);
+  };
+
+  const confirmImportOrder = async () => {
+    try {
+      const items: ImportOrderItem[] = selectedProducts.map((product) => {
+        const productTotal = (product.quantity || 1) * (product.price || 0);
+        return {
+          productId: product.id,
+          productName: product.name,
+          quantity: product.quantity || 1,
+          unitPrice: product.price,
+          totalPrice: productTotal,
+        };
+      });
+  
+      const importOrder: ImportOrder = {
+        branchId: branchId!,
+        items,
+        supplierId: selectedSupplier!.id,
+        supplierName: selectedSupplier!.name,
+        totalQuantity,
+        totalAmount,
+        amountToPay: amountDue,
+        paidByCash,
+        paidByBank,
+        debt: debt > 0 ? debt : 0, // Thêm trường debt
+        discount: 0, // Thêm trường discount, mặc định là 0
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: user!.fullName,
+        updatedBy: user!.fullName,
+        status: ImportOrderStatus.IMPORTED,
+      };
+  
+      const orderId = await SupplierService.importOrder(importOrder);
+      alert('Tạo phiếu nhập hàng thành công! Mã phiếu: ' + orderId);
+      setSelectedProducts([]);
+      setSelectedSupplier(null);
+      setPaidByCash(0);
+      setPaidByBank(0);
+      setSupplierSearchQuery('');
+      setConfirmModalVisible(false);
+    } catch (err) {
+      setError('Lỗi khi tạo phiếu nhập hàng: ' + (err as Error).message);
+      setConfirmModalVisible(false);
+    }
+  };
+
+  const openProductsModal = () => {
+    setProductsModalVisible(true);
+  };
+
+  const openSuppliersModal = () => {
+    setSuppliersModalVisible(true);
+  };
+
+  const filteredSuppliers = suppliers.filter((supplier) =>
+    supplier.name.toLowerCase().includes(supplierSearchQuery.toLowerCase())
+  );
+
+  useEffect(() => {
+    if (supplierSearchQuery && filteredSuppliers.length > 0) {
+      setSuppliersModalVisible(true);
+    }
+  }, [supplierSearchQuery, filteredSuppliers]);
+
+  if (loading) {
+    return (
+      <Block className="flex-1 items-center justify-center bg-gray-50 p-6">
+        <Text type="bold16" className="text-gray-700">Đang tải...</Text>
+      </Block>
+    );
+  }
+
+  if (error) {
+    return (
+      <Block className="flex-1 items-center justify-center bg-gray-50 p-6">
+        <Text type="bold16" className="text-red-500">{error}</Text>
+        <TouchableOpacity
+          onPress={() => {
+            setLoading(true);
+            setError(null);
+            fetchProducts();
+            fetchSuppliers();
+          }}
+          className="mt-4 rounded-lg bg-blue-600 px-6 py-3 shadow-md"
+        >
+          <Text type="bold14" className="text-white">Thử lại</Text>
+        </TouchableOpacity>
+      </Block>
+    );
+  }
 
   return (
-    <Container>
-      <Block className="flex-1 bg-gray-100">
-        <Block className="z-10 border-b border-gray-300 bg-white p-4">
-          <Block className="flex-row items-center justify-between">
-            <Block className="flex-row items-center">
-              <TouchableOpacity onPress={() => navigation.goBack()}>
-                <Image source={back} className="h-6 w-6" />
-              </TouchableOpacity>
-              <Text type="semiBold20" className="ml-3 text-2xl">
-                Nhập hàng
-              </Text>
-            </Block>
-
-            {/* Icon công cụ bên phải */}
-            <Block className="flex-row">
+    <Block className="flex-1 bg-gray-50 p-4">
+      <HeaderSearch
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        onOpenProductsModal={openProductsModal}
+        customerSearchQuery={supplierSearchQuery}
+        setCustomerSearchQuery={setSupplierSearchQuery}
+        onOpenCustomersModal={openSuppliersModal}
+      />
+      <ProductListModal
+        visible={productsModalVisible}
+        onClose={() => setProductsModalVisible(false)}
+        onSelectProduct={addProduct}
+        products={products}
+      />
+      <Modal visible={suppliersModalVisible} animationType="slide">
+        <Block className="flex-1 p-4 bg-gray-50">
+          <Text type="bold18" className="text-gray-800 mb-4">Chọn nhà cung cấp</Text>
+          <TextInput
+            placeholder="Tìm nhà cung cấp theo tên..."
+            value={supplierSearchQuery}
+            onChangeText={setSupplierSearchQuery}
+            className="mb-4 rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-800 shadow-sm"
+            placeholderTextColor="#9CA3AF"
+          />
+          <ScrollView>
+            {filteredSuppliers.map((supplier) => (
               <TouchableOpacity
-                onPress={handleBarcodePress} // Nhấn vào để hiển thị ô Số lượng và Đơn vị
-                className={`mr-4 rounded border p-2 ${barcodeActive ? 'border-green-500 bg-green-500' : 'border-gray-300'}`}>
-                <Image source={barcode} className="h-6 w-6" />
+                key={supplier.id}
+                onPress={() => selectSupplier(supplier)}
+                className="p-4 border-b border-gray-200 bg-white rounded-lg mx-2 my-1 shadow-sm"
+              >
+                <Text type="bold16" className="text-gray-800">{supplier.name}</Text>
+                <Text type="regular14" className="text-gray-600">
+                  Số điện thoại: {supplier.phone || 'Không có'}
+                </Text>
               </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => console.log('Printer pressed')}
-                className={`mr-4 rounded border p-2`}>
-                <Image source={printer} className="h-6 w-6" />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => console.log('Eye pressed')}
-                className={`rounded border p-2`}>
-                <Image source={eye} className="h-6 w-6" />
-              </TouchableOpacity>
-            </Block>
-          </Block>
+            ))}
+          </ScrollView>
+          <TouchableOpacity
+            onPress={() => setCreateSupplierModalVisible(true)}
+            className="mt-4 rounded-lg bg-green-600 px-6 py-3 shadow-md"
+          >
+            <Text type="bold16" className="text-white text-center">Tạo nhà cung cấp mới</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setSuppliersModalVisible(false)}
+            className="mt-2 rounded-lg bg-red-600 px-6 py-3 shadow-md"
+          >
+            <Text type="bold16" className="text-white text-center">Đóng</Text>
+          </TouchableOpacity>
         </Block>
-
-        {/* Khối tìm kiếm và barcode */}
-        <Block className="mt-4 bg-white">
-          <Block className="flex-row items-center space-x-3">
-            {/* Ô tìm kiếm */}
-            <Block className="h-[48px] flex-1 flex-row items-center rounded-lg border border-gray-300 bg-white px-3">
-              <Image source={magnify} className="mr-2 h-4 w-4" />
-              <TextInput
-                placeholder="Tìm hàng hóa theo mã hoặc tên (F3)"
-                value={searchText}
-                onChangeText={setSearchText}
-                placeholderTextColor="#999"
-                className="flex-1 px-2 text-[16px] text-gray-900"
-              />
-              <TouchableOpacity className="ml-2 px-3">
-                <Image source={list} className="h-4 w-4" />
-              </TouchableOpacity>
-              <TouchableOpacity className="px-3" onPress={() => setShowCreateModal(true)}>
-                <Image source={plus} className="h-4 w-4" />
-              </TouchableOpacity>
-            </Block>
-
-            {/* Các ô thêm nếu bật barcode */}
-            {barcodeActive && (
-              <>
-                <TextInput
-                  placeholder="Số lượng"
-                  keyboardType="numeric"
-                  className="h-[48px] w-[60px] rounded-lg border border-gray-300 px-2 text-center text-base text-gray-700"
-                />
-                <TouchableOpacity className="h-[48px] justify-center rounded-lg border border-gray-300 px-3">
-                  <Text className="text-base text-gray-700" type={'regular12'}>
-                    Đơn vị ▼
-                  </Text>
-                </TouchableOpacity>
-              </>
-            )}
-          </Block>
+      </Modal>
+      <Modal visible={createSupplierModalVisible} animationType="slide">
+        <Block className="flex-1 p-4 bg-gray-50">
+          <Text type="bold18" className="text-gray-800 mb-4">Tạo nhà cung cấp mới</Text>
+          <TextInput
+            placeholder="Tên nhà cung cấp"
+            value={newSupplier.name}
+            onChangeText={(text) => setNewSupplier({ ...newSupplier, name: text })}
+            className="mb-4 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm"
+            placeholderTextColor="#9CA3AF"
+          />
+          <TextInput
+            placeholder="Số điện thoại"
+            value={newSupplier.phone}
+            onChangeText={(text) => setNewSupplier({ ...newSupplier, phone: text })}
+            className="mb-4 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm"
+            placeholderTextColor="#9CA3AF"
+          />
+          <TextInput
+            placeholder="Email"
+            value={newSupplier.email}
+            onChangeText={(text) => setNewSupplier({ ...newSupplier, email: text })}
+            className="mb-4 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm"
+            placeholderTextColor="#9CA3AF"
+          />
+          <TextInput
+            placeholder="Địa chỉ"
+            value={newSupplier.address}
+            onChangeText={(text) => setNewSupplier({ ...newSupplier, address: text })}
+            className="mb-4 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm"
+            placeholderTextColor="#9CA3AF"
+          />
+          <TextInput
+            placeholder="Ghi chú"
+            value={newSupplier.note}
+            onChangeText={(text) => setNewSupplier({ ...newSupplier, note: text })}
+            className="mb-4 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm"
+            placeholderTextColor="#9CA3AF"
+          />
+          <TouchableOpacity
+            onPress={createNewSupplier}
+            className="rounded-lg bg-blue-600 px-6 py-3 shadow-md"
+          >
+            <Text type="bold16" className="text-white text-center">Tạo</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setCreateSupplierModalVisible(false)}
+            className="mt-2 rounded-lg bg-red-600 px-6 py-3 shadow-md"
+          >
+            <Text type="bold16" className="text-white text-center">Hủy</Text>
+          </TouchableOpacity>
         </Block>
+      </Modal>
+      <Modal visible={confirmModalVisible} animationType="slide">
+  <Block className="flex-1 p-4 bg-gray-50">
+    <Text type="bold20" className="text-gray-800 mb-4">Xác nhận phiếu nhập hàng</Text>
 
-        <ScrollView className="flex- p-3">
-          {/* Hiển thị dữ liệu từ file Excel trong Table hoặc header mặc định */}
-          {excelData.length > 0 ? (
-            <Block className="flex-1">
-              <Table
-                columns={columns}
-                data={excelData}
-                containerClassName="px-2"
-                headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
-                headerCellClassName="text-xs font-bold text-gray-700 px-2"
-                rowClassName="border-b border-gray-200 py-2"
-                cellClassName="text-xs text-gray-800 px-2"
-                itemsPerPage={15}
-              />
-            </Block>
-          ) : isFileSelected ? null : (
-            <Block className="flex-row border-b border-gray-300 bg-blue-100 px-3 py-2">
-              <Text type="bold14" className="w-12 font-semibold text-gray-700">
-                STT
-              </Text>
-              <Text type="bold14" className="flex-1 font-semibold text-gray-700">
-                Mã hàng
-              </Text>
-              <Text type="bold14" className="flex-1 font-semibold text-gray-700">
-                Tên hàng
-              </Text>
-            </Block>
-          )}
+    {/* Khối thanh toán ở đầu */}
+    <Block className="mb-4 bg-white p-4 rounded-lg shadow-sm">
+      <Text type="bold16" className="text-gray-700 mb-2">Thanh toán tiền mặt - chuyển khoản</Text>
+      <TextInput
+        placeholder="Tiền mặt đã trả"
+        value={paidByCash.toString()}
+        onChangeText={(text) => setPaidByCash(parseFloat(text) || 0)}
+        keyboardType="numeric"
+        autoFocus={true}
+        selectTextOnFocus={true}
+        className="mb-2 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm text-gray-800"
+        placeholderTextColor="#9CA3AF"
+      />
+      <TextInput
+        placeholder="Tiền trả qua ngân hàng"
+        value={paidByBank.toString()}
+        onChangeText={(text) => setPaidByBank(parseFloat(text) || 0)}
+        keyboardType="numeric"
+        selectTextOnFocus={true}
+        className="mb-2 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm text-gray-800"
+        placeholderTextColor="#9CA3AF"
+      />
+      <Text type="bold16" className="text-red-600">Còn nợ: {debt > 0 ? debt.toLocaleString() : 0} VND</Text>
+    </Block>
 
-          {/* File Excel Upload - Hiển thị dưới Table nếu chưa chọn file */}
-          {!isFileSelected && (
-            <Block className="items-center justify-center border-b border-gray-200 py-10">
-              <Text type="bold14" className="text-base font-medium text-gray-700">
-                Thêm sản phẩm từ file Excel
-              </Text>
-              <Text type="bold14" className="mt-1 text-gray-500">
-                (Tải về file mẫu:{' '}
-                <Text type="bold14" className="text-blue-500 underline">
-                  Excel file
-                </Text>
-                )
-              </Text>
+    {/* Thông tin nhà cung cấp */}
+    <Block className="mb-4 bg-white p-4 rounded-lg shadow-sm">
+      <Text type="bold16" className="text-gray-700">Nhà cung cấp: {selectedSupplier?.name || 'Chưa chọn'}</Text>
+      <Text type="regular14" className="text-gray-600">Số điện thoại: {selectedSupplier?.phone || 'Không có'}</Text>
+    </Block>
 
-              <TouchableOpacity
-                className="mt-4 flex-row items-center rounded-md bg-green-600 px-6 py-3"
-                onPress={handlePickFile}>
-                <Feather name="upload" size={18} color="white" />
-                <Text type="bold14" className="ml-2 font-semibold text-white">
-                  Chọn file dữ liệu
-                </Text>
-              </TouchableOpacity>
-            </Block>
-          )}
-
-          {/* Thông tin kiểm kho */}
-          <Block className="bg-white px-4 py-5">
-            <Block className="mb-3 flex-row justify-between">
-              <Block className="flex-row items-center">
-                <Feather name="user" size={16} color="gray" />
-                <Text type="bold14" className="ml-2 text-gray-700">
-                  Thanh Trung
-                </Text>
-              </Block>
-              <Block>
-                <Text type="bold14" className="text-gray-500">
-                  {formatCurrentDateTime()}
-                </Text>
-                <Block className="mt-1 h-[1px] w-full bg-gray-300" />
-              </Block>
-            </Block>
-
-            <Block className="mb-3 mt-2 flex-row justify-between">
-              <Text type="bold14" className="text-sm text-gray-500">
-                Mã kiểm kho
-              </Text>
-              <Block>
-                <TextInput placeholder="Mã phiếu tự động" />
-                <Block className="w-200 mt-1 h-[1px] bg-gray-300" />
-              </Block>
-            </Block>
-
-            <Block className="mb-3 flex-row justify-between">
-              <Text type="bold14" className="text-sm text-gray-500">
-                Trạng thái
-              </Text>
-              <Text type="bold14" className="text-gray-700">
-                Phiếu tạm
-              </Text>
-            </Block>
-
-            <Block className="mb-3 flex-row justify-between">
-              <Text type="bold14" className="text-sm text-gray-500">
-                Tổng SL thực tế
-              </Text>
-              <Text type="bold14" className="text-gray-700">
-                0
-              </Text>
-            </Block>
-
-            <Block className="flex-row items-center">
-              <Feather name="edit-2" size={16} color="gray" />
-              <Text type="bold14" className="ml-2 text-sm text-gray-500">
-                Ghi chú
-              </Text>
-            </Block>
-            <Block>
-              <TextInput
-                placeholder="Nhập ghi chú"
-                multiline
-                className="border-b border-blue-200 py-1 text-sm text-gray-800"
-                style={{ padding: 0 }}
-              />
-            </Block>
+    {/* Danh sách sản phẩm */}
+    <Block className="mb-4 bg-white p-4 rounded-lg shadow-sm">
+      <Text type="bold16" className="text-gray-700 mb-2">Danh sách sản phẩm:</Text>
+      <ScrollView style={{ maxHeight: 200 }}>
+        {selectedProducts.map((product, index) => (
+          <Block key={product.id} className="p-3 border-b border-gray-200">
+            <Text type="regular14" className="text-gray-800">
+              {index + 1}. {product.name} - Số lượng: {product.quantity || 1} - Giá: {(product.price || 0).toLocaleString()} VND
+            </Text>
           </Block>
+        ))}
+      </ScrollView>
+    </Block>
 
-          {/* Footer Buttons */}
-          <Block className="flex-row justify-between border-t border-gray-200 bg-white px-4 py-4">
-            <TouchableOpacity className="mr-2 flex-1 items-center rounded-xl bg-blue-600 py-3">
-              <Text type="bold14" className="font-semibold text-white">
-                Lưu tạm
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity className="ml-2 flex-1 items-center rounded-xl bg-green-600 py-3">
-              <Text type="bold14" className="font-semibold text-white">
-                Hoàn thành
-              </Text>
-            </TouchableOpacity>
-          </Block>
-        </ScrollView>
-      </Block>
+    {/* Tổng tiền */}
+    <Block className="mb-4 bg-white p-4 rounded-lg shadow-sm">
+      <Text type="bold16" className="text-gray-700">Tổng số lượng: {totalQuantity}</Text>
+      <Text type="bold16" className="text-gray-700">Tổng tiền hàng: {totalAmount.toLocaleString()} VND</Text>
+      <Text type="bold16" className="text-green-600">Phải trả: {amountDue.toLocaleString()} VND</Text>
+    </Block>
 
-      {/* Modal tạo sản phẩm */}
-      <ProductCreateModal visible={showCreateModal} onClose={() => setShowCreateModal(false)} />
-    </Container>
+    {/* Nút điều khiển */}
+    <Block className="flex-row justify-between">
+      <TouchableOpacity
+        onPress={() => setConfirmModalVisible(false)}
+        className="flex-1 mr-2 rounded-lg bg-red-600 px-6 py-3 shadow-md"
+      >
+        <Text type="bold16" className="text-white text-center">Hủy</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={confirmImportOrder}
+        className="flex-1 ml-2 rounded-lg bg-green-600 px-6 py-3 shadow-md"
+      >
+        <Text type="bold16" className="text-white text-center">Xác nhận</Text>
+      </TouchableOpacity>
+    </Block>
+  </Block>
+</Modal>
+      <SelectedProductList
+        products={selectedProducts}
+        onIncrease={increaseQuantity}
+        onDecrease={decreaseQuantity}
+        onRemove={removeProduct}
+        onUpdateNotes={updateNotes}
+        onUpdateDiscount={updateDiscount}
+      />
+      {selectedProducts.length > 0 && (
+        <FooterSummary totalAmount={totalAmount} onCheckout={handleConfirm} />
+      )}
+    </Block>
   );
 };
 
-export default CreateReceiptFullScreen;
+export default CreateImportOrder;

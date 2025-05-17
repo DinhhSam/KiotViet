@@ -4,10 +4,15 @@ import { Block } from '@components/base/Block';
 import { Image } from '@components/base/Image';
 import { filter, magnify, plus, list } from '@config/images';
 import { useNavigation } from '@react-navigation/native';
-import Filter from './Filter';
+import FilterModal from './Filter'; // Cập nhật import
 import { Text } from '@components';
 
-const ImportGoodsHeader = ({ onSearch }: { onSearch: (code: string) => void }) => {
+type Props = {
+  onSearch: (code: string) => void;
+  onFilter: (orders: any[]) => void; // Thêm prop onFilter
+};
+
+const ImportGoodsHeader = ({ onSearch, onFilter }: Props) => {
   const navigation = useNavigation();
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
   const [searchText, setSearchText] = useState<string>('');
@@ -18,7 +23,7 @@ const ImportGoodsHeader = ({ onSearch }: { onSearch: (code: string) => void }) =
 
   const handleSearchTextChange = (text: string) => {
     setSearchText(text);
-    onSearch(text); // Gọi hàm onSearch để truyền từ khóa tìm kiếm lên ImportGoodsTableScreen
+    onSearch(text);
   };
 
   return (
@@ -34,19 +39,26 @@ const ImportGoodsHeader = ({ onSearch }: { onSearch: (code: string) => void }) =
           placeholderTextColor="#6b7280"
           className="flex-1 text-sm text-gray-800"
           value={searchText}
-          onChangeText={handleSearchTextChange} // Thêm onChangeText để cập nhật từ khóa tìm kiếm
+          onChangeText={handleSearchTextChange}
         />
       </Block>
 
-      <TouchableOpacity className="mr-2 flex-row items-center rounded bg-green-500 px-3 py-2">
-        <Image source={plus} className="tint-white h-5 w-5" />
+      <TouchableOpacity
+        onPress={() => navigation.navigate('ImportGoodsCreate')}
+        className="bg-green-500 px-3 py-2 rounded flex-row items-center mr-2"
+      >
+        <Image source={plus} className="w-5 h-5 tint-white" />
       </TouchableOpacity>
 
       <TouchableOpacity className="flex-row items-center rounded bg-green-500 px-3 py-2">
         <Image source={list} className="tint-white mr-1 h-5 w-5" />
       </TouchableOpacity>
 
-      <Filter visible={isFilterModalVisible} onClose={toggleFilterModal} />
+      <FilterModal
+        visible={isFilterModalVisible}
+        onClose={toggleFilterModal}
+        onFilter={onFilter}
+      />
     </Block>
   );
 };

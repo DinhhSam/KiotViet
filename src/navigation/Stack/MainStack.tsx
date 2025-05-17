@@ -175,7 +175,7 @@ export const MainStack = () => {
 
         <Drawer.Screen
           name={routes.IMPORTGOODS}
-          component={ImportGoodsScreen}
+          component={ImportGoodsStack}
           listeners={({ navigation }) => ({
             focus: () => {
               navigation.navigate(routes.IMPORTGOODS, {
