@@ -303,18 +303,6 @@ class SupplierService {
         throw new Error('Người trả không được để trống');
       }
 
-      // Kiểm tra đơn nhập hàng
-      const importDoc = await firestore()
-        .collection(COLLECTIONS.SUPPLY)
-        .doc(returnData.branchId)
-        .collection(COLLECTIONS.IMPORTS)
-        .doc(returnData.id)
-        .get();
-
-      if (!importDoc.exists) {
-        throw new Error('Không tìm thấy đơn nhập hàng');
-      }
-
       // Kiểm tra và cập nhật tồn kho
       const productUpdates = returnData.items.map(async (item) => {
         const productRef = firestore()
@@ -343,14 +331,16 @@ class SupplierService {
       // Chờ tất cả cập nhật hoàn tất
       await Promise.all(productUpdates);
 
-      // Cập nhật trạng thái đơn nhập hàng
+      // Lưu đơn trả hàng mới vào Firestore
       await firestore()
         .collection(COLLECTIONS.SUPPLY)
         .doc(returnData.branchId)
         .collection(COLLECTIONS.IMPORTS)
         .doc(returnData.id)
-        .update({
+        .set({
+          ...returnData,
           status: ImportOrderStatus.RETURN,
+          createdAt: returnData.createdAt || firestore.FieldValue.serverTimestamp(),
           updatedAt: firestore.FieldValue.serverTimestamp(),
         });
 
@@ -428,34 +418,26 @@ class SupplierService {
           COLLECTIONS.IMPORTS
         ) as FirebaseFirestoreTypes.Query<FirebaseFirestoreTypes.DocumentData>;
 
-      // Lọc theo trạng thái
+      // Lọc theo trạng thái (dùng toán tử `in` đầu tiên và duy nhất)
       if (filters.status && filters.status.length > 0) {
         query = query.where('status', 'in', filters.status);
       }
 
-      // Lọc theo thời gian tạo
+      // Lọc theo thời gian tạo (toán tử phạm vi)
       if (filters.dateRange) {
         query = query.where('createdAt', '>=', filters.dateRange.from);
         query = query.where('createdAt', '<=', filters.dateRange.to);
       }
 
-      // Lọc theo người tạo
-      if (filters.createdBy && filters.createdBy.length > 0) {
-        query = query.where('createdBy', 'in', filters.createdBy);
-      }
-
-      // Lọc theo người trả hàng
-      if (filters.returnBy && filters.returnBy.length > 0) {
-        query = query.where('returnBy', 'in', filters.returnBy);
-      }
-
-      // Lọc theo nhà cung cấp
+      // Lọc theo nhà cung cấp (sử dụng client-side filtering nếu cần nhiều `in`)
       if (filters.supplierIds && filters.supplierIds.length > 0) {
         query = query.where('supplierId', 'in', filters.supplierIds);
       }
 
+      // Thực hiện truy vấn Firestore
       const snapshot = await query.get();
 
+      // Lấy tất cả dữ liệu từ Firestore
       snapshot.forEach((doc) => {
         if (doc.exists) {
           const data = doc.data();
@@ -469,7 +451,24 @@ class SupplierService {
         }
       });
 
-      return orders;
+      // Lọc phía client cho các trường `createdBy` và `returnBy`
+      let filteredOrders = orders;
+
+      // Lọc theo người tạo
+      if (filters.createdBy && filters.createdBy.length > 0) {
+        filteredOrders = filteredOrders.filter((order) =>
+          filters.createdBy.includes(order.createdBy)
+        );
+      }
+
+      // Lọc theo người trả hàng
+      if (filters.returnBy && filters.returnBy.length > 0) {
+        filteredOrders = filteredOrders.filter((order) =>
+          filters.returnBy.includes(order.returnBy)
+        );
+      }
+
+      return filteredOrders;
     } catch (error) {
       console.error('Supplier service - filterOrder:', error);
       throw new Error('Lỗi khi lọc đơn hàng: ' + (error as Error).message);

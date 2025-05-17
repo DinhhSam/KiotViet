@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Block } from '@components/base/Block';
 import { Alert, ScrollView, TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
@@ -31,7 +31,7 @@ const formatTimestamp = (timestamp: any) => {
 const formatCurrency = (num: number) =>
   num.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
 
-export const ReturnImportedGoods = () => {
+export const ReturnImportedGoods = ({ navigation }: { navigation: any }) => {
   const authState = useAppSelector((state) => state.root?.auth);
   const branchId = authState?.user?.branch;
   const [selected, setSelected] = useState<string[]>([]);
@@ -40,26 +40,19 @@ export const ReturnImportedGoods = () => {
     id: 'none',
     orderCode: 'none',
     status: 'none',
-    createdAt: 'none',
     updatedAt: 'none',
+    createdAt: 'none',
     supplierName: 'none',
     total: 'none',
     star: 'none',
   });
   const [originalInventories, setOriginalInventories] = useState<ImportOrder[]>([]);
   const [inventories, setInventories] = useState<ImportOrder[]>([]);
+  const [displayedInventories, setDisplayedInventories] = useState<ImportOrder[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [searchCode, setSearchCode] = useState<string>('');
-  const [filter, setFilter] = useState<{
-    startDate?: Date;
-    endDate?: Date;
-    status?: string[];
-    createdBy?: string[];
-    importedBy?: string[];
-  }>({});
 
-  // State để lưu các giá trị đã chọn trong FilterModal
   const [filterState, setFilterState] = useState<{
     selectedCreatedTime: string;
     selectedPresetTime: string;
@@ -67,7 +60,7 @@ export const ReturnImportedGoods = () => {
     createdToDate: Date | null;
     selectedStatuses: string[];
     createdBy: string;
-    importedBy: string;
+    returnBy: string;
   }>({
     selectedCreatedTime: 'Toàn thời gian',
     selectedPresetTime: 'Toàn thời gian',
@@ -75,10 +68,48 @@ export const ReturnImportedGoods = () => {
     createdToDate: null,
     selectedStatuses: [],
     createdBy: '',
-    importedBy: '',
+    returnBy: '',
   });
 
-  // Fetch return orders from Firebase using getAllReturn
+  const [filter, setFilter] = useState<{
+    startDate?: Date;
+    endDate?: Date;
+    status?: string[];
+    createdBy?: string[];
+    returnBy?: string[];
+  }>({});
+
+  const hasFilters = () => {
+    return (
+      filter.startDate ||
+      filter.endDate ||
+      (filter.status && filter.status.length > 0) ||
+      (filter.createdBy && filter.createdBy.length > 0) ||
+      (filter.returnBy && filter.returnBy.length > 0)
+    );
+  };
+
+  const updateInventories = (newOrder: ImportOrder) => {
+    const formattedOrder = {
+      ...newOrder,
+      createdAt: newOrder.createdAt ? formatTimestamp(newOrder.createdAt) : '--',
+      updatedAt: newOrder.updatedAt ? formatTimestamp(newOrder.updatedAt) : '--',
+      total: newOrder.total ? newOrder.total : 0,
+      totalAmount: newOrder.totalAmount ? newOrder.totalAmount : 0,
+      amountToPay: newOrder.amountToPay ? newOrder.amountToPay : 0,
+      paidByCash: newOrder.paidByCash ? newOrder.paidByCash : 0,
+      paidByBank: newOrder.paidByBank ? newOrder.paidByBank : 0,
+      discount: newOrder.discount ? newOrder.discount : 0,
+      debt: newOrder.debt ? newOrder.debt : 0,
+      totalQuantity: newOrder.totalQuantity ? newOrder.totalQuantity : 0,
+      totalItems: newOrder.totalItems ? newOrder.totalItems : 0,
+    };
+
+    setOriginalInventories((prev) => [formattedOrder, ...prev]);
+    setInventories((prev) => [formattedOrder, ...prev]);
+    setDisplayedInventories((prev) => [formattedOrder, ...prev]);
+  };
+
   useEffect(() => {
     const fetchReturnOrders = async () => {
       if (!branchId) {
@@ -89,42 +120,33 @@ export const ReturnImportedGoods = () => {
 
       setLoading(true);
       try {
-        // Lấy toàn bộ danh sách đơn trả hàng
-        const returnOrders = await SupplierService.getAllReturn(branchId);
+        let returnOrders: ImportOrder[] = [];
+        if (hasFilters()) {
+          const filters = {
+            status: filter.status,
+            dateRange:
+              filter.startDate || filter.endDate
+                ? {
+                    from: filter.startDate || new Date(0),
+                    to: filter.endDate || new Date(),
+                  }
+                : undefined,
+            createdBy: filter.createdBy,
+            returnBy: filter.returnBy,
+            supplierIds: undefined,
+          };
+          returnOrders = await SupplierService.filterOrder(branchId, filters);
+        } else {
+          returnOrders = await SupplierService.getAllReturn(branchId);
+        }
+        console.log('trả nhập hàng: ', returnOrders);
+
         let mappedOrders = returnOrders.map((order) => ({
           ...order,
-          createdAt: formatTimestamp(order.createdAt),
-          updatedAt: formatTimestamp(order.updatedAt),
+          createdAt: order.createdAt ? formatTimestamp(order.createdAt) : '--',
+          updatedAt: order.updatedAt ? formatTimestamp(order.updatedAt) : '--',
         }));
 
-        // Áp dụng bộ lọc phía client
-        if (filter.status && filter.status.length > 0) {
-          mappedOrders = mappedOrders.filter((order) => filter.status.includes(order.status || ''));
-        }
-
-        if (filter.startDate || filter.endDate) {
-          mappedOrders = mappedOrders.filter((order) => {
-            if (!order.createdAt) return false;
-            const createdAtDate = new Date(order.createdAt);
-            if (filter.startDate && createdAtDate < filter.startDate) return false;
-            if (filter.endDate && createdAtDate > filter.endDate) return false;
-            return true;
-          });
-        }
-
-        if (filter.createdBy && filter.createdBy.length > 0) {
-          mappedOrders = mappedOrders.filter((order) =>
-            filter.createdBy.includes(order.createdBy || '')
-          );
-        }
-
-        if (filter.importedBy && filter.importedBy.length > 0) {
-          mappedOrders = mappedOrders.filter((order) =>
-            filter.importedBy.includes(order.importedBy || '')
-          );
-        }
-
-        // Nếu không có sản phẩm nào khớp với bộ lọc, hiển thị alert và giữ nguyên dữ liệu
         if (mappedOrders.length === 0) {
           Alert.alert('Thông báo', 'Không tìm thấy sản phẩm nào khớp với bộ lọc.');
           setLoading(false);
@@ -133,6 +155,7 @@ export const ReturnImportedGoods = () => {
 
         setOriginalInventories(mappedOrders);
         setInventories(mappedOrders);
+        setDisplayedInventories(mappedOrders);
       } catch (err) {
         setError('Lỗi khi lấy danh sách đơn trả hàng nhập: ' + (err as Error).message);
         console.error('Lỗi khi lấy đơn trả hàng:', err);
@@ -179,18 +202,17 @@ export const ReturnImportedGoods = () => {
   const handleSearch = (code: string) => {
     setSearchCode(code);
     if (!code.trim()) {
-      setInventories(originalInventories);
+      setDisplayedInventories(inventories);
     } else {
-      const filtered = originalInventories.filter(
+      const filtered = inventories.filter(
         (order) =>
           order.id?.toLowerCase().includes(code.toLowerCase()) ||
           order.orderCode?.toLowerCase().includes(code.toLowerCase())
       );
       if (filtered.length === 0) {
         Alert.alert('Thông báo', 'Không tìm thấy sản phẩm nào khớp với từ khóa tìm kiếm.');
-        return;
       }
-      setInventories(filtered);
+      setDisplayedInventories(filtered);
     }
   };
 
@@ -200,7 +222,7 @@ export const ReturnImportedGoods = () => {
       endDate?: Date;
       status?: string[];
       createdBy?: string[];
-      importedBy?: string[];
+      returnBy?: string[];
     },
     filterState: {
       selectedCreatedTime: string;
@@ -209,17 +231,16 @@ export const ReturnImportedGoods = () => {
       createdToDate: Date | null;
       selectedStatuses: string[];
       createdBy: string;
-      importedBy: string;
+      returnBy: string;
     }
   ) => {
     setFilter(newFilter);
-    setFilterState(filterState); // Lưu trạng thái các trường lọc
+    setFilterState(filterState);
   };
 
   const handleResetFilter = () => {
-    setFilter({}); // Reset bộ lọc về rỗng
-    setSearchCode(''); // Reset từ khóa tìm kiếm
-    // Reset trạng thái các trường lọc
+    setFilter({});
+    setSearchCode('');
     setFilterState({
       selectedCreatedTime: 'Toàn thời gian',
       selectedPresetTime: 'Toàn thời gian',
@@ -227,12 +248,12 @@ export const ReturnImportedGoods = () => {
       createdToDate: null,
       selectedStatuses: [],
       createdBy: '',
-      importedBy: '',
+      returnBy: '',
     });
   };
 
   const sortedInventories = useMemo(() => {
-    let updatedInventories = [...inventories];
+    let updatedInventories = [...displayedInventories];
 
     if (sortState.star === 'favoritesFirst') {
       updatedInventories.sort((a, b) => {
@@ -285,7 +306,7 @@ export const ReturnImportedGoods = () => {
     }
 
     return updatedInventories;
-  }, [sortState, inventories, favorites]);
+  }, [sortState, displayedInventories, favorites]);
 
   const columns = ColumnsReturnIMPGoods({
     inventories: sortedInventories,
@@ -329,6 +350,8 @@ export const ReturnImportedGoods = () => {
         <Text type="bold12" className="mb-3 text-lg font-bold text-gray-800">
           Chi tiết đơn trả hàng nhập
         </Text>
+
+        {/* Phần Thông tin */}
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Thông tin
@@ -362,15 +385,15 @@ export const ReturnImportedGoods = () => {
               Thời gian tạo:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {row.createdAt ? formatTimestamp(row.createdAt) : 'N/A'}
+              {row.createdAt || 'N/A'}
             </Text>
           </Block>
           <Block className="mb-2 flex-row justify-between">
             <Text type="medium14" className="text-sm text-gray-600">
-              Thời gian trả:
+              Thời gian cập nhật:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {row.updatedAt ? formatTimestamp(row.updatedAt) : 'N/A'}
+              {row.updatedAt || 'N/A'}
             </Text>
           </Block>
           <Block className="mb-2 flex-row justify-between">
@@ -383,14 +406,103 @@ export const ReturnImportedGoods = () => {
           </Block>
           <Block className="mb-2 flex-row justify-between">
             <Text type="medium14" className="text-sm text-gray-600">
+              ID nhà cung cấp:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {row.supplierId || 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
               Chi nhánh:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
               {row.branchId || 'N/A'}
             </Text>
           </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Người tạo:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {row.createdBy || 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Người trả:
+            </Text>
+            <Text type="medium14" className="text.sm text-gray-800">
+              {row.returnBy || 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Tổng tiền:
+            </Text>
+            <Text type="medium14" className="text-sm text-gray-800">
+              {row.total ? formatCurrency(row.total) : 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text-sm text-gray-600">
+              Tổng số tiền:
+            </Text>
+            <Text type="medium14" className="text.sm text-gray-800">
+              {row.totalAmount ? formatCurrency(row.totalAmount) : 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text.sm text-gray-600">
+              Số tiền cần trả:
+            </Text>
+            <Text type="medium14" className="text.sm text-gray-800">
+              {row.amountToPay ? formatCurrency(row.amountToPay) : 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text.sm text-gray-600">
+              Thanh toán bằng tiền mặt:
+            </Text>
+            <Text type="medium14" className="text.sm text-gray-800">
+              {row.paidByCash ? formatCurrency(row.paidByCash) : 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text.sm text-gray-600">
+              Thanh toán qua ngân hàng:
+            </Text>
+            <Text type="medium14" className="text.sm text-gray-800">
+              {row.paidByBank ? formatCurrency(row.paidByBank) : 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text.sm text-gray-600">
+              Giảm giá:
+            </Text>
+            <Text type="medium14" className="text.sm text-gray-800">
+              {row.discount ? formatCurrency(row.discount) : 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text.sm text-gray-600">
+              Nợ:
+            </Text>
+            <Text type="medium14" className="text.sm text-gray-800">
+              {row.debt ? formatCurrency(row.debt) : 'N/A'}
+            </Text>
+          </Block>
+          <Block className="mb-2 flex-row justify-between">
+            <Text type="medium14" className="text.sm text-gray-600">
+              Ghi chú:
+            </Text>
+            <Text type="medium14" className="text.sm text-gray-800">
+              {row.note || 'N/A'}
+            </Text>
+          </Block>
         </Block>
 
+        {/* Phần Danh sách sản phẩm */}
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Danh sách sản phẩm
@@ -463,6 +575,7 @@ export const ReturnImportedGoods = () => {
           </ScrollView>
         </Block>
 
+        {/* Phần Tổng kết */}
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Tổng kết
@@ -472,7 +585,8 @@ export const ReturnImportedGoods = () => {
               Tổng số lượng:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {row.items ? row.items.reduce((sum, item) => sum + (item.quantity || 0), 0) : 0}
+              {row.totalQuantity ||
+                (row.items ? row.items.reduce((sum, item) => sum + (item.quantity || 0), 0) : 0)}
             </Text>
           </Block>
           <Block className="mb-2 flex-row justify-between">
@@ -488,11 +602,12 @@ export const ReturnImportedGoods = () => {
               Tổng tiền:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {formatCurrency(row.total || 0)}
+              {row.total ? formatCurrency(row.total) : 'N/A'}
             </Text>
           </Block>
         </Block>
 
+        {/* Phần Nút điều khiển */}
         <Block className="flex-row justify-between">
           <TouchableOpacity
             onPress={handleSave}
@@ -514,7 +629,7 @@ export const ReturnImportedGoods = () => {
             onPress={handleCopy}
             className="flex-row items-center rounded bg-green-500 px-4 py-2">
             <Feather name="copy" size={20} color="white" style={{ marginRight: 8 }} />
-            <Text type="medium14" className="text-sm text-white">
+            <Text type="medium14" className="text.sm text-white">
               Sao chép
             </Text>
           </TouchableOpacity>
@@ -522,7 +637,7 @@ export const ReturnImportedGoods = () => {
             onPress={handleCancel}
             className="flex-row items-center rounded bg-red-500 px-4 py-2">
             <Feather name="trash-2" size={20} color="white" style={{ marginRight: 8 }} />
-            <Text type="medium14" className="text-sm text-white">
+            <Text type="medium14" className="text.sm text-white">
               Hủy bỏ
             </Text>
           </TouchableOpacity>
@@ -556,6 +671,7 @@ export const ReturnImportedGoods = () => {
         onApplyFilter={handleApplyFilter}
         onResetFilter={handleResetFilter}
         initialFilterState={filterState}
+        updateInventories={updateInventories} // Pass updateInventories to Header
       />
       <Table
         columns={columns}

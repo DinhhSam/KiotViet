@@ -23,7 +23,7 @@ type Props = {
       endDate?: Date;
       status?: ImportOrderStatus[];
       createdBy?: string[];
-      importedBy?: string[];
+      returnBy?: string[];
     },
     filterState: {
       selectedCreatedTime: string;
@@ -32,7 +32,7 @@ type Props = {
       createdToDate: Date | null;
       selectedStatuses: string[];
       createdBy: string;
-      importedBy: string;
+      returnBy: string;
     }
   ) => void;
   onResetFilter: () => void;
@@ -43,7 +43,7 @@ type Props = {
     createdToDate: Date | null;
     selectedStatuses: string[];
     createdBy: string;
-    importedBy: string;
+    returnBy: string;
   };
 };
 
@@ -55,8 +55,7 @@ const FilterModal = ({
   initialFilterState,
 }: Props) => {
   const [selectedOption, setSelectedOption] = useState<'this_month' | 'custom'>('this_month');
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [customDate, setCustomDate] = useState(new Date());
+
   const [selectedCreatedTime, setSelectedCreatedTime] = useState(
     initialFilterState.selectedCreatedTime
   );
@@ -74,7 +73,7 @@ const FilterModal = ({
     initialFilterState.selectedStatuses
   );
   const [createdBy, setCreatedBy] = useState<string>(initialFilterState.createdBy);
-  const [importedBy, setImportedBy] = useState<string>(initialFilterState.importedBy);
+  const [returnBy, setReturnBy] = useState<string>(initialFilterState.returnBy);
 
   // Đồng bộ state khi modal được mở
   useEffect(() => {
@@ -85,7 +84,7 @@ const FilterModal = ({
       setCreatedToDate(initialFilterState.createdToDate);
       setSelectedStatuses(initialFilterState.selectedStatuses);
       setCreatedBy(initialFilterState.createdBy);
-      setImportedBy(initialFilterState.importedBy);
+      setReturnBy(initialFilterState.returnBy);
     }
   }, [visible, initialFilterState]);
 
@@ -191,10 +190,12 @@ const FilterModal = ({
     let filter: {
       startDate?: Date;
       endDate?: Date;
-      status?: ImportOrderStatus[];
+      status: ImportOrderStatus[];
       createdBy?: string[];
-      importedBy?: string[];
-    } = {};
+      returnBy?: string[];
+    } = {
+      status: [ImportOrderStatus.RETURN], // Đặt mặc định trạng thái là RETURN
+    };
 
     // Xử lý thời gian
     if (selectedCreatedTime === 'Toàn thời gian' && selectedPresetTime !== 'Toàn thời gian') {
@@ -206,19 +207,14 @@ const FilterModal = ({
       if (createdToDate) filter.endDate = createdToDate;
     }
 
-    // Xử lý trạng thái
-    if (selectedStatuses.length > 0) {
-      filter.status = selectedStatuses as ImportOrderStatus[];
-    }
-
     // Xử lý người tạo
     if (createdBy.trim()) {
       filter.createdBy = [createdBy];
     }
 
-    // Xử lý người xuất hủy
-    if (importedBy.trim()) {
-      filter.importedBy = [importedBy];
+    // Xử lý người trả
+    if (returnBy.trim()) {
+      filter.returnBy = [returnBy];
     }
 
     // Truyền cả filter và trạng thái các trường lọc
@@ -229,7 +225,7 @@ const FilterModal = ({
       createdToDate,
       selectedStatuses,
       createdBy,
-      importedBy,
+      returnBy,
     });
     onClose();
   };
@@ -244,7 +240,7 @@ const FilterModal = ({
     setCreatedToDate(null);
     setSelectedStatuses([]);
     setCreatedBy('');
-    setImportedBy('');
+    setReturnBy('');
 
     // Gọi callback để reset danh sách
     onResetFilter();
@@ -258,13 +254,13 @@ const FilterModal = ({
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
           className="flex-1 justify-end">
-          <Block className="relative h-[80%] rounded-t-2xl bg-white p-4">
+          <Block className="relative h-[70%] rounded-t-2xl bg-white p-4">
             {/* Nút đóng */}
             <Pressable onPress={onClose} className="absolute right-4 top-4 z-10">
               <AntDesign name="closecircle" size={24} color="gray" />
             </Pressable>
 
-            <Text className="mb-4 text-xl font-bold">Phiếu xuất huỷ</Text>
+            <Text className="mb-4 text-xl font-bold">Trả nhập hàng</Text>
 
             <ScrollView showsVerticalScrollIndicator={false}>
               {/* Thời gian */}
@@ -394,38 +390,6 @@ const FilterModal = ({
                 )}
               </Block>
 
-              {/* Trạng thái */}
-              <Block className="mb-4 mt-3">
-                <Text type="bold16" className="mb-2 font-medium">
-                  Trạng thái
-                </Text>
-                <Block className="flex-row flex-wrap gap-2">
-                  {['Phiếu tạm', 'Hoàn thành', 'Đã hủy'].map((status, index) => {
-                    const isSelected = selectedStatuses.includes(status);
-                    return (
-                      <Pressable
-                        key={index}
-                        onPress={() => {
-                          setSelectedStatuses((prev) =>
-                            prev.includes(status)
-                              ? prev.filter((s) => s !== status)
-                              : [...prev, status]
-                          );
-                        }}
-                        className={`rounded border px-3 py-2 ${
-                          isSelected ? 'border-green-500 bg-green-500' : 'border-slate-400 bg-white'
-                        }`}>
-                        <Text
-                          type="medium14"
-                          className={`${isSelected ? 'text-white' : 'text-black'}`}>
-                          {status}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </Block>
-              </Block>
-
               {/* Người tạo */}
               <Block className="mb-4 mt-3">
                 <Text type="bold14" className="mb-2 font-medium">
@@ -439,16 +403,16 @@ const FilterModal = ({
                 />
               </Block>
 
-              {/* Người xuất huỷ */}
+              {/* Người trả */}
               <Block className="mb-4 mt-3">
                 <Text type="bold14" className="mb-2 font-medium">
-                  Người xuất huỷ
+                  Người trả
                 </Text>
                 <TextInput
                   placeholder="Người xuất huỷ"
                   className="rounded border border-gray-300 px-3 py-2"
-                  value={importedBy}
-                  onChangeText={setImportedBy}
+                  value={returnBy}
+                  onChangeText={setReturnBy}
                 />
               </Block>
 

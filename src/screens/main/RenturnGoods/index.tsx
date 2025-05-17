@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Block } from '@components/base/Block';
-import { TouchableOpacity } from 'react-native';
+import { Alert, ScrollView, TouchableOpacity, Modal, TextInput } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Feather from '@expo/vector-icons/Feather';
@@ -11,7 +11,7 @@ import ReceiptService from 'firebase/service/receiptService';
 import { useAppSelector } from '@hooks';
 import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
 
-// Component InfoRow (đã sửa lỗi Timestamp trước đó)
+// Component InfoRow
 const InfoRow = ({ label, value }: { label: string; value: any }) => {
   const formatValue = (val: any) => {
     if (val === null || val === undefined) return '--';
@@ -30,14 +30,76 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
   };
 
   return (
-    <Block className="flex-row justify-between">
-      <Text type="bold12" className="text-sm text-gray-600">
+    <Block className="mb-2 flex-row justify-between">
+      <Text type="medium14" className="text-sm text-gray-600">
         {label}:
       </Text>
-      <Text type="bold12" className="text-sm text-gray-800">
+      <Text type="medium14" className="text-sm text-gray-800">
         {formatValue(value)}
       </Text>
     </Block>
+  );
+};
+
+// Component EditModal để chỉnh sửa đơn trả hàng
+const EditModal = ({
+  visible,
+  onClose,
+  receipt,
+  onSave,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  receipt: Receipt | null;
+  onSave: (updatedReceipt: Partial<Receipt>) => void;
+}) => {
+  const [noted, setNoted] = useState<string>(receipt?.noted || '');
+
+  const handleSave = () => {
+    if (receipt) {
+      onSave({
+        ...receipt,
+        noted,
+      });
+    }
+    onClose();
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent>
+      <Block className="flex-1 justify-center bg-black/50">
+        <Block className="m-4 rounded-lg bg-white p-4">
+          <Text type="bold12" className="mb-4 text-lg font-bold text-gray-800">
+            Chỉnh sửa hóa đơn trả hàng
+          </Text>
+          <Block className="mb-4">
+            <Text type="medium14" className="mb-2 text-sm text-gray-600">
+              Ghi chú:
+            </Text>
+            <TextInput
+              placeholder="Nhập ghi chú"
+              className="rounded border border-gray-300 px-3 py-2"
+              value={noted}
+              onChangeText={setNoted}
+            />
+          </Block>
+          <Block className="flex-row justify-between">
+            <TouchableOpacity onPress={onClose} className="mr-2 flex-1 rounded bg-gray-500 py-2">
+              <Text type="medium14" className="text-center text-white">
+                Hủy
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleSave}
+              className="ml-2 flex-1 rounded bg-green-500 py-2">
+              <Text type="medium14" className="text-center text-white">
+                Lưu
+              </Text>
+            </TouchableOpacity>
+          </Block>
+        </Block>
+      </Block>
+    </Modal>
   );
 };
 
@@ -60,42 +122,44 @@ export const ReturnGoods = () => {
   const [error, setError] = useState<string | null>(null);
   const [searchCode, setSearchCode] = useState<string>('');
 
+  // State cho modal chỉnh sửa
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [editingReceipt, setEditingReceipt] = useState<Receipt | null>(null);
+
+  // Hàm lấy dữ liệu từ Firestore
+  const fetchReturnReceipts = async () => {
+    if (!branchId) {
+      setError('Không tìm thấy branchId trong thông tin người dùng');
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const data = await ReceiptService.getAllReturnReceipt(branchId);
+      console.log('tra hang', data);
+      const mappedReceipts = data.map((receipt) => ({
+        ...receipt,
+        createdAt:
+          receipt.createdAt && 'seconds' in receipt.createdAt && 'nanoseconds' in receipt.createdAt
+            ? new Date(receipt.createdAt.seconds * 1000)
+            : new Date(),
+        updatedAt:
+          receipt.updatedAt && 'seconds' in receipt.updatedAt && 'nanoseconds' in receipt.updatedAt
+            ? new Date(receipt.updatedAt.seconds * 1000)
+            : new Date(),
+      }));
+      setOriginalReceipts(mappedReceipts);
+      setReceipts(mappedReceipts);
+    } catch (err) {
+      setError('Lỗi khi lấy dữ liệu hóa đơn đã trả: ' + (err as Error).message);
+      console.error('Lỗi khi lấy hóa đơn:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchReturnReceipts = async () => {
-      if (!branchId) {
-        setError('Không tìm thấy branchId trong thông tin người dùng');
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      try {
-        const data = await ReceiptService.getAllReturnReceipt(branchId);
-        const mappedReceipts = data.map((receipt) => ({
-          ...receipt,
-          createdAt:
-            receipt.createdAt &&
-            'seconds' in receipt.createdAt &&
-            'nanoseconds' in receipt.createdAt
-              ? new Date(receipt.createdAt.seconds * 1000).toLocaleString()
-              : new Date().toLocaleString(),
-          returnedAt:
-            receipt.returnedAt &&
-            'seconds' in receipt.returnedAt &&
-            'nanoseconds' in receipt.returnedAt
-              ? new Date(receipt.returnedAt.seconds * 1000).toLocaleString()
-              : new Date().toLocaleString(),
-        }));
-        setOriginalReceipts(mappedReceipts); // Lưu dữ liệu gốc
-        setReceipts(mappedReceipts); // Dữ liệu hiện tại để hiển thị
-      } catch (err) {
-        setError('Lỗi khi lấy dữ liệu hóa đơn đã trả: ' + (err as Error).message);
-        console.error('Lỗi khi lấy hóa đơn:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchReturnReceipts();
   }, [branchId]);
 
@@ -124,12 +188,66 @@ export const ReturnGoods = () => {
   const handleSearch = (code: string) => {
     setSearchCode(code);
     if (!code.trim()) {
-      setReceipts(originalReceipts); // Khôi phục dữ liệu gốc khi xóa search
+      setReceipts(originalReceipts);
     } else {
       const filtered = originalReceipts.filter((receipt) =>
         receipt.id?.toLowerCase().includes(code.toLowerCase())
       );
       setReceipts(filtered);
+    }
+  };
+
+  // Hàm xóa đơn trả hàng
+  const handleDelete = async (receiptId: string) => {
+    if (!branchId) {
+      Alert.alert('Lỗi', 'Không tìm thấy branchId trong thông tin người dùng');
+      return;
+    }
+
+    Alert.alert('Xác nhận', 'Bạn có chắc chắn muốn xóa hóa đơn trả hàng này?', [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await ReceiptService.deleteReceipt(branchId, receiptId);
+            Alert.alert('Thành công', 'Hóa đơn trả hàng đã được xóa.');
+            // Cập nhật danh sách sau khi xóa
+            setOriginalReceipts((prev) => prev.filter((receipt) => receipt.id !== receiptId));
+            setReceipts((prev) => prev.filter((receipt) => receipt.id !== receiptId));
+          } catch (err) {
+            Alert.alert('Lỗi', 'Không thể xóa hóa đơn trả hàng: ' + (err as Error).message);
+          }
+        },
+      },
+    ]);
+  };
+
+  // Hàm mở modal chỉnh sửa
+  const handleEdit = (receipt: Receipt) => {
+    setEditingReceipt(receipt);
+    setEditModalVisible(true);
+  };
+
+  // Hàm lưu chỉnh sửa
+  const handleSaveEdit = async (updatedReceipt: Partial<Receipt>) => {
+    if (!branchId || !updatedReceipt.id) {
+      Alert.alert('Lỗi', 'Không tìm thấy branchId hoặc ID hóa đơn');
+      return;
+    }
+
+    try {
+      await ReceiptService.updateReceipt(branchId, updatedReceipt.id, updatedReceipt);
+      Alert.alert('Thành công', 'Hóa đơn trả hàng đã được cập nhật.');
+      // Cập nhật danh sách sau khi sửa
+      const updatedReceipts = originalReceipts.map((receipt) =>
+        receipt.id === updatedReceipt.id ? { ...receipt, ...updatedReceipt } : receipt
+      );
+      setOriginalReceipts(updatedReceipts);
+      setReceipts(updatedReceipts);
+    } catch (err) {
+      Alert.alert('Lỗi', 'Không thể cập nhật hóa đơn trả hàng: ' + (err as Error).message);
     }
   };
 
@@ -161,9 +279,13 @@ export const ReturnGoods = () => {
     }
 
     if (sortState.createdAt === 'asc') {
-      updatedReceipts.sort((a, b) => (a.createdAt as string).localeCompare(b.createdAt as string));
+      updatedReceipts.sort(
+        (a, b) => (a.createdAt as Date).getTime() - (b.createdAt as Date).getTime()
+      );
     } else if (sortState.createdAt === 'desc') {
-      updatedReceipts.sort((a, b) => (b.createdAt as string).localeCompare(a.createdAt as string));
+      updatedReceipts.sort(
+        (a, b) => (b.createdAt as Date).getTime() - (a.createdAt as Date).getTime()
+      );
     }
 
     if (sortState.total === 'desc') {
@@ -202,58 +324,142 @@ export const ReturnGoods = () => {
       );
     }
 
-    const handleSave = () => {
-      console.log(`Lưu hóa đơn: ${row.id}`);
-    };
-
     const handlePrint = () => {
-      console.log(`In hóa đơn: ${row.id}`);
+      console.log(`In hóa đơn trả hàng: ${row.id}`);
     };
 
     const handleCopy = () => {
-      console.log(`Sao chép hóa đơn: ${row.id}`);
-    };
-
-    const handleCancel = () => {
-      console.log(`Hủy bỏ hóa đơn: ${row.id}`);
+      console.log(`Sao chép hóa đơn trả hàng: ${row.id}`);
     };
 
     return (
-      <Block className="bg-white">
-        <Text type="bold12" className="mb-2 text-lg font-bold text-gray-800">
-          Chi tiết hóa đơn đã trả
+      <Block className="bg-white p-4">
+        <Text type="bold12" className="mb-3 text-lg font-bold text-gray-800">
+          Chi tiết hóa đơn trả hàng
         </Text>
+
+        {/* Phần Thông tin */}
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Thông tin
           </Text>
-          <InfoRow label="Mã hóa đơn" value={row.id} />
+          <InfoRow label="Mã hóa đơn trả hàng" value={row.id} />
+          <InfoRow label="Mã hóa đơn gốc" value={row.receiptId} />
           <InfoRow label="Trạng thái" value={row.status} />
           <InfoRow label="Thời gian tạo" value={row.createdAt} />
+          <InfoRow label="Thời gian cập nhật" value={row.updatedAt} />
           <InfoRow label="Người bán" value={row.staffId} />
-          <InfoRow label="Thời gian trả" value={row.returnedAt} />
-          <InfoRow label="Kênh bán" value={row.chanelId} />
+          <InfoRow label="Khách hàng" value={row.customerId} />
+          <InfoRow label="Người cập nhật" value={row.updatedBy} />
+          <InfoRow label="Chi nhánh" value={row.branchId} />
         </Block>
+
+        {/* Phần Thanh toán */}
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Thanh toán
           </Text>
           <InfoRow label="Tổng tiền" value={row.paymentInfo?.total} />
-          <InfoRow label="Phương thức" value={row.paymentInfo?.paymentMethod} />
+          <InfoRow
+            label="Phương thức"
+            value={
+              row.paymentInfo?.paymentMethod || row.paymentInfo?.pamentMethod || 'Không xác định'
+            }
+          />
+          <InfoRow label="Giảm giá" value={row.paymentInfo?.discount || '--'} />
         </Block>
+
+        {/* Phần Ghi chú */}
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Ghi chú
           </Text>
-          <InfoRow label="Ghi chú" value={row.noted} />
+          <InfoRow label="Ghi chú" value={row.noted || 'Không có ghi chú'} />
         </Block>
-        <Block className="flex-row">
+
+        {/* Phần Danh sách sản phẩm */}
+        <Block className="mb-4">
+          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+            Danh sách sản phẩm
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={true}>
+            <Block className="rounded-lg border border-gray-200">
+              <Block className="flex-row border-b border-gray-300 bg-blue-100 py-2">
+                <Text className="w-[100px] px-2 font-bold text-gray-800" type={'regular12'}>
+                  Mã hàng
+                </Text>
+                <Text className="w-[150px] px-2 font-bold text-gray-800" type={'regular12'}>
+                  Tên hàng
+                </Text>
+                <Text
+                  className="w-[80px] px-2 text-center font-bold text-gray-800"
+                  type={'regular12'}>
+                  Số lượng
+                </Text>
+                <Text
+                  className="w-[100px] px-2 text-right font-bold text-gray-800"
+                  type={'regular12'}>
+                  Đơn giá
+                </Text>
+                <Text
+                  className="w-[100px] px-2 text-right font-bold text-gray-800"
+                  type={'regular12'}>
+                  Thành tiền
+                </Text>
+              </Block>
+              {row.items && row.items.length > 0 ? (
+                row.items.map((item: any, index: number) => (
+                  <Block
+                    key={index}
+                    className={`flex-row items-center border-b border-gray-200 py-2 ${
+                      index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                    }`}>
+                    <Text className="w-[100px] px-2 text-sm text-gray-700" type={'regular12'}>
+                      {item.productId || 'N/A'}
+                    </Text>
+                    <Text
+                      className="w-[150px] px-2 text-sm font-medium text-gray-800"
+                      type={'regular12'}>
+                      {item.productName || 'N/A'}
+                    </Text>
+                    <Text
+                      className="w-[80px] px-2 text-center text-sm text-gray-600"
+                      type={'regular12'}>
+                      {item.quantity || 0}
+                    </Text>
+                    <Text
+                      className="w-[100px] px-2 text-right text-sm text-gray-600"
+                      type={'regular12'}>
+                      {item.unitPrice ? item.unitPrice.toLocaleString() : 'N/A'}
+                    </Text>
+                    <Text
+                      className="w-[100px] px-2 text-right text-sm font-semibold text-gray-800"
+                      type={'regular12'}>
+                      {item.quantity && item.unitPrice
+                        ? (item.quantity * item.unitPrice).toLocaleString()
+                        : 'N/A'}
+                    </Text>
+                  </Block>
+                ))
+              ) : (
+                <Block className="px-4 py-2">
+                  <Text className="text-center text-sm text-gray-600">
+                    Không có sản phẩm trong hóa đơn trả hàng này.
+                  </Text>
+                </Block>
+              )}
+            </Block>
+          </ScrollView>
+        </Block>
+
+        {/* Phần Nút điều khiển */}
+        <Block className="flex-row justify-between">
           <TouchableOpacity
-            onPress={handleSave}
-            className="flex-row items-center rounded bg-green-500 px-4 py-2">
-            <MaterialIcons name="save" size={20} color="white" style={{ marginRight: 8 }} />
+            onPress={() => handleEdit(row)}
+            className="flex-row items-center rounded bg-blue-500 px-4 py-2">
+            <Feather name="edit" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
-              Lưu
+              Sửa
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -273,11 +479,11 @@ export const ReturnGoods = () => {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={handleCancel}
+            onPress={() => handleDelete(row.id!)}
             className="flex-row items-center rounded bg-red-500 px-4 py-2">
             <Feather name="trash-2" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
-              Hủy bỏ
+              Xóa
             </Text>
           </TouchableOpacity>
         </Block>
@@ -316,6 +522,12 @@ export const ReturnGoods = () => {
         cellClassName="text-xs text-gray-800 px-2"
         itemsPerPage={20}
         renderRowDetail={renderRowDetail}
+      />
+      <EditModal
+        visible={editModalVisible}
+        onClose={() => setEditModalVisible(false)}
+        receipt={editingReceipt}
+        onSave={handleSaveEdit}
       />
     </Block>
   );
