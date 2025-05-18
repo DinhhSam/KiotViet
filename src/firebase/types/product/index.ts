@@ -24,6 +24,7 @@ export interface Product {
   costPrice: number; // giá nhập
   sellingPrice: number; // giá bán
   imgs?: string[]; // ảnh sản phẩm
+  priceSheet?: string; // id bảng giá
 
   inventory?: {
     current: number; // số lượng hiện tại
