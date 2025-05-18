@@ -18,6 +18,7 @@ const COLLECTIONS = {
   SUPPLY: 'supply',
   SUPPLIERS: 'suppliers',
   IMPORTS: 'imports',
+  PRICE_SHEETS: 'priceSheets',
 } as const;
 
 export type CollectionName = typeof COLLECTIONS[keyof typeof COLLECTIONS];

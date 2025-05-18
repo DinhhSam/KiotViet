@@ -1,5 +1,6 @@
 import firestore, { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
 import * as FileSystem from 'expo-file-system';
+import { PriceSheet } from 'firebase/types/PriceSheet';
 import * as XLSX from 'xlsx';
 
 import COLLECTIONS from '../collectionNames';
@@ -568,6 +569,217 @@ class ProductService {
       return `Đã import thành công ${validatedProducts.length} sản phẩm`;
     } catch (error: any) {
       throw new Error('Lỗi khi import file Excel: ' + error.message);
+    }
+  }
+
+  async createPriceSheet(priceSheetData: PriceSheet): Promise<string> {
+    try {
+      if (!priceSheetData.branchId) {
+        throw new Error('Chi nhánh không được để trống');
+      }
+
+      if (!priceSheetData.name) {
+        throw new Error('Tên bảng giá không được để trống');
+      }
+
+      const priceSheetId = firestore()
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(priceSheetData.branchId)
+        .collection(COLLECTIONS.PRICE_SHEETS)
+        .doc().id;
+
+      const newPriceSheet = {
+        id: priceSheetId,
+        ...priceSheetData,
+        createdAt: firestore.FieldValue.serverTimestamp(),
+        updatedAt: firestore.FieldValue.serverTimestamp(),
+      };
+
+      await firestore()
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(priceSheetData.branchId)
+        .collection(COLLECTIONS.PRICE_SHEETS)
+        .doc(priceSheetId)
+        .set(newPriceSheet);
+
+      return priceSheetId || 'Tạo bảng giá thành công';
+    } catch (error: any) {
+      throw new Error('Lỗi khi tạo bảng giá: ' + error.message);
+    }
+  }
+  async deletePriceSheet(branchId: string, priceSheetId: string): Promise<string> {
+    try {
+      if (!branchId) {
+        throw new Error('branchId không được để trống');
+      }
+      if (!priceSheetId) {
+        throw new Error('priceSheetId không được để trống');
+      }
+      await firestore()
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(branchId)
+        .collection(COLLECTIONS.PRICE_SHEETS)
+        .doc(priceSheetId)
+        .delete();
+      return `Xoá bảng giá ${priceSheetId} thành công`;
+    } catch (error: any) {
+      throw new Error('Lỗi khi xóa bảng giá:', error.message);
+    }
+  }
+  async updatePriceSheet(branchId: string, priceSheetData: Partial<PriceSheet>): Promise<string> {
+    try {
+      if (!branchId) {
+        throw new Error('branchId không được để trống');
+      }
+      if (!priceSheetData.id) {
+        throw new Error('priceSheetId không được để trống');
+      }
+      if (!priceSheetData.updatedBy) {
+        throw new Error('updatedBy không được để trống');
+      }
+      await firestore()
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(branchId)
+        .collection(COLLECTIONS.PRICE_SHEETS)
+        .doc(priceSheetData.id)
+        .update({
+          ...priceSheetData,
+          updateBy: priceSheetData.updatedBy,
+          updatedAt: firestore.FieldValue.serverTimestamp(),
+        });
+      return `Cập nhật bảng giá ${priceSheetData.id} thành công`;
+    } catch (error: any) {
+      throw new Error('Lỗi khi cập nhật bảng giá:', error.message);
+    }
+  }
+  async getAllPriceSheets(branchId: string): Promise<PriceSheet[]> {
+    try {
+      if (!branchId) {
+        throw new Error('branchId không được để trống');
+      }
+      const priceSheetSnapshot = await firestore()
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(branchId)
+        .collection(COLLECTIONS.PRICE_SHEETS)
+        .get();
+      const priceSheets: PriceSheet[] = [];
+      priceSheetSnapshot.forEach((doc) => {
+        if (doc.exists) {
+          priceSheets.push(doc.data() as PriceSheet);
+        }
+      });
+      return priceSheets;
+    } catch (error: any) {
+      throw new Error('Lỗi khi lấy tất cả bảng giá:', error.message);
+    }
+  }
+  async getPriceSheetById(branchId: string, priceSheetId: string): Promise<PriceSheet> {
+    try {
+      if (!branchId) {
+        throw new Error('branchId không được để trống');
+      }
+      if (!priceSheetId) {
+        throw new Error('priceSheetId không được để trống');
+      }
+      const priceSheetSnapshot = await firestore()
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(branchId)
+        .collection(COLLECTIONS.PRICE_SHEETS)
+        .doc(priceSheetId)
+        .get();
+      if (!priceSheetSnapshot.exists) {
+        throw new Error('Bảng giá không tồn tại');
+      }
+      return priceSheetSnapshot.data() as PriceSheet;
+    } catch (error: any) {
+      throw new Error('Lỗi khi lấy bảng giá:', error.message);
+    }
+  }
+
+  async filterPriceSheet(
+    branchId: string,
+    filterData: {
+      priceSheet: string[];
+      categories?: string[];
+      inventory?: 'over_stock' | 'under_stock' | 'out_of_stock';
+      price?: 'lessThanEqual' | 'equal' | 'greatThanEqual';
+    }
+  ): Promise<{ id: string; name: string; costPrice: number; sellingPrice: number }[]> {
+    try {
+      if (!branchId) {
+        throw new Error('branchId không được để trống');
+      }
+      if (!filterData.priceSheet) {
+        throw new Error('branchId không được để trống');
+      }
+
+      // Lấy tất cả sản phẩm từ branch
+      const products = await this.getAllProducts(branchId);
+
+      // Lọc sản phẩm theo các điều kiện
+      let filteredProducts = [...products];
+
+      // Lọc theo danh mục
+      if (filterData.categories && filterData.categories.length > 0) {
+        filteredProducts = filteredProducts.filter(
+          (product) =>
+            product.category && filterData.categories?.includes(product.category.id || '')
+        );
+      }
+
+      // Lọc theo tồn kho
+      if (filterData.inventory) {
+        filteredProducts = filteredProducts.filter((product) => {
+          const current = product.inventory?.current || 0;
+          const minStock = product.inventory?.minStock || 0;
+          const maxStock = product.inventory?.maxStock || 0;
+
+          switch (filterData.inventory) {
+            case 'over_stock':
+              return current > maxStock;
+            case 'under_stock':
+              return current < minStock;
+            case 'out_of_stock':
+              return current === 0;
+            default:
+              return true;
+          }
+        });
+      }
+
+      // Lọc theo giá
+      if (filterData.price) {
+        filteredProducts = filteredProducts.filter((product) => {
+          const compareValue = filterData.price;
+
+          switch (compareValue) {
+            case 'lessThanEqual':
+              return product.sellingPrice <= product.costPrice;
+            case 'equal':
+              return product.sellingPrice === product.costPrice;
+            case 'greatThanEqual':
+              return product.sellingPrice >= product.costPrice;
+            default:
+              return false;
+          }
+        });
+      }
+
+      if (filterData.priceSheet && filterData.priceSheet.length > 0) {
+        filteredProducts = filteredProducts.filter((product) =>
+          filterData.priceSheet?.includes(product.priceSheet!)
+        );
+      }
+
+      // Trả về mảng với các thông tin cần thiết
+      return filteredProducts.map((product) => ({
+        id: product.id!,
+        name: product.name,
+        costPrice: product.costPrice,
+        sellingPrice: product.sellingPrice,
+      }));
+    } catch (error: any) {
+      throw new Error('Lỗi khi lọc sản phẩm: ' + error.message);
     }
   }
 }
