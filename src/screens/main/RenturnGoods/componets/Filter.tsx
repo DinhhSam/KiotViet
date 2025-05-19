@@ -1,63 +1,104 @@
-import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, TextInput, TouchableOpacity } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
-import { Block, Text, Button } from '@components';
+import React, { useState, useEffect } from 'react';
+import { Modal, TouchableOpacity, ScrollView, TextInput } from 'react-native';
+import { Block, CheckBox, Text } from '@components';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Ionicons } from '@expo/vector-icons';
-import { Platform } from 'react-native';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { Platform } from 'react-native';
 
-type Props = {
+// Định nghĩa kiểu cho các bộ lọc
+interface Filters {
+  createdFromDate: Date | null;
+  createdToDate: Date | null;
+  status: string | undefined;
+  createdBy: string | undefined;
+  staffId: string | undefined;
+  chanelId: string | undefined;
+  paymentMethod: string | undefined;
+}
+
+const FilterModal = ({
+  visible,
+  onClose,
+  onApplyFilters,
+  currentFilters,
+}: {
   visible: boolean;
   onClose: () => void;
-};
-
-const FilterModal = ({ visible, onClose }: Props) => {
-  const [selectedCreatedTime, setSelectedCreatedTime] = useState('Toàn thời gian');
-  const [showTimeOptions, setShowTimeOptions] = useState(false);
-  const [selectedPresetTime, setSelectedPresetTime] = useState<string>('Toàn thời gian');
+  onApplyFilters: (filters: Partial<Filters>) => void;
+  currentFilters: Partial<Filters>;
+}) => {
+  // State cho "Thời gian tạo"
   const [showCreatedFromDate, setShowCreatedFromDate] = useState(false);
-  const [createdFromDate, setCreatedFromDate] = useState<Date | null>(null);
   const [showCreatedToDate, setShowCreatedToDate] = useState(false);
-  const [createdToDate, setCreatedToDate] = useState<Date | null>(null);
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
+  const [createdFromDate, setCreatedFromDate] = useState<Date | null>(
+    currentFilters.createdFromDate || null
+  );
+  const [createdToDate, setCreatedToDate] = useState<Date | null>(
+    currentFilters.createdToDate || null
+  );
+  const [selectedCreatedTime, setSelectedCreatedTime] = useState(
+    currentFilters.createdFromDate || currentFilters.createdToDate
+      ? 'Lựa chọn khác'
+      : 'Toàn thời gian'
+  );
+  const [selectedPresetTime, setSelectedPresetTime] = useState<string>('Toàn thời gian');
+  const [showTimeOptions, setShowTimeOptions] = useState(false);
 
-  // State cho "Nguồn tạo"
-  const [selectedSource, setSelectedSource] = useState<string>('Chọn người tạo');
-  const [showSourceOptions, setShowSourceOptions] = useState(false);
-  const sourceOptions = ['Thanh Trung', 'ĐẠI LÝ BẢ THƯ'];
+  // State cho "Trạng thái" (mặc định là 'Đã huỷ' tương ứng với status: "returned")
+  const [selectedType, setSelectedType] = useState<string>(
+    currentFilters.status === 'pending'
+      ? 'Đang chờ'
+      : currentFilters.status === 'paid'
+        ? 'Hoàn thành'
+        : currentFilters.status === 'returned'
+          ? 'Đã huỷ'
+          : 'Đã huỷ' // Mặc định là 'Đã huỷ'
+  );
+  const typeOptions = ['Tất cả', 'Đang chờ', 'Hoàn thành', 'Đã huỷ'];
 
-  // State cho "Người bán"
-  const [selectedSales, setSelectedSales] = useState<string>('Chọn người bán');
-  const [showSaleOptions, setShowSaleOptions] = useState(false);
-  const saleOptions = ['Thanh Trung', 'ĐẠI LÝ BẢ THƯ'];
+  // State cho "Người tạo" và "Người bán" (TextInput)
+  const [createdBy, setCreatedBy] = useState<string>(currentFilters.createdBy || '');
+  const [staffId, setStaffId] = useState<string>(currentFilters.staffId || '');
 
   // State cho "Kênh bán"
-  const [selectedBrand, setSelectedBrand] = useState<string>('Chọn kênh bán');
+  const [selectedBrand, setSelectedBrand] = useState<string>(
+    currentFilters.chanelId === 'CHANNEL_DIRECT'
+      ? 'Bán trực tiếp'
+      : currentFilters.chanelId === 'CHANNEL_ONLINE'
+        ? 'Online'
+        : 'Chọn kênh bán'
+  );
   const [showBrandOptions, setShowBrandOptions] = useState(false);
-  const brandOptions = ['Bán trực tiếp', 'Facebook', 'Instagram', 'Khác'];
+  const brandOptions = ['Bán trực tiếp', 'Online'];
 
-  // Hàm để lấy icon cho Kênh bán
-  const getBrandIcon = (brand: string) => {
-    switch (brand) {
-      case 'Bán trực tiếp':
-        return (
-          <FontAwesome6 name="nfc-directional" size={16} color="black" style={{ marginRight: 8 }} />
-        );
-      case 'Facebook':
-        return (
-          <AntDesign name="facebook-square" size={16} color="#4b5563" style={{ marginRight: 8 }} />
-        );
-      case 'Instagram':
-        return <AntDesign name="instagram" size={16} color="#4b5563" style={{ marginRight: 8 }} />;
-      case 'Khác':
-        return (
-          <AntDesign name="shoppingcart" size={16} color="#4b5563" style={{ marginRight: 8 }} />
-        );
-      default:
-        return null;
-    }
-  };
+  // State cho "Phương thức thanh toán"
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(
+    currentFilters.paymentMethod === 'cash'
+      ? 'Tiền mặt'
+      : currentFilters.paymentMethod === 'card'
+        ? 'Thẻ'
+        : currentFilters.paymentMethod === 'transfer'
+          ? 'Chuyển khoản'
+          : currentFilters.paymentMethod === 'e-wallet'
+            ? 'Ví điện tử'
+            : currentFilters.paymentMethod === 'points'
+              ? 'Điểm'
+              : currentFilters.paymentMethod === 'voucher'
+                ? 'Phiếu giảm giá'
+                : 'Chọn phương thức thanh toán'
+  );
+  const [showPaymentMethodOptions, setShowPaymentMethodOptions] = useState(false);
+  const paymentMethodOptions = [
+    'Tiền mặt',
+    'Thẻ',
+    'Chuyển khoản',
+    'Ví điện tử',
+    'Điểm',
+    'Phiếu giảm giá',
+  ];
+
   const timeOptions = [
     { label: 'Hôm nay', group: 'Theo ngày' },
     { label: 'Hôm qua', group: 'Theo ngày' },
@@ -66,320 +107,457 @@ const FilterModal = ({ visible, onClose }: Props) => {
     { label: '7 ngày qua', group: 'Theo tuần' },
     { label: 'Tháng này', group: 'Theo tháng' },
     { label: 'Tháng trước', group: 'Theo tháng' },
-    { label: 'Tháng này (âm lịch)', group: 'Theo tháng' },
     { label: '30 ngày qua', group: 'Theo tháng' },
     { label: 'Quý này', group: 'Theo quý' },
     { label: 'Quý Trước', group: 'Theo quý' },
     { label: 'Năm nay', group: 'Theo năm' },
     { label: 'Năm trước', group: 'Theo năm' },
-    { label: 'Năm này (âm lịch)', group: 'Theo năm' },
-    { label: 'Năm trước (âm lịch)', group: 'Theo năm' },
+    { label: 'Toàn thời gian', group: 'Theo năm' },
   ];
+
+  // Hàm tính toán khoảng thời gian dựa trên lựa chọn
+  const calculateDateRange = (preset: string): { from: Date | null; to: Date | null } => {
+    const now = new Date();
+    let from: Date | null = null;
+    let to: Date | null = now;
+
+    switch (preset) {
+      case 'Hôm nay':
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        break;
+      case 'Hôm qua':
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+        to = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+        break;
+      case 'Tuần này':
+        const firstDayOfWeek = now.getDate() - now.getDay();
+        from = new Date(now.getFullYear(), now.getMonth(), firstDayOfWeek);
+        break;
+      case 'Tuần trước':
+        const firstDayOfLastWeek = now.getDate() - now.getDay() - 7;
+        from = new Date(now.getFullYear(), now.getMonth(), firstDayOfLastWeek);
+        to = new Date(now.getFullYear(), now.getMonth(), firstDayOfLastWeek + 6);
+        break;
+      case '7 ngày qua':
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+        break;
+      case 'Tháng này':
+        from = new Date(now.getFullYear(), now.getMonth(), 1);
+        break;
+      case 'Tháng trước':
+        from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        to = new Date(now.getFullYear(), now.getMonth(), 0);
+        break;
+      case '30 ngày qua':
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
+        break;
+      case 'Quý này':
+        const quarter = Math.floor(now.getMonth() / 3);
+        from = new Date(now.getFullYear(), quarter * 3, 1);
+        break;
+      case 'Quý Trước':
+        const lastQuarter = Math.floor(now.getMonth() / 3) - 1;
+        from = new Date(now.getFullYear(), lastQuarter * 3, 1);
+        to = new Date(now.getFullYear(), (lastQuarter + 1) * 3, 0);
+        break;
+      case 'Năm nay':
+        from = new Date(now.getFullYear(), 0, 1);
+        break;
+      case 'Năm trước':
+        from = new Date(now.getFullYear() - 1, 0, 1);
+        to = new Date(now.getFullYear() - 1, 11, 31);
+        break;
+      case 'Toàn thời gian':
+        from = null;
+        to = null;
+        break;
+      default:
+        from = null;
+        to = null;
+    }
+    return { from, to };
+  };
+
+  const handleApplyFilters = () => {
+    // Ánh xạ các giá trị từ UI sang định dạng Firestore
+    let status: string | undefined;
+    switch (selectedType) {
+      case 'Đang chờ':
+        status = 'pending';
+        break;
+      case 'Hoàn thành':
+        status = 'paid';
+        break;
+      case 'Đã huỷ':
+        status = 'returned';
+        break;
+      default:
+        status = undefined;
+    }
+
+    let chanelId: string | undefined;
+    switch (selectedBrand) {
+      case 'Bán trực tiếp':
+        chanelId = 'CHANNEL_DIRECT';
+        break;
+      case 'Online':
+        chanelId = 'CHANNEL_ONLINE';
+        break;
+      default:
+        chanelId = undefined;
+    }
+
+    let paymentMethod: string | undefined;
+    switch (selectedPaymentMethod) {
+      case 'Tiền mặt':
+        paymentMethod = 'cash';
+        break;
+      case 'Thẻ':
+        paymentMethod = 'card';
+        break;
+      case 'Chuyển khoản':
+        paymentMethod = 'transfer';
+        break;
+      case 'Ví điện tử':
+        paymentMethod = 'e-wallet';
+        break;
+      case 'Điểm':
+        paymentMethod = 'points';
+        break;
+      case 'Phiếu giảm giá':
+        paymentMethod = 'voucher';
+        break;
+      default:
+        paymentMethod = undefined;
+    }
+
+    // Xử lý khoảng thời gian
+    let finalFromDate: Date | null = createdFromDate;
+    let finalToDate: Date | null = createdToDate;
+    if (selectedCreatedTime === 'Toàn thời gian' && selectedPresetTime !== 'Toàn thời gian') {
+      const { from, to } = calculateDateRange(selectedPresetTime);
+      finalFromDate = from;
+      finalToDate = to;
+    }
+
+    // Gửi bộ lọc lên component cha
+    onApplyFilters({
+      createdFromDate: finalFromDate,
+      createdToDate: finalToDate,
+      status,
+      createdBy: createdBy.trim() === '' ? undefined : createdBy.trim(),
+      staffId: staffId.trim() === '' ? undefined : staffId.trim(),
+      chanelId,
+      paymentMethod,
+    });
+
+    onClose();
+  };
+
+  const handleResetFilters = () => {
+    // Đặt lại các trường lọc về giá trị ban đầu
+    setCreatedFromDate(null);
+    setCreatedToDate(null);
+    setSelectedCreatedTime('Toàn thời gian');
+    setSelectedPresetTime('Toàn thời gian');
+    setShowTimeOptions(false);
+    setSelectedType('Đã huỷ'); // Đặt lại trạng thái mặc định là 'Đã huỷ'
+    setCreatedBy('');
+    setStaffId('');
+    setSelectedBrand('Chọn kênh bán');
+    setShowBrandOptions(false);
+    setSelectedPaymentMethod('Chọn phương thức thanh toán');
+    setShowPaymentMethodOptions(false);
+
+    // Gửi bộ lọc mặc định với status: "returned"
+    onApplyFilters({
+      createdFromDate: null,
+      createdToDate: null,
+      status: 'returned', // Đặt lại trạng thái mặc định là 'returned'
+      createdBy: undefined,
+      staffId: undefined,
+      chanelId: undefined,
+      paymentMethod: undefined,
+    });
+
+    onClose();
+  };
+
+  // Hàm để lấy icon cho Kênh bán
+  const getBrandIcon = (brand: string) => {
+    switch (brand) {
+      case 'Bán trực tiếp':
+        return (
+          <FontAwesome6 name="nfc-directional" size={16} color="black" style={{ marginRight: 8 }} />
+        );
+      case 'Online':
+        return (
+          <AntDesign name="shoppingcart" size={16} color="#4b5563" style={{ marginRight: 8 }} />
+        );
+      default:
+        return null;
+    }
+  };
+
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <Block className="flex-1 justify-end bg-black/50 bg-opacity-50">
-        <Block className="relative h-[80%] rounded-t-2xl bg-white p-4">
-          {/* Nút đóng */}
-          <Pressable onPress={onClose} className="absolute right-4 top-4 z-10">
-            <AntDesign name="closecircle" size={24} color="gray" />
-          </Pressable>
-
-          <Text type="bold20" className="mb-4 text-xl font-bold">
-            Phiếu Trả hàng
-          </Text>
-          <ScrollView>
-            {/* Thời gian */}
-            <Block className="mb-6">
-              <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
-                Thời gian tạo
+    <>
+      <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+        <Block className="flex-1 items-center justify-center bg-black/50">
+          <Block className="h-[85%] w-11/12 max-w-[400px] rounded-2xl bg-white p-4">
+            <Block className="mb-4 flex-row items-center justify-between">
+              <Text type="bold20" className="text-xl font-bold text-gray-800">
+                Bộ lọc hóa đơn
               </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  setSelectedCreatedTime('Toàn thời gian');
-                  setShowTimeOptions(!showTimeOptions);
-                }}
-                className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                <Block className="flex-row items-center">
-                  <Ionicons
-                    name={
-                      selectedCreatedTime === 'Toàn thời gian'
-                        ? 'radio-button-on'
-                        : 'radio-button-off'
-                    }
-                    size={18}
-                    color={selectedCreatedTime === 'Toàn thời gian' ? '#3b82f6' : '#9ca3af'}
-                    style={{ marginRight: 8 }}
-                  />
-                  <Text type="medium12" className="text-sm text-gray-800">
-                    {selectedPresetTime}
-                  </Text>
-                </Block>
-                <AntDesign name="down" size={16} color="#9ca3af" />
+              <TouchableOpacity onPress={onClose}>
+                <AntDesign name="close" size={24} color="black" />
               </TouchableOpacity>
-              {showTimeOptions && selectedCreatedTime === 'Toàn thời gian' && (
-                <ScrollView className="mt-4 max-h-64 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
-                  {['Theo ngày', 'Theo tuần', 'Theo tháng', 'Theo quý', 'Theo năm'].map((group) => (
-                    <Block key={group} className="mb-3">
-                      <Text type="medium12" className="mb-1 text-sm font-semibold text-gray-700">
-                        {group}
-                      </Text>
-                      {timeOptions
-                        .filter((option) => option.group === group)
-                        .map((option) => (
-                          <TouchableOpacity
-                            key={option.label}
-                            onPress={() => {
-                              setSelectedPresetTime(option.label);
-                              setShowTimeOptions(false);
-                            }}
-                            className="py-1">
-                            <Text type="medium12" className="text-blue-600">
-                              {option.label}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                    </Block>
-                  ))}
-                </ScrollView>
-              )}
-              <TouchableOpacity
-                onPress={() => {
-                  setSelectedCreatedTime('Lựa chọn khác');
-                  setShowTimeOptions(false);
-                }}
-                className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                <Block className="flex-row items-center">
-                  <Ionicons
-                    name={
-                      selectedCreatedTime === 'Lựa chọn khác'
-                        ? 'radio-button-on'
-                        : 'radio-button-off'
-                    }
-                    size={18}
-                    color={selectedCreatedTime === 'Lựa chọn khác' ? '#3b82f6' : '#9ca3af'}
-                    style={{ marginRight: 8 }}
-                  />
-                  <Text type="medium12" className="text-sm text-gray-800">
-                    Lựa chọn khác
-                  </Text>
-                </Block>
-                <AntDesign name="calendar" size={16} color="#9ca3af" />
-              </TouchableOpacity>
-              {selectedCreatedTime === 'Lựa chọn khác' && (
-                <Block className="mt-2 space-y-2">
-                  <TouchableOpacity
-                    onPress={() => setShowCreatedFromDate(true)}
-                    className="rounded-lg border border-gray-300 px-4 py-2">
-                    <Text type="medium12" className="text-sm text-gray-700">
-                      {createdFromDate
-                        ? `Từ ngày: ${createdFromDate.toLocaleDateString()}`
-                        : 'Chọn từ ngày'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setShowCreatedToDate(true)}
-                    className="rounded-lg border border-gray-300 px-4 py-2">
-                    <Text type="medium12" className="text-sm text-gray-700">
-                      {createdToDate
-                        ? `Đến ngày: ${createdToDate.toLocaleDateString()}`
-                        : 'Chọn đến ngày'}
-                    </Text>
-                  </TouchableOpacity>
-                </Block>
-              )}
-              {showCreatedFromDate && (
-                <DateTimePicker
-                  value={createdFromDate || new Date()}
-                  mode="date"
-                  display={Platform.OS === 'ios' ? 'inline' : 'default'}
-                  onChange={(event, date) => {
-                    setShowCreatedFromDate(false);
-                    if (date) setCreatedFromDate(date);
+            </Block>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Block className="mb-6">
+                <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
+                  Thời gian tạo
+                </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedCreatedTime('Toàn thời gian');
+                    setShowTimeOptions(!showTimeOptions);
                   }}
-                />
-              )}
-              {showCreatedToDate && (
-                <DateTimePicker
-                  value={createdToDate || new Date()}
-                  mode="date"
-                  display={Platform.OS === 'ios' ? 'inline' : 'default'}
-                  onChange={(event, date) => {
-                    setShowCreatedToDate(false);
-                    if (date) setCreatedToDate(date);
+                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
+                  <Block className="flex-row items-center">
+                    <Ionicons
+                      name={
+                        selectedCreatedTime === 'Toàn thời gian'
+                          ? 'radio-button-on'
+                          : 'radio-button-off'
+                      }
+                      size={18}
+                      color={selectedCreatedTime === 'Toàn thời gian' ? '#3b82f6' : '#9ca3af'}
+                      style={{ marginRight: 8 }}
+                    />
+                    <Text type="medium12" className="text-sm text-gray-800">
+                      {selectedPresetTime}
+                    </Text>
+                  </Block>
+                  <AntDesign name="down" size={16} color="#9ca3af" />
+                </TouchableOpacity>
+                {showTimeOptions && selectedCreatedTime === 'Toàn thời gian' && (
+                  <ScrollView className="mt-4 max-h-64 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
+                    {['Theo ngày', 'Theo tuần', 'Theo tháng', 'Theo quý', 'Theo năm'].map(
+                      (group) => (
+                        <Block key={group} className="mb-3">
+                          <Text
+                            type="medium12"
+                            className="mb-1 text-sm font-semibold text-gray-700">
+                            {group}
+                          </Text>
+                          {timeOptions
+                            .filter((option) => option.group === group)
+                            .map((option) => (
+                              <TouchableOpacity
+                                key={option.label}
+                                onPress={() => {
+                                  setSelectedPresetTime(option.label);
+                                  setShowTimeOptions(false);
+                                }}
+                                className="py-1">
+                                <Text type="medium12" className="text-blue-600">
+                                  {option.label}
+                                </Text>
+                              </TouchableOpacity>
+                            ))}
+                        </Block>
+                      )
+                    )}
+                  </ScrollView>
+                )}
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedCreatedTime('Lựa chọn khác');
+                    setShowTimeOptions(false);
                   }}
+                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
+                  <Block className="flex-row items-center">
+                    <Ionicons
+                      name={
+                        selectedCreatedTime === 'Lựa chọn khác'
+                          ? 'radio-button-on'
+                          : 'radio-button-off'
+                      }
+                      size={18}
+                      color={selectedCreatedTime === 'Lựa chọn khác' ? '#3b82f6' : '#9ca3af'}
+                      style={{ marginRight: 8 }}
+                    />
+                    <Text type="medium12" className="text-sm text-gray-800">
+                      Lựa chọn khác
+                    </Text>
+                  </Block>
+                  <AntDesign name="calendar" size={16} color="#9ca3af" />
+                </TouchableOpacity>
+                {selectedCreatedTime === 'Lựa chọn khác' && (
+                  <Block className="mt-2 space-y-2">
+                    <TouchableOpacity
+                      onPress={() => setShowCreatedFromDate(true)}
+                      className="rounded-lg border border-gray-300 px-4 py-2">
+                      <Text type="medium12" className="text-sm text-gray-700">
+                        {createdFromDate
+                          ? `Từ ngày: ${createdFromDate.toLocaleDateString()}`
+                          : 'Chọn từ ngày'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setShowCreatedToDate(true)}
+                      className="rounded-lg border border-gray-300 px-4 py-2">
+                      <Text type="medium12" className="text-sm text-gray-700">
+                        {createdToDate
+                          ? `Đến ngày: ${createdToDate.toLocaleDateString()}`
+                          : 'Chọn đến ngày'}
+                      </Text>
+                    </TouchableOpacity>
+                  </Block>
+                )}
+                {showCreatedFromDate && (
+                  <DateTimePicker
+                    value={createdFromDate || new Date()}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'inline' : 'default'}
+                    onChange={(event, date) => {
+                      setShowCreatedFromDate(false);
+                      if (date) setCreatedFromDate(date);
+                    }}
+                  />
+                )}
+                {showCreatedToDate && (
+                  <DateTimePicker
+                    value={createdToDate || new Date()}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'inline' : 'default'}
+                    onChange={(event, date) => {
+                      setShowCreatedToDate(false);
+                      if (date) setCreatedToDate(date);
+                    }}
+                  />
+                )}
+              </Block>
+
+              {/* Người tạo */}
+              <Block className="mb-6">
+                <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
+                  Người tạo
+                </Text>
+                <TextInput
+                  placeholder="Nhập mã người tạo"
+                  placeholderTextColor="#9ca3af"
+                  className="rounded border border-gray-300 px-3 py-2 text-sm text-gray-800"
+                  value={createdBy}
+                  onChangeText={setCreatedBy}
                 />
-              )}
-            </Block>
-            {/* Trạng thái */}
-            <Block className="mb-4">
-              <Text type="bold16" className="mb-2 font-medium">
-                Trạng thái
-              </Text>
-              <Block className="flex-row flex-wrap gap-2">
-                {['Đã trả', 'Đã hủy'].map((status, index) => {
-                  const isSelected = selectedStatuses.includes(status);
-                  return (
-                    <Pressable
-                      key={index}
-                      onPress={() => {
-                        setSelectedStatuses((prev) =>
-                          prev.includes(status)
-                            ? prev.filter((s) => s !== status)
-                            : [...prev, status]
-                        );
-                      }}
-                      className={`rounded border px-3 py-2 ${
-                        isSelected ? 'border-green-500 bg-green-500' : 'border-slate-400 bg-white'
-                      }`}>
-                      <Text
-                        type="medium14"
-                        className={`${isSelected ? 'text-white' : 'text-black'}`}>
-                        {status}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
               </Block>
-            </Block>
 
-            {/* người tạo */}
-            <Block className="mb-6">
-              <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
-                Người tạo
-              </Text>
-              <TouchableOpacity
-                onPress={() => setShowSourceOptions(!showSourceOptions)}
-                className=" flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                <Text type="medium12" className="text-sm text-gray-800">
-                  {selectedSource}
+              {/* Người bán */}
+              <Block className="mb-6">
+                <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
+                  Người bán
                 </Text>
-                <AntDesign name={showSourceOptions ? 'up' : 'down'} size={16} color="#9ca3af" />
-              </TouchableOpacity>
-              {showSourceOptions && (
-                <Block className="mt-2 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
-                  {sourceOptions.map((source) => (
-                    <TouchableOpacity
-                      key={source}
-                      onPress={() => {
-                        setSelectedSource(source);
-                        setShowSourceOptions(false);
-                      }}
-                      className="py-1">
-                      <Text type="medium12" className="text-blue-600">
-                        {source}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </Block>
-              )}
-            </Block>
-
-            {/* Người bán */}
-            <Block className="mb-6">
-              <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
-                Người bán
-              </Text>
-              <TouchableOpacity
-                onPress={() => setShowSaleOptions(!showSaleOptions)}
-                className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                <Text type="medium12" className="text-sm text-gray-800">
-                  {selectedSales}
-                </Text>
-                <AntDesign name={showSaleOptions ? 'up' : 'down'} size={16} color="#9ca3af" />
-              </TouchableOpacity>
-              {showSaleOptions && (
-                <Block className="mt-2 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
-                  {saleOptions.map((sale) => (
-                    <TouchableOpacity
-                      key={sale}
-                      onPress={() => {
-                        setSelectedSales(sale);
-                        setShowSaleOptions(false);
-                      }}
-                      className="py-1">
-                      <Text type="medium12" className="text-blue-600">
-                        {sale}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </Block>
-              )}
-            </Block>
-
-            {/* Kênh bán */}
-            <Block className="mb-6">
-              <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
-                Kênh bán
-              </Text>
-              <TouchableOpacity
-                onPress={() => setShowBrandOptions(!showBrandOptions)}
-                className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                <Text type="medium12" className="text-sm text-gray-800">
-                  {selectedBrand}
-                </Text>
-                <AntDesign name={showBrandOptions ? 'up' : 'down'} size={16} color="#9ca3af" />
-              </TouchableOpacity>
-              {showBrandOptions && (
-                <Block className="mt-2 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
-                  {brandOptions.map((brand) => (
-                    <TouchableOpacity
-                      key={brand}
-                      onPress={() => {
-                        setSelectedBrand(brand);
-                        setShowBrandOptions(false);
-                      }}
-                      className="flex-row items-center py-1">
-                      {getBrandIcon(brand)}
-                      <Text type="medium14" className="text-blue-600">
-                        {brand}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </Block>
-              )}
-            </Block>
-
-            {/* Trạng thái */}
-            <Block className="mb-4">
-              <Text type="bold16" className="mb-2 font-medium">
-                Loại phiếu
-              </Text>
-              <Block className="flex-row flex-wrap gap-2">
-                {['Theo hoá đơn', 'Trả nhanh', 'Chuyển khoản'].map((status, index) => {
-                  const isSelected = selectedStatuses.includes(status);
-                  return (
-                    <Pressable
-                      key={index}
-                      onPress={() => {
-                        setSelectedStatuses((prev) =>
-                          prev.includes(status)
-                            ? prev.filter((s) => s !== status)
-                            : [...prev, status]
-                        );
-                      }}
-                      className={`rounded border px-3 py-2 ${
-                        isSelected ? 'border-green-500 bg-green-500' : 'border-slate-400 bg-white'
-                      }`}>
-                      <Text
-                        type="medium14"
-                        className={`${isSelected ? 'text-white' : 'text-black'}`}>
-                        {status}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                <TextInput
+                  placeholder="Nhập mã người bán"
+                  placeholderTextColor="#9ca3af"
+                  className="rounded border border-gray-300 px-3 py-2 text-sm text-gray-800"
+                  value={staffId}
+                  onChangeText={setStaffId}
+                />
               </Block>
+
+              {/* Kênh bán */}
+              <Block className="mb-6">
+                <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
+                  Kênh bán
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setShowBrandOptions(!showBrandOptions)}
+                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
+                  <Text type="medium12" className="text-sm text-gray-800">
+                    {selectedBrand}
+                  </Text>
+                  <AntDesign name={showBrandOptions ? 'up' : 'down'} size={16} color="#9ca3af" />
+                </TouchableOpacity>
+                {showBrandOptions && (
+                  <Block className="mt-2 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
+                    {brandOptions.map((brand) => (
+                      <TouchableOpacity
+                        key={brand}
+                        onPress={() => {
+                          setSelectedBrand(brand);
+                          setShowBrandOptions(false);
+                        }}
+                        className="flex-row items-center py-1">
+                        {getBrandIcon(brand)}
+                        <Text type="medium14" className="text-blue-600">
+                          {brand}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </Block>
+                )}
+              </Block>
+
+              {/* Phương thức thanh toán */}
+              <Block className="mb-6">
+                <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
+                  Phương thức thanh toán
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setShowPaymentMethodOptions(!showPaymentMethodOptions)}
+                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
+                  <Text type="medium12" className="text-sm text-gray-800">
+                    {selectedPaymentMethod}
+                  </Text>
+                  <AntDesign
+                    name={showPaymentMethodOptions ? 'up' : 'down'}
+                    size={16}
+                    color="#9ca3af"
+                  />
+                </TouchableOpacity>
+                {showPaymentMethodOptions && (
+                  <Block className="mt-2 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
+                    {paymentMethodOptions.map((method) => (
+                      <TouchableOpacity
+                        key={method}
+                        onPress={() => {
+                          setSelectedPaymentMethod(method);
+                          setShowPaymentMethodOptions(false);
+                        }}
+                        className="py-1">
+                        <Text type="medium12" className="text-blue-600">
+                          {method}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </Block>
+                )}
+              </Block>
+            </ScrollView>
+
+            <Block className="flex-row justify-between">
+              <TouchableOpacity
+                onPress={handleResetFilters}
+                className="h-10 w-[48%] items-center justify-center rounded-md bg-gray-500">
+                <Text type="bold18" className="color-white">
+                  Đặt lại
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleApplyFilters}
+                className="h-10 w-[48%] items-center justify-center rounded-md bg-green-500">
+                <Text type="bold18" className="color-white">
+                  Hoàn tất
+                </Text>
+              </TouchableOpacity>
             </Block>
-          </ScrollView>
-          {/* Nút hoàn tất */}
-          <TouchableOpacity onPress={onClose} className="mt-2 rounded-xl bg-green-500 py-3">
-            <Text type="bold14" className="text-center font-medium text-white">
-              Hoàn tất
-            </Text>
-          </TouchableOpacity>
+          </Block>
         </Block>
-      </Block>
-    </Modal>
+      </Modal>
+    </>
   );
 };
 
