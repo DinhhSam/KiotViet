@@ -47,10 +47,10 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
 
   return (
     <Block className="mb-2 flex-row items-center">
-      <Text type="bold12" className="mr-2 text-sm text-gray-600" style={{ width: 200 }}>
+      <Text type="bold12" className="mr-2 w-1/3 text-sm text-gray-600">
         {label}:
       </Text>
-      <Text type="bold12" className="flex-1 text-sm text-gray-800" numberOfLines={1}>
+      <Text type="bold12" className="w-2/3 flex-1 flex-wrap text-sm text-gray-800">
         {formatValue(value)}
       </Text>
     </Block>
@@ -132,7 +132,7 @@ const ProductDetail = ({ row }: any) => {
     row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
 
   return (
-    <Block className="bg-gray-50 p-4">
+    <Block className="bg-gray-50">
       <Text type="bold12" className="mb-2 text-lg font-bold text-gray-800">
         Chi tiết đơn hàng
       </Text>
@@ -174,74 +174,59 @@ const ProductDetail = ({ row }: any) => {
           Danh sách sản phẩm
         </Text>
         <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={true}
+          horizontal={false}
+          showsHorizontalScrollIndicator={false}
           className="w-full"
-          contentContainerStyle={{ flexGrow: 1 }}>
-          <Block className="min-w-[1250px] rounded-lg border border-gray-200">
-            <Block className="flex-row border-b border-gray-300 bg-blue-100 py-2">
-              <Text className="w-[200px] px-2 font-bold text-gray-800" type={'regular12'}>
-                Mã hàng
-              </Text>
-              <Text className="w-[300px] px-2 font-bold text-gray-800" type={'regular12'}>
-                Tên hàng
-              </Text>
-              <Text
-                className="w-[150px] px-2 text-center font-bold text-gray-800"
-                type={'regular12'}>
-                Số lượng
-              </Text>
-              <Text
-                className="w-[200px] px-2 text-right font-bold text-gray-800"
-                type={'regular12'}>
-                Giảm giá
-              </Text>
-              <Text
-                className="w-[200px] px-2 text-right font-bold text-gray-800"
-                type={'regular12'}>
-                Ghi chú
-              </Text>
-              <Text
-                className="w-[200px] px-2 text-right font-bold text-gray-800"
-                type={'regular12'}>
-                Thành tiền
-              </Text>
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'center',
+            alignItems: 'flex-start',
+          }}>
+          <Block className="min-w-full rounded-lg border border-gray-200">
+            {/* Header */}
+            <Block className="flex-row items-center border-b border-gray-300 bg-blue-100 py-3">
+              {['Mã hàng', 'Tên hàng', 'Số lượng', 'Giảm giá', 'Ghi chú', 'Thành tiền'].map(
+                (title, idx) => (
+                  <Text
+                    key={idx}
+                    className="w-[200px] text-center font-bold text-gray-800"
+                    type="regular12">
+                    {title}
+                  </Text>
+                )
+              )}
             </Block>
+
+            {/* Body */}
             {row?.items && row.items.length > 0 ? (
               row.items.map((item: any, index: number) => (
                 <Block
                   key={index}
-                  className={`flex-row items-center border-b border-gray-200 py-2 ${
+                  className={`flex-row items-center border-b border-gray-200 py-3 ${
                     index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
                   }`}>
-                  <Text className="w-[200px] px-2 text-sm text-gray-700" type={'regular12'}>
+                  <Text className="w-[250px] text-center text-sm text-gray-700" type="regular12">
                     {item.productId || 'N/A'}
                   </Text>
                   <Text
-                    className="w-[300px] px-2 text-sm font-medium text-gray-800"
-                    type={'regular12'}>
+                    className="w-[150px] text-center text-sm font-medium text-gray-800"
+                    type="regular12">
                     {item.productName || 'N/A'}
                   </Text>
-                  <Text
-                    className="w-[150px] px-2 text-center text-sm text-gray-600"
-                    type={'regular12'}>
+                  <Text className="w-[200px] text-center text-sm text-gray-600" type="regular12">
                     {item.quantity || 0}
                   </Text>
-                  <Text
-                    className="w-[200px] px-2 text-right text-sm text-gray-600"
-                    type={'regular12'}>
+                  <Text className="w-[200px] text-center text-sm text-gray-600" type="regular12">
                     {item.discount
                       ? `${item.discount.value}${item.discount.type === 'percent' ? '%' : ' VND'}`
                       : '--'}
                   </Text>
-                  <Text
-                    className="w-[200px] px-2 text-right text-sm text-gray-600"
-                    type={'regular12'}>
+                  <Text className="w-[200px] text-center text-sm text-gray-600" type="regular12">
                     {item.notes || '--'}
                   </Text>
                   <Text
-                    className="w-[200px] px-2 text-right text-sm font-semibold text-gray-800"
-                    type={'regular12'}>
+                    className="w-[200px] text-center text-sm font-semibold text-gray-800"
+                    type="regular12">
                     {formatCurrency(item.totalPrice || 0)}
                   </Text>
                 </Block>
@@ -266,10 +251,10 @@ const ProductDetail = ({ row }: any) => {
         <InfoRow label="Tổng tiền" value={row?.paymentInfo?.total} />
       </Block>
 
-      <Block className="flex-row justify-between">
+      <Block className="flex-row justify-around">
         <TouchableOpacity
           onPress={handleUpdate}
-          className="flex-row items-center rounded bg-blue-500 px-4 py-2">
+          className="h-12 w-1/3 flex-row items-center justify-center rounded bg-blue-500">
           <AntDesign name="edit" size={20} color="white" style={{ marginRight: 8 }} />
           <Text type="medium14" className="text-sm text-white">
             Cập nhật
@@ -277,7 +262,7 @@ const ProductDetail = ({ row }: any) => {
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleReturn}
-          className="flex-row items-center rounded bg-yellow-500 px-4 py-2">
+          className="h-12 w-1/3 flex-row  items-center justify-center rounded bg-yellow-500">
           <AntDesign name="retweet" size={20} color="white" style={{ marginRight: 8 }} />
           <Text type="medium14" className="text-sm text-white">
             Trả hàng
@@ -285,7 +270,7 @@ const ProductDetail = ({ row }: any) => {
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleCancel}
-          className="flex-row items-center rounded bg-red-500 px-4 py-2">
+          className="h-12 w-1/3 flex-row  items-center justify-center rounded bg-red-500">
           <MaterialIcons name="cancel" size={20} color="white" style={{ marginRight: 8 }} />
           <Text type="medium14" className="text-sm text-white">
             Hủy

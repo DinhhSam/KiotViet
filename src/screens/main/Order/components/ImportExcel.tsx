@@ -43,10 +43,13 @@ const ImportExcel = ({ branchId, onImportSuccess }: any) => {
 
   return (
     <Block className="mb-2">
-      <TouchableOpacity onPress={handleImportExcel} className="rounded bg-blue-500 px-4 py-2">
-        <Text type="bold12" className="text-white">
-          Import Excel Hóa Đơn
+      <TouchableOpacity
+        onPress={handleImportExcel}
+        className="flex-row items-center gap-3 rounded px-4 py-2">
+        <Text type="medium14" className="text-black">
+          Import Excel
         </Text>
+        <Fontisto name="export" size={20} color="black" />
       </TouchableOpacity>
     </Block>
   );

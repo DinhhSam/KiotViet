@@ -26,7 +26,7 @@ interface ProductCreateModalProps {
   visible: boolean;
   onClose: () => void;
   initialType: ProductType;
-  onSaved?: (item: any) => void;  
+  onSaved?: (item: any) => void;
 }
 
 const ProductCreateModal = ({
@@ -46,7 +46,7 @@ const ProductCreateModal = ({
     }
   }, [visible, initialType]);
 
-  // Keyboard 
+  // Keyboard
   useEffect(() => {
     const showSub = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
     const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
@@ -75,7 +75,9 @@ const ProductCreateModal = ({
       case 'branch':
         return (
           <ProductBranchTab
-            onChange={(branches) => setProductData((prev) => ({ ...prev, branchSpecific: branches }))}
+            onChange={(branches) =>
+              setProductData((prev) => ({ ...prev, branchSpecific: branches }))
+            }
           />
         );
       default:
@@ -86,23 +88,23 @@ const ProductCreateModal = ({
   // Handle saving the product
   const handleSave = async () => {
     try {
-      const branchId = 'branch10'; 
-  
+      const branchId = 'branch10';
+
       const payload = {
         ...productData,
-        branchSpecific: branchId, 
+        branchSpecific: branchId,
         isDirectSales: productData.isDirectSales ?? true,
         createdAt: new Date(),
         updatedAt: new Date(),
         isActive: true,
       };
-  
+
       console.log('Đang lưu sản phẩm lên Firestore:', payload);
-  
+
       const newId = await productService.createProduct(payload);
-  
+
       onSaved?.({ id: newId, ...payload });
-  
+
       Alert.alert('Thành công', 'Đã thêm sản phẩm mới!');
       onClose();
     } catch (error: any) {
@@ -110,21 +112,18 @@ const ProductCreateModal = ({
       Alert.alert('Lỗi', error.message || 'Không thể tạo sản phẩm.');
     }
   };
-  
 
   return (
     <Modal visible={visible} transparent animationType="fade">
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
+        style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           <Block
-            className="absolute left-0 right-0 mx-4 bg-white rounded-xl p-4 shadow-lg z-50 max-h-[95%]"
-            style={{ top: keyboardVisible ? 0 : '10%' }}
-          >
+            className="absolute left-0 right-0 z-50 mx-4 h-[95%] rounded-xl bg-white p-4 shadow-lg"
+            style={{ top: keyboardVisible ? 0 : '10%' }}>
             {/* Header */}
-            <Block className="flex-row justify-between items-center mb-4">
+            <Block className="mb-4 flex-row items-center justify-between">
               <Text type="semiBold16">Tạo sản phẩm mới</Text>
               <TouchableOpacity onPress={onClose}>
                 <Text className="text-red-500" type="regular12">
@@ -134,21 +133,17 @@ const ProductCreateModal = ({
             </Block>
 
             {/* Tabs */}
-            <Block className="flex-row gap-x-2 mb-3">
+            <Block className="mb-3 flex-row gap-x-2">
               {TABS.map((tab) => (
                 <TouchableOpacity
                   key={tab.key}
-                  className={`flex-1 py-3 rounded-xl items-center justify-center ${
+                  className={`flex-1 items-center justify-center rounded-xl py-3 ${
                     activeTab === tab.key ? 'bg-green-500' : 'bg-gray-200'
                   }`}
-                  onPress={() => setActiveTab(tab.key)}
-                >
+                  onPress={() => setActiveTab(tab.key)}>
                   <Text
-                    className={`${
-                      activeTab === tab.key ? 'text-white' : 'text-gray-700'
-                    } text-sm`}
-                    type="regular12"
-                  >
+                    className={`${activeTab === tab.key ? 'text-white' : 'text-gray-700'} text-sm`}
+                    type="regular12">
                     {tab.label}
                   </Text>
                 </TouchableOpacity>
@@ -156,15 +151,14 @@ const ProductCreateModal = ({
             </Block>
 
             {/* Tab Content */}
-            <Block className="flex-1 min-h-[300px]">{renderTab()}</Block>
+            <Block className="min-h-[300px] flex-1">{renderTab()}</Block>
 
             {/* Save Button */}
-            <Block className="mt-6 mb-4">
+            <Block className="mb-10 mt-6">
               <TouchableOpacity
                 onPress={handleSave}
-                className="bg-green-600 py-4 rounded-xl items-center justify-center"
-              >
-                <Text className="text-white text-lg" type="semiBold16">
+                className="items-center justify-center rounded-xl bg-green-600 py-4">
+                <Text className="text-lg text-white" type="semiBold16">
                   Lưu
                 </Text>
               </TouchableOpacity>

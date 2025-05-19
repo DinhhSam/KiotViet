@@ -3,7 +3,7 @@ import { Modal, Pressable, TextInput, TouchableOpacity } from 'react-native';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { Image } from '@components/base/Image';
-import { filter, impost, magnify, plus, list } from '@config/images';
+import { filter, magnify } from '@config/images';
 import ImportExcel from './ImportExcel';
 import ExportExcel from './ExportExcel';
 import FilterModal from '../Filter/FilterModal';
@@ -73,7 +73,7 @@ const ProductHeader = ({
   };
 
   const toggleMenuItem = (index: number) => {
-setMenuItems((prevItems) =>
+    setMenuItems((prevItems) =>
       prevItems.map((item, i) => (i === index ? { ...item, checked: !item.checked } : item))
     );
   };
@@ -85,44 +85,42 @@ setMenuItems((prevItems) =>
 
   const handleImportSuccess = async () => {
     console.log('Import thành công, đang cập nhật danh sách hóa đơn...');
-    // Thêm delay 1 giây để đảm bảo Firestore đồng bộ dữ liệu
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    // Dữ liệu sẽ được làm mới tự động qua onSnapshot, không cần gọi fetchOrders
   };
 
   return (
-    <Block className="relative z-50 flex-row items-center bg-gray-100 px-4 py-3">
-      <TouchableOpacity className="mr-3" onPress={() => setShowFilterModal(true)}>
-        <Image source={filter} className="h-5 w-5" />
+    <Block className="relative z-50 flex-row items-center px-6 py-4">
+      <TouchableOpacity className="mr-4" onPress={() => setShowFilterModal(true)}>
+        <Image source={filter} className="h-6 w-6" />
       </TouchableOpacity>
 
-      <Block className="mr-3 flex-1 flex-row items-center rounded border border-gray-300 bg-white px-3 py-2">
-        <Image source={magnify} className="mr-2 h-4 w-4" />
+      <Block className="mr-4 flex-1 flex-row items-center rounded border border-gray-300 bg-white px-4 py-3">
+        <Image source={magnify} className="mr-3 h-5 w-5" />
         <TextInput
           placeholder="Theo mã, tên hàng"
           placeholderTextColor="#6b7280"
-          className="flex-1 text-sm text-gray-800"
+          className="flex-1 text-lg text-gray-800"
           value={searchQuery}
           onChangeText={handleSearch}
         />
       </Block>
 
       {/* Thêm hoá đơn */}
-      <Block className="relative mr-2">
+      <Block className="relative mr-4">
         <TouchableOpacity
-          className="rounded bg-green-500 px-3 py-2"
+          className="rounded bg-green-500 px-4 py-3"
           onPress={() => {
             setShowMenu(!showMenu);
             setShowFile(false);
           }}>
-          <AntDesign name="plus" size={20} color="#fff" />
+          <AntDesign name="plus" size={24} color="#fff" />
         </TouchableOpacity>
         {showMenu && (
-          <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white shadow">
+          <Block className="absolute right-0 top-full z-50 w-72 rounded border border-gray-300 bg-white shadow-lg">
             <TouchableOpacity
-              className="border-b border-gray-200 px-4 py-3"
+              className="border-b border-gray-200 px-6 py-4"
               onPress={() => navigateTo(routes.PAYMENT)}>
-              <Text className="text-sm text-gray-800" type={'regular14'}>
+              <Text className="text-lg text-gray-800" type={'regular14'}>
                 Thêm hoá đơn
               </Text>
             </TouchableOpacity>
@@ -131,18 +129,18 @@ setMenuItems((prevItems) =>
       </Block>
 
       {/* Import / Export */}
-      <Block className="relative mr-2">
+      <Block className="relative mr-4">
         <TouchableOpacity
-          className="rounded bg-green-500 px-3 py-2"
+          className="rounded bg-green-500 px-4 py-3"
           onPress={() => {
             console.log('Import/Export button clicked, showFile:', !showFile);
             setShowFile(!showFile);
             setShowMenu(false);
           }}>
-          <FontAwesome name="file" size={20} color="#fff" />
+          <FontAwesome name="file" size={24} color="#fff" />
         </TouchableOpacity>
         {showFile && (
-          <Block className="absolute right-0 top-full z-50 w-64 rounded border border-gray-300 bg-white p-4 shadow">
+          <Block className="absolute right-0 top-full z-50 w-72 rounded border border-gray-300 bg-white p-4 shadow-lg">
             <ImportExcel
               renderAsDropdownItem={true}
               branchId={branchId}
@@ -162,21 +160,35 @@ setMenuItems((prevItems) =>
 
       {/* Nút menu mở rộng */}
       <TouchableOpacity
-        className=" flex-row items-center justify-center rounded bg-green-500 px-3 py-2"
-        onPress={() => setShowFeatureNotice(true)}>
-        <Feather className="mr-2" name="menu" size={20} color="#fff" />
-        <AntDesign name="caretdown" size={12} color="#fff" />
+        className="flex-row items-center justify-center rounded bg-green-500 px-4 py-3"
+        onPress={() => {
+          setIsMenuVisible(!isMenuVisible);
+          setShowMenu(false);
+          setShowFile(false);
+        }}>
+        <Feather name="menu" size={24} color="#fff" style={{ marginRight: 8 }} />
+        <AntDesign name="caretdown" size={16} color="#fff" />
       </TouchableOpacity>
 
       {/* Thanh menu xổ xuống */}
       {isMenuVisible && (
-        <Block className="absolute right-3 top-12 mt-3 w-96 rounded-lg border border-gray-300 bg-white p-3 shadow-lg">
+        <Block className="absolute right-6 top-16 mt-3 w-[600px] rounded-lg border border-gray-300 bg-white p-4 shadow-lg">
           <Block className="flex-row">
             <Block className="flex-1">
               {menuItems.slice(0, 12).map((item, index) => (
-                <Pressable key={index} className="mt-2 flex-row items-center py-1">
+                <Pressable key={index} className="mt-2 flex-row items-center py-2">
                   <CheckBox value={item.checked} onValueChange={() => toggleMenuItem(index)} />
-                  <Text type="medium14" className="ml-2 text-sm text-gray-700">
+                  <Text type="medium14" className="ml-3 text-lg text-gray-700">
+                    {item.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </Block>
+            <Block className="ml-6 flex-1">
+              {menuItems.slice(12).map((item, index) => (
+                <Pressable key={index} className="mt-2 flex-row items-center py-2">
+                  <CheckBox value={item.checked} onValueChange={() => toggleMenuItem(index + 12)} />
+                  <Text type="medium14" className="ml-3 text-lg text-gray-700">
                     {item.label}
                   </Text>
                 </Pressable>

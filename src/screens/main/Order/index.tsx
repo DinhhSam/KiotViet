@@ -324,15 +324,10 @@ export const Order = () => {
 
     if (filters.searchQuery) {
       updatedOrders = updatedOrders.filter((order) => {
-        // Kiểm tra xem id có khớp với từ khóa tìm kiếm không
         const matchesId = order.id.includes(filters.searchQuery!);
-
-        // Kiểm tra xem bất kỳ productName nào trong items có khớp với từ khóa tìm kiếm không
-        const matchesProductName = order.items.some((item: any) => {
-          return (item.productName || '').includes(filters.searchQuery!);
-        });
-
-        // Trả về true nếu id hoặc productName khớp với từ khóa
+        const matchesProductName = order.items.some((item: any) =>
+          (item.productName || '').includes(filters.searchQuery!)
+        );
         return matchesId || matchesProductName;
       });
     }
@@ -485,7 +480,9 @@ export const Order = () => {
   if (loading) {
     return (
       <Block className="flex-1 items-center justify-center">
-        <Text type="medium14">Đang tải dữ liệu...</Text>
+        <Text type="medium14" className="text-2xl text-gray-700">
+          Đang tải dữ liệu...
+        </Text>
       </Block>
     );
   }
@@ -493,7 +490,7 @@ export const Order = () => {
   if (error) {
     return (
       <Block className="flex-1 items-center justify-center">
-        <Text type="medium14" className="text-red-500">
+        <Text type="medium14" className="text-2xl text-red-500">
           {error}
         </Text>
       </Block>
@@ -501,8 +498,8 @@ export const Order = () => {
   }
 
   return (
-    <Block className="flex-1 bg-white">
-      <Block className="mt-2 flex-1">
+    <Block className="flex-1 bg-white px-6 py-4">
+      <Block className="mt-4 flex-1">
         <ProductHeader
           branchId={branchId}
           products={sortedOrders}
@@ -514,17 +511,15 @@ export const Order = () => {
         <Table
           columns={columns}
           data={sortedOrders}
-          containerClassName="px-2"
-          headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
-          headerCellClassName="text-xs font-bold text-gray-700 px-2"
-          rowClassName="border-b border-gray-200 py-2"
-          cellClassName="text-xs text-gray-800 px-2"
-          itemsPerPage={20}
+          containerClassName="px-4"
+          headerRowClassName="bg-blue-100 border-b border-gray-300 py-4"
+          headerCellClassName="text-lg font-bold text-gray-800 px-6"
+          rowClassName="border-b border-gray-200 py-4"
+          cellClassName="text-lg text-gray-800 px-6"
+          itemsPerPage={15}
           renderRowDetail={renderRowDetail}
         />
       </Block>
     </Block>
   );
 };
-
-export default Order;

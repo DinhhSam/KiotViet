@@ -148,10 +148,10 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
 
     return (
       <Block className="mb-2 flex-row items-center">
-        <Text type="medium14" className="text-sm text-gray-600" style={{ width: 200 }}>
+        <Text type="medium14" className="w-1/3 text-sm text-gray-600">
           {label}:
         </Text>
-        <Text type="medium14" className="flex-1 text-sm text-gray-800" numberOfLines={1}>
+        <Text type="medium14" className="w-2/3 flex-1 flex-wrap text-sm text-gray-800">
           {formatValue(value)}
         </Text>
       </Block>
@@ -502,124 +502,113 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
       row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
 
     return (
-      <Block className="bg-gray-50 p-4">
+      <Block className="bg-gray-50">
         <Text type="bold12" className="mb-3 text-lg font-bold text-gray-800">
           Chi tiết hóa đơn trả hàng
         </Text>
 
         <Block className="mb-4">
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={true}
-            className="w-full"
-            contentContainerStyle={{ flexGrow: 1 }}>
-            <Block className="flex-1">
-              <InfoRow label="Mã hóa đơn trả hàng" value={row.id} />
-              <InfoRow label="Mã hóa đơn gốc" value={row.receiptId} />
-              <InfoRow label="Thời gian tạo" value={row.createdAt} />
-              <InfoRow label="Khách hàng (ID)" value={row.customerId} />
-              <InfoRow
-                label="Phương thức thanh toán"
-                value={formatPaymentMethod(row.paymentInfo?.paymentMethod)}
-              />
-              <InfoRow label="Trạng thái" value={row.status} />
-              <InfoRow label="Chi nhánh" value={row.branchId} />
-              <InfoRow label="Nhân viên (ID)" value={row.staffId} />
-              <InfoRow label="Ghi chú" value={row.noted} />
-              <InfoRow label="Thời gian cập nhật" value={row.updatedAt} />
-              <InfoRow label="Người cập nhật" value={row.updatedBy} />
-              <InfoRow label="Tổng tiền" value={row.paymentInfo?.total} />
-              <InfoRow label="Giảm giá hóa đơn" value={row.paymentInfo?.discount} />
-            </Block>
-          </ScrollView>
+          <Block className="flex-1">
+            <InfoRow label="Mã hóa đơn trả hàng" value={row.id} />
+            <InfoRow label="Mã hóa đơn gốc" value={row.receiptId} />
+            <InfoRow label="Thời gian tạo" value={row.createdAt} />
+            <InfoRow label="Khách hàng (ID)" value={row.customerId} />
+            <InfoRow
+              label="Phương thức thanh toán"
+              value={formatPaymentMethod(row.paymentInfo?.paymentMethod)}
+            />
+            <InfoRow label="Trạng thái" value={row.status} />
+            <InfoRow label="Chi nhánh" value={row.branchId} />
+            <InfoRow label="Nhân viên (ID)" value={row.staffId} />
+            <InfoRow label="Ghi chú" value={row.noted} />
+            <InfoRow label="Thời gian cập nhật" value={row.updatedAt} />
+            <InfoRow label="Người cập nhật" value={row.updatedBy} />
+            <InfoRow label="Tổng tiền" value={row.paymentInfo?.total} />
+            <InfoRow label="Giảm giá hóa đơn" value={row.paymentInfo?.discount} />
+          </Block>
         </Block>
 
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Danh sách sản phẩm
           </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={true}
-            className="w-full"
-            contentContainerStyle={{ flexGrow: 1 }}>
-            <Block className="min-w-[1250px] rounded-lg border border-gray-200">
-              <Block className="flex-row border-b border-gray-300 bg-blue-100 py-2">
-                <Text className="w-[200px] px-2 font-bold text-gray-800" type={'regular12'}>
-                  Mã hàng
-                </Text>
-                <Text className="w-[300px] px-2 font-bold text-gray-800" type={'regular12'}>
-                  Tên hàng
-                </Text>
-                <Text
-                  className="w-[150px] px-2 text-center font-bold text-gray-800"
-                  type={'regular12'}>
-                  Số lượng
-                </Text>
-                <Text
-                  className="w-[200px] px-2 text-right font-bold text-gray-800"
-                  type={'regular12'}>
-                  Giảm giá
-                </Text>
-                <Text
-                  className="w-[200px] px-2 text-right font-bold text-gray-800"
-                  type={'regular12'}>
-                  Ghi chú
-                </Text>
-                <Text
-                  className="w-[200px] px-2 text-right font-bold text-gray-800"
-                  type={'regular12'}>
-                  Thành tiền
-                </Text>
-              </Block>
-              {row.items && row.items.length > 0 ? (
-                row.items.map((item: any, index: number) => (
-                  <Block
-                    key={index}
-                    className={`flex-row items-center border-b border-gray-200 py-2 ${
-                      index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
-                    }`}>
-                    <Text className="w-[200px] px-2 text-sm text-gray-700" type={'regular12'}>
-                      {item.productId || 'N/A'}
-                    </Text>
-                    <Text
-                      className="w-[300px] px-2 text-sm font-medium text-gray-800"
-                      type={'regular12'}>
-                      {item.productName || 'N/A'}
-                    </Text>
-                    <Text
-                      className="w-[150px] px-2 text-center text-sm text-gray-600"
-                      type={'regular12'}>
-                      {item.quantity || 0}
-                    </Text>
-                    <Text
-                      className="w-[200px] px-2 text-right text-sm text-gray-600"
-                      type={'regular12'}>
-                      {item.discount
-                        ? `${item.discount.value}${item.discount.type === 'percent' ? '%' : ' VND'}`
-                        : '--'}
-                    </Text>
-                    <Text
-                      className="w-[200px] px-2 text-right text-sm text-gray-600"
-                      type={'regular12'}>
-                      {item.notes || '--'}
-                    </Text>
-                    <Text
-                      className="w-[200px] px-2 text-right text-sm font-semibold text-gray-800"
-                      type={'regular12'}>
-                      {item.totalPrice ? formatCurrency(item.totalPrice) : 'N/A'}
-                    </Text>
-                  </Block>
-                ))
-              ) : (
-                <Block className="px-4 py-2">
-                  <Text className="text-center text-sm text-gray-600">
-                    Không có sản phẩm trong hóa đơn này.
+
+          <Block className="min-w-[1250px] rounded-lg border border-gray-200">
+            <Block className="flex-row border-b border-gray-300 bg-blue-100 py-2">
+              <Text className="w-[200px] px-2 font-bold text-gray-800" type={'regular12'}>
+                Mã hàng
+              </Text>
+              <Text className="w-[300px] px-2 font-bold text-gray-800" type={'regular12'}>
+                Tên hàng
+              </Text>
+              <Text
+                className="w-[150px] px-2 text-center font-bold text-gray-800"
+                type={'regular12'}>
+                Số lượng
+              </Text>
+              <Text
+                className="w-[200px] px-2 text-right font-bold text-gray-800"
+                type={'regular12'}>
+                Giảm giá
+              </Text>
+              <Text
+                className="w-[200px] px-2 text-right font-bold text-gray-800"
+                type={'regular12'}>
+                Ghi chú
+              </Text>
+              <Text
+                className="w-[200px] px-2 text-right font-bold text-gray-800"
+                type={'regular12'}>
+                Thành tiền
+              </Text>
+            </Block>
+            {row.items && row.items.length > 0 ? (
+              row.items.map((item: any, index: number) => (
+                <Block
+                  key={index}
+                  className={`flex-row items-center border-b border-gray-200 py-2 ${
+                    index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                  }`}>
+                  <Text className="w-[200px] px-2 text-sm text-gray-700" type={'regular12'}>
+                    {item.productId || 'N/A'}
+                  </Text>
+                  <Text
+                    className="w-[300px] px-2 text-sm font-medium text-gray-800"
+                    type={'regular12'}>
+                    {item.productName || 'N/A'}
+                  </Text>
+                  <Text
+                    className="w-[150px] px-2 text-center text-sm text-gray-600"
+                    type={'regular12'}>
+                    {item.quantity || 0}
+                  </Text>
+                  <Text
+                    className="w-[200px] px-2 text-right text-sm text-gray-600"
+                    type={'regular12'}>
+                    {item.discount
+                      ? `${item.discount.value}${item.discount.type === 'percent' ? '%' : ' VND'}`
+                      : '--'}
+                  </Text>
+                  <Text
+                    className="w-[200px] px-2 text-right text-sm text-gray-600"
+                    type={'regular12'}>
+                    {item.notes || '--'}
+                  </Text>
+                  <Text
+                    className="w-[200px] px-2 text-right text-sm font-semibold text-gray-800"
+                    type={'regular12'}>
+                    {item.totalPrice ? formatCurrency(item.totalPrice) : 'N/A'}
                   </Text>
                 </Block>
-              )}
-            </Block>
-          </ScrollView>
+              ))
+            ) : (
+              <Block className="px-4 py-2">
+                <Text className="text-center text-sm text-gray-600">
+                  Không có sản phẩm trong hóa đơn này.
+                </Text>
+              </Block>
+            )}
+          </Block>
         </Block>
 
         <Block className="mb-4">
@@ -639,7 +628,7 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
       <Block className="mb-4 flex-row justify-between">
         <Text type="bold20">Chọn hóa đơn trả hàng</Text>
         <TouchableOpacity onPress={() => navigateTo('goBack')}>
-          <AntDesign name="close" size={20} color="gray" />
+          <AntDesign name="close" size={24} color="#000" />
         </TouchableOpacity>
       </Block>
 
@@ -714,7 +703,7 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
         </Block>
       </Block>
 
-      <ScrollView horizontal={true}>
+      <ScrollView horizontal={false}>
         <Block className="mb-4 w-full">
           {loading ? (
             <Block className="items-center py-4">
@@ -739,7 +728,6 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
               cellClassName="text-xs text-gray-800 px-2"
               itemsPerPage={20}
               renderRowDetail={renderRowDetail}
-              rowStyle={(row) => (selected.includes(row.id) ? { backgroundColor: '#e0f7fa' } : {})}
             />
           )}
           {!loading && !error && !shouldFetch && (

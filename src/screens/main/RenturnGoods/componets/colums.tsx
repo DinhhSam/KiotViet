@@ -173,7 +173,7 @@ export const InventoryColumns = ({
       title: (
         <TouchableOpacity onPress={handleIdSort} className="flex-row items-center">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
-            Mã hóa đơn
+            Mã trả hàng
           </Text>
           {sortState.id !== 'none' && (
             <AntDesign

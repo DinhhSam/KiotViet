@@ -303,7 +303,7 @@ const FilterModal = ({
     <>
       <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
         <Block className="flex-1 items-center justify-center bg-black/50">
-          <Block className="h-[85%] w-11/12 max-w-[400px] rounded-2xl bg-white p-4">
+          <Block className="h-[90%] w-[80%] max-w-[1000px] rounded-2xl bg-white p-8">
             <Block className="mb-4 flex-row items-center justify-between">
               <Text type="bold20" className="text-xl font-bold text-gray-800">
                 Bộ lọc hóa đơn
@@ -342,7 +342,7 @@ const FilterModal = ({
                   <AntDesign name="down" size={16} color="#9ca3af" />
                 </TouchableOpacity>
                 {showTimeOptions && selectedCreatedTime === 'Toàn thời gian' && (
-                  <ScrollView className="mt-4 max-h-64 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
+                  <ScrollView className="mt-4 max-h-[400px] rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
                     {['Theo ngày', 'Theo tuần', 'Theo tháng', 'Theo quý', 'Theo năm'].map(
                       (group) => (
                         <Block key={group} className="mb-3">
@@ -444,13 +444,13 @@ const FilterModal = ({
                 <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
                   Trạng thái
                 </Text>
-                <Block className="h-14 flex-row justify-between">
+                <Block className="flex-row flex-wrap justify-between gap-2">
                   {typeOptions.map((type) => (
                     <TouchableOpacity
                       key={type}
                       activeOpacity={0.8}
                       onPress={() => setSelectedType(type)}
-                      className={`flex-1 items-center justify-center rounded-lg p-2 ${
+                      className={`w-[48%] items-center justify-center rounded-lg p-2 md:w-[23%] ${
                         selectedType === type ? 'bg-green-500' : 'bg-gray-200'
                       }`}>
                       <Text
@@ -473,7 +473,7 @@ const FilterModal = ({
                 <TextInput
                   placeholder="Nhập mã người tạo"
                   placeholderTextColor="#9ca3af"
-                  className="rounded border border-gray-300 px-3 py-2 text-sm text-gray-800"
+                  className="rounded border border-gray-300 px-5 py-3 text-sm text-gray-800"
                   value={createdBy}
                   onChangeText={setCreatedBy}
                 />
@@ -487,7 +487,7 @@ const FilterModal = ({
                 <TextInput
                   placeholder="Nhập mã người bán"
                   placeholderTextColor="#9ca3af"
-                  className="rounded border border-gray-300 px-3 py-2 text-sm text-gray-800"
+                  className="rounded border border-gray-300 px-5 py-3 text-sm text-gray-800"
                   value={staffId}
                   onChangeText={setStaffId}
                 />
@@ -566,14 +566,14 @@ const FilterModal = ({
             <Block className="flex-row justify-between">
               <TouchableOpacity
                 onPress={handleResetFilters}
-                className="h-10 w-[48%] items-center justify-center rounded-md bg-gray-500">
+                className="h-16 w-[48%] items-center justify-center rounded-md bg-gray-500">
                 <Text type="bold18" className="color-white">
                   Đặt lại
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleApplyFilters}
-                className="h-10 w-[48%] items-center justify-center rounded-md bg-green-500">
+                className="h-16 w-[48%] items-center justify-center rounded-md bg-green-500">
                 <Text type="bold18" className="color-white">
                   Hoàn tất
                 </Text>

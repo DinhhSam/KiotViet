@@ -326,7 +326,7 @@ export const ListOfGoods = () => {
         columns={columns}
         data={sortedProducts}
         containerClassName="px-2 z-0"
-        headerRowClassName="bg-blue-100 mt-2 border-b border-gray-300 py-2"
+        headerRowClassName="bg-blue-100 mt-6 border-b border-gray-300 py-2"
         headerCellClassName="text-xs font-bold text-gray-700 px-2"
         rowClassName="border-b border-gray-200 py-2"
         cellClassName="text-xs text-gray-800 px-2"
