@@ -26,6 +26,7 @@ const routes = {
   PAYMENT: 'Payment',
   CASH_BOOK: 'CashBookScreen',
   BRANCH_MANAGEMENT: 'BranchManagement',
+  RETURNRECEIPT: 'ReturnReceipt',
 };
 
 export default routes;
