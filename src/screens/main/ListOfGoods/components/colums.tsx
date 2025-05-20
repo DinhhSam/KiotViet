@@ -18,7 +18,7 @@ type TableColumnsProps = {
   toggleSelect: (id: string) => void;
   toggleFavorite: (id: string) => void;
   handleSort: (
-    column: 'id' | 'name' | 'sellingPrice' | 'star',
+    column: 'id' | 'name' | 'sellingPrice' | 'star' | 'createdAt', // Thêm createdAt
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => void;
   sortState: {
@@ -26,6 +26,7 @@ type TableColumnsProps = {
     name: 'asc' | 'desc' | 'none';
     sellingPrice: 'desc' | 'asc' | 'none';
     star: 'asc' | 'desc' | 'favoritesFirst' | 'none';
+    createdAt: 'asc' | 'desc' | 'none'; // Thêm trạng thái cho cột createdAt
   };
 };
 
@@ -73,6 +74,13 @@ export const TableColumns = ({
     if (sortState.sellingPrice === 'none') handleSort('sellingPrice', 'desc');
     else if (sortState.sellingPrice === 'desc') handleSort('sellingPrice', 'asc');
     else if (sortState.sellingPrice === 'asc') handleSort('sellingPrice', 'none');
+  };
+
+  const handleCreatedAtSort = () => {
+    // Thêm hàm xử lý sắp xếp cho cột Ngày tạo
+    if (sortState.createdAt === 'none') handleSort('createdAt', 'asc');
+    else if (sortState.createdAt === 'asc') handleSort('createdAt', 'desc');
+    else if (sortState.createdAt === 'desc') handleSort('createdAt', 'none');
   };
 
   return [
@@ -156,6 +164,29 @@ export const TableColumns = ({
       render: (_: any, row: Product) => (
         <Text type="medium14" className="text-xs text-gray-800">
           {row.name}
+        </Text>
+      ),
+    },
+    {
+      key: 'createdAt',
+      title: (
+        <TouchableOpacity onPress={handleCreatedAtSort} className="flex-row items-center">
+          <Text type="medium14" className="text-xs font-bold text-gray-700">
+            Ngày tạo
+          </Text>
+          {sortState.createdAt !== 'none' && (
+            <AntDesign
+              name={sortState.createdAt === 'asc' ? 'arrowup' : 'arrowdown'}
+              size={16}
+              color="#000"
+              style={{ marginLeft: 4 }}
+            />
+          )}
+        </TouchableOpacity>
+      ),
+      render: (_: any, row: Product) => (
+        <Text type="medium14" className="text-xs text-gray-800">
+          {row.createdAt ? new Date(row.createdAt).toLocaleDateString('vi-VN') : 'N/A'}
         </Text>
       ),
     },
