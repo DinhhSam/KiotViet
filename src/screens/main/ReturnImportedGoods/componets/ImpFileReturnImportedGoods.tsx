@@ -678,35 +678,24 @@ export const ImpFileReturnImportedGoods = ({ route }: { route: any }) => {
               />
             </Block>
           </Block>
-
-          <Block className="border-t border-gray-200 bg-gray-50 px-4 py-3">
-            <Text type="bold14" className="text.sm mb-1 text-gray-500">
-              Kiểm gần đây
-            </Text>
-            <Block className="rounded-md border border-gray-200 bg-white p-3">
-              <Text type="bold14" className="text.sm italic text-gray-400">
-                Không có dữ liệu
-              </Text>
-            </Block>
-          </Block>
-
-          <Block className="flex-row justify-between border-t border-gray-200 bg-white px-4 py-4">
-            <TouchableOpacity
-              className="mr-2 flex-1 items-center rounded-xl bg-blue-600 py-3"
-              onPress={handleSaveDraft}>
-              <Text type="bold14" className="font-semibold text-white">
-                Lưu tạm
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              className="ml-2 flex-1 items-center rounded-xl bg-green-600 py-3"
-              onPress={handleComplete}>
-              <Text type="bold14" className="font-semibold text-white">
-                Hoàn thành
-              </Text>
-            </TouchableOpacity>
-          </Block>
         </ScrollView>
+
+        <Block className="flex-row justify-between border-t border-gray-200 bg-white px-4 py-4">
+          <TouchableOpacity
+            className="mr-2 flex-1 items-center rounded-xl bg-blue-600 py-3"
+            onPress={handleSaveDraft}>
+            <Text type="bold14" className="font-semibold text-white">
+              Lưu tạm
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            className="ml-2 flex-1 items-center rounded-xl bg-green-600 py-3"
+            onPress={handleComplete}>
+            <Text type="bold14" className="font-semibold text-white">
+              Hoàn thành
+            </Text>
+          </TouchableOpacity>
+        </Block>
       </KeyboardAvoidingView>
     </Block>
   );

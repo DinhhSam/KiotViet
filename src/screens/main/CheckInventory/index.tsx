@@ -47,15 +47,12 @@ const InfoRow = ({ label, value }: InfoRowProps) => {
   };
 
   return (
-    <Block className="mb-2 w-full flex-row items-start justify-between">
-      <Text type="regular14" className="w-[40%] text-gray-600">
+    <Block className="mb-2 w-full flex-row  ">
+      <Text type="regular14" className="w-1/3 text-gray-600">
         {label}
       </Text>
 
-      <Text
-        type="regular14"
-        className="w-[30%] text-right text-gray-800"
-        style={{ flexWrap: 'wrap', textAlign: 'right' }}>
+      <Text type="regular14" className="w-2/3 pl-2  text-gray-800" style={{ flexWrap: 'wrap' }}>
         {formatValue(value)}
       </Text>
     </Block>
@@ -305,7 +302,7 @@ export const CheckInventory = () => {
         <Block className="flex-row justify-between">
           <TouchableOpacity
             onPress={handleSave}
-            className="flex-row items-center rounded bg-green-500 px-4 py-2">
+            className="w-1/4 flex-row items-center justify-center rounded bg-green-500 px-4 py-2">
             <MaterialIcons name="save" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               Lưu
@@ -313,7 +310,7 @@ export const CheckInventory = () => {
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handlePrint}
-            className="flex-row items-center rounded bg-gray-500 px-4 py-2">
+            className="w-1/4 flex-row items-center justify-center rounded bg-gray-500 px-4 py-2">
             <AntDesign name="printer" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               In
@@ -321,7 +318,7 @@ export const CheckInventory = () => {
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleCopy}
-            className="flex-row items-center rounded bg-green-500 px-4 py-2">
+            className="w-1/4 flex-row items-center justify-center rounded bg-green-500 px-4 py-2">
             <Feather name="copy" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               Sao chép
@@ -329,7 +326,7 @@ export const CheckInventory = () => {
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleCancel}
-            className="flex-row items-center rounded bg-red-500 px-4 py-2">
+            className="w-1/4 flex-row items-center justify-center rounded bg-red-500 px-4 py-2">
             <Feather name="trash-2" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               Hủy bỏ

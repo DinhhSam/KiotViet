@@ -303,7 +303,7 @@ const FilterModal = ({
     <>
       <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
         <Block className="flex-1 items-center justify-center bg-black/50">
-          <Block className="h-[85%] w-11/12 max-w-[400px] rounded-2xl bg-white p-4">
+          <Block className="h-[85%] w-[80%] rounded-2xl bg-white p-4">
             <Block className="mb-4 flex-row items-center justify-between">
               <Text type="bold20" className="text-xl font-bold text-gray-800">
                 Bộ lọc hóa đơn
@@ -476,7 +476,7 @@ const FilterModal = ({
                 <TouchableOpacity
                   onPress={() => setShowBrandOptions(!showBrandOptions)}
                   className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                  <Text type="medium12" className="text-sm text-gray-800">
+                  <Text type="medium14" className="text-sm text-gray-800">
                     {selectedBrand}
                   </Text>
                   <AntDesign name={showBrandOptions ? 'up' : 'down'} size={16} color="#9ca3af" />
@@ -490,9 +490,9 @@ const FilterModal = ({
                           setSelectedBrand(brand);
                           setShowBrandOptions(false);
                         }}
-                        className="flex-row items-center py-1">
+                        className="mt-2 flex-row items-center py-1">
                         {getBrandIcon(brand)}
-                        <Text type="medium14" className="text-blue-600">
+                        <Text type="medium14" className=" text-blue-600">
                           {brand}
                         </Text>
                       </TouchableOpacity>
@@ -508,8 +508,8 @@ const FilterModal = ({
                 </Text>
                 <TouchableOpacity
                   onPress={() => setShowPaymentMethodOptions(!showPaymentMethodOptions)}
-                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                  <Text type="medium12" className="text-sm text-gray-800">
+                  className=" flex-row  items-center justify-between border-b border-gray-200 px-2 py-3">
+                  <Text type="medium14" className="text-sm text-gray-800">
                     {selectedPaymentMethod}
                   </Text>
                   <AntDesign
@@ -527,8 +527,8 @@ const FilterModal = ({
                           setSelectedPaymentMethod(method);
                           setShowPaymentMethodOptions(false);
                         }}
-                        className="py-1">
-                        <Text type="medium12" className="text-blue-600">
+                        className="mt-2 py-1">
+                        <Text type="medium14" className="text-blue-600">
                           {method}
                         </Text>
                       </TouchableOpacity>
@@ -541,14 +541,14 @@ const FilterModal = ({
             <Block className="flex-row justify-between">
               <TouchableOpacity
                 onPress={handleResetFilters}
-                className="h-10 w-[48%] items-center justify-center rounded-md bg-gray-500">
+                className="h-14 w-[48%] items-center justify-center rounded-md bg-gray-500">
                 <Text type="bold18" className="color-white">
                   Đặt lại
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleApplyFilters}
-                className="h-10 w-[48%] items-center justify-center rounded-md bg-green-500">
+                className="h-14 w-[48%] items-center justify-center rounded-md bg-green-500">
                 <Text type="bold18" className="color-white">
                   Hoàn tất
                 </Text>

@@ -552,7 +552,7 @@ const FilterModal = forwardRef(
       <>
         <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
           <Block className="flex-1 items-center justify-center bg-black/50">
-            <Block className="h-[85%] w-11/12 max-w-[400px] rounded-2xl bg-white p-4">
+            <Block className=" h-[90%] w-[80%] rounded-2xl bg-white p-4">
               <Block className="mb-4 flex-row items-center justify-between">
                 <Text type="bold20" className="text-xl font-bold text-gray-800">
                   Bộ lọc sản phẩm
@@ -832,14 +832,14 @@ const FilterModal = forwardRef(
                   onPress={() => {
                     onResetFilters();
                   }}
-                  className="h-10 flex-1 items-center justify-center rounded-md bg-gray-500">
+                  className="h-14 flex-1 items-center justify-center rounded-md bg-gray-500">
                   <Text type="bold18" className="text-white">
                     Đặt lại
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={handleApplyFilters}
-                  className="h-10 flex-1 items-center justify-center rounded-md bg-green-500">
+                  className="h-14 flex-1 items-center justify-center rounded-md bg-green-500">
                   <Text type="bold18" className="text-white">
                     Áp dụng
                   </Text>
