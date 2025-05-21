@@ -25,8 +25,8 @@ const SaleModeFilter = ({
 
   const renderDropdown = (field: string, setFieldValue: any) => (
     <Modal transparent visible={showDropdown === field} animationType="fade">
-      <Block className="flex-1 justify-center items-center bg-black/50">
-        <Block className="bg-white rounded p-4 w-3/4">
+      <Block className="flex-1 items-center justify-center bg-black/50">
+        <Block className="w-3/4 rounded bg-white p-4">
           {dropdownOptions[field].map((item) => (
             <TouchableOpacity
               key={item}
@@ -34,16 +34,14 @@ const SaleModeFilter = ({
               onPress={() => {
                 setFieldValue(field, item);
                 setShowDropdown(null);
-              }}
-            >
+              }}>
               <Text className="text-base">{item}</Text>
             </TouchableOpacity>
           ))}
           <TouchableOpacity
             onPress={() => setShowDropdown(null)}
-            className="mt-4 p-2 rounded bg-gray-200 items-center"
-          >
-            <Text className="text-gray-700 font-bold">Đóng</Text>
+            className="mt-4 items-center rounded bg-gray-200 p-2">
+            <Text className="font-bold text-gray-700">Đóng</Text>
           </TouchableOpacity>
         </Block>
       </Block>
@@ -52,10 +50,10 @@ const SaleModeFilter = ({
 
   return (
     <Modal visible={visible} transparent animationType="slide">
-      <Block className="flex-1 justify-end bg-black/30">
-        <Block className="bg-white rounded-t-2xl p-4 max-h-[90%]">
+      <Block className="flex-1 items-center justify-center bg-black/30">
+        <Block className="h-[30%] w-[70%] rounded-t-2xl bg-white p-4">
           {/* Header */}
-          <Block className="flex-row justify-between items-center mb-4">
+          <Block className="mb-4 flex-row items-center justify-between">
             <Text className="text-lg font-bold">Bộ lọc</Text>
             <TouchableOpacity onPress={onClose}>
               <Text className="text-primary">Đóng</Text>
@@ -68,29 +66,26 @@ const SaleModeFilter = ({
               <Block className="space-y-4">
                 {/* Mối quan tâm */}
                 <Block>
-                  <Text className="font-bold mb-2">Mối quan tâm</Text>
+                  <Text className="mb-2 font-bold">Mối quan tâm</Text>
                   <TouchableOpacity
-                    className="border border-gray-300 bg-gray-50 rounded p-3"
-                    onPress={() => setShowDropdown('interest')}
-                  >
+                    className="rounded border border-gray-300 bg-gray-50 p-3"
+                    onPress={() => setShowDropdown('interest')}>
                     <Text>{values.interest || 'Chọn mối quan tâm'}</Text>
                   </TouchableOpacity>
                   {showDropdown === 'interest' && renderDropdown('interest', setFieldValue)}
                 </Block>
 
                 {/* Buttons */}
-                <Block className="flex-row space-x-4 mt-4">
+                <Block className="mt-4 flex-row space-x-4">
                   <TouchableOpacity
-                    className="flex-1 items-center justify-center bg-green-500 rounded p-3"
-                    onPress={handleSubmit as any}
-                  >
-                    <Text className="text-white font-bold">Áp dụng</Text>
+                    className="flex-1 items-center justify-center rounded bg-green-500 p-3"
+                    onPress={handleSubmit as any}>
+                    <Text className="font-bold text-white">Áp dụng</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    className="flex-1 items-center justify-center border border-green-500 bg-white rounded p-3"
-                    onPress={onClose}
-                  >
-                    <Text className="text-green-500 font-bold">Đóng</Text>
+                    className="flex-1 items-center justify-center rounded border border-green-500 bg-white p-3"
+                    onPress={onClose}>
+                    <Text className="font-bold text-green-500">Đóng</Text>
                   </TouchableOpacity>
                 </Block>
               </Block>

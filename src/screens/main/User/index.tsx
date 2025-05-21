@@ -31,7 +31,7 @@ const UserScreen = () => {
       const endDate = new Date();
       const startDate = new Date();
       startDate.setFullYear(endDate.getFullYear() - 1);
-  
+
       const res = await CustomerService.getCustomers(branchId, startDate, endDate, 1, 100);
       setCustomers(res.data || []);
     } catch (err) {
@@ -41,20 +41,20 @@ const UserScreen = () => {
       setLoading(false);
     }
   };
-  
+
   useEffect(() => {
     if (!user) {
       console.log('⏳ Chờ user được load...');
       return;
     }
-  
+
     if (!branchId) {
       console.log('❌ Không tìm thấy branchId trong user:', user);
       setError('Không tìm thấy branchId trong thông tin người dùng');
       setLoading(false);
       return;
     }
-  
+
     const fetchCustomers = async () => {
       console.log('✅ Bắt đầu fetch khách hàng với branchId:', branchId);
       setLoading(true);
@@ -62,7 +62,7 @@ const UserScreen = () => {
         const endDate = new Date();
         const startDate = new Date();
         startDate.setFullYear(endDate.getFullYear() - 1);
-  
+
         const res = await CustomerService.getCustomers(branchId, startDate, endDate, 1, 100);
         setCustomers(res.data || []);
         setError(null);
@@ -73,20 +73,16 @@ const UserScreen = () => {
         setLoading(false);
       }
     };
-  
+
     fetchCustomers();
   }, [user, branchId]);
-  
+
   const toggleSelect = (id: string) => {
-    setSelected((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
+    setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
   };
 
   const toggleFavorite = (id: string) => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
+    setFavorites((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
   };
 
   const handleSort = (
@@ -116,7 +112,7 @@ const UserScreen = () => {
     } else if (sortState.id === 'desc') {
       updated.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
     }
-    
+
     if (sortState.name === 'asc')
       updated.sort((a, b) => a.fullName?.localeCompare(b.fullName || '') || 0);
     else if (sortState.name === 'desc')
@@ -177,7 +173,7 @@ const UserScreen = () => {
           products={sortedCustomers}
           setProducts={setCustomers}
           loading={loading}
-          reloadCustomers={reloadCustomers} 
+          reloadCustomers={reloadCustomers}
         />
         <Block className="mt-2 flex-1">
           <Table
@@ -188,8 +184,10 @@ const UserScreen = () => {
             headerCellClassName="text-[12px] font-semibold text-gray-700 px-2"
             rowClassName="border-b border-gray-200 py-2"
             cellClassName="text-[12px] text-gray-800 px-2"
-            itemsPerPage={10}
-            renderRowDetail={(row) => <CustomerDetail row={row} onCustomerUpdated={reloadCustomers}  />}
+            itemsPerPage={15}
+            renderRowDetail={(row) => (
+              <CustomerDetail row={row} onCustomerUpdated={reloadCustomers} />
+            )}
             isLoading={loading}
           />
         </Block>

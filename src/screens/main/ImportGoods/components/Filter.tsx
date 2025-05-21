@@ -82,12 +82,27 @@ const FilterModal = ({ visible, onClose, onFilter }: Props) => {
         thirtyDaysAgo.setDate(startOfDay.getDate() - 30);
         return { from: thirtyDaysAgo, to: endOfDay };
       case 'Quý này':
-        const startOfQuarter = new Date(startOfDay.getFullYear(), Math.floor(startOfDay.getMonth() / 3) * 3, 1);
+        const startOfQuarter = new Date(
+          startOfDay.getFullYear(),
+          Math.floor(startOfDay.getMonth() / 3) * 3,
+          1
+        );
         return { from: startOfQuarter, to: endOfDay };
       case 'Quý Trước':
-        const startOfLastQuarter = new Date(startOfDay.getFullYear(), Math.floor(startOfDay.getMonth() / 3) * 3 - 3, 1);
-        const endOfLastQuarter = new Date(startOfDay.getFullYear(), Math.floor(startOfDay.getMonth() / 3) * 3, 0);
-        return { from: startOfLastQuarter, to: new Date(endOfLastQuarter.setHours(23, 59, 59, 999)) };
+        const startOfLastQuarter = new Date(
+          startOfDay.getFullYear(),
+          Math.floor(startOfDay.getMonth() / 3) * 3 - 3,
+          1
+        );
+        const endOfLastQuarter = new Date(
+          startOfDay.getFullYear(),
+          Math.floor(startOfDay.getMonth() / 3) * 3,
+          0
+        );
+        return {
+          from: startOfLastQuarter,
+          to: new Date(endOfLastQuarter.setHours(23, 59, 59, 999)),
+        };
       case 'Năm nay':
         const startOfYear = new Date(startOfDay.getFullYear(), 0, 1);
         return { from: startOfYear, to: endOfDay };
@@ -136,145 +151,144 @@ const FilterModal = ({ visible, onClose, onFilter }: Props) => {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
-        keyboardVerticalOffset={Platform.OS === 'android' ? 45 : 30}
-      >
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
-          <Block className="flex-1 justify-end bg-black/50 bg-opacity-50">
-            <Block className="relative h-[80%] rounded-t-2xl bg-white p-4">
-              <TouchableOpacity onPress={onClose} className="absolute right-4 top-4 z-10">
-                <AntDesign name="closecircle" size={24} color="gray" />
-              </TouchableOpacity>
+        keyboardVerticalOffset={Platform.OS === 'android' ? 45 : 30}>
+        <Block className="z-50 flex-1 justify-end bg-black/50 bg-opacity-50">
+          <Block className=" h-[50%] rounded-t-2xl bg-white p-4">
+            <TouchableOpacity onPress={onClose} className="absolute right-4 top-4 z-10">
+              <AntDesign name="closecircle" size={24} color="gray" />
+            </TouchableOpacity>
 
-              <Text className="mb-4 text-xl font-bold">Phiếu xuất huỷ</Text>
+            <Text className="mb-4 text-xl font-bold">Phiếu xuất huỷ</Text>
 
-              <Block className="mb-6 mt-3">
-                <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
-                  Thời gian tạo
-                </Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    setSelectedCreatedTime('Toàn thời gian');
-                    setShowTimeOptions(!showTimeOptions);
-                  }}
-                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                  <Block className="flex-row items-center">
-                    <Ionicons
-                      name={
-                        selectedCreatedTime === 'Toàn thời gian'
-                          ? 'radio-button-on'
-                          : 'radio-button-off'
-                      }
-                      size={18}
-                      color={selectedCreatedTime === 'Toàn thời gian' ? '#3b82f6' : '#9ca3af'}
-                      style={{ marginRight: 8 }}
-                    />
-                    <Text type="medium12" className="text-sm text-gray-800">
-                      {selectedPresetTime}
-                    </Text>
-                  </Block>
-                  <AntDesign name="down" size={16} color="#9ca3af" />
-                </TouchableOpacity>
-                {showTimeOptions && selectedCreatedTime === 'Toàn thời gian' && (
-                  <ScrollView className="mt-4 max-h-64 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
-                    {['Theo ngày', 'Theo tuần', 'Theo tháng', 'Theo quý', 'Theo năm'].map((group) => (
-                      <Block key={group} className="mb-3">
-                        <Text type="medium12" className="mb-1 text-sm font-semibold text-gray-700">
-                          {group}
-                        </Text>
-                        {timeOptions
-                          .filter((option) => option.group === group)
-                          .map((option) => (
-                            <TouchableOpacity
-                              key={option.label}
-                              onPress={() => {
-                                setSelectedPresetTime(option.label);
-                                setShowTimeOptions(false);
-                              }}
-                              className="py-1">
-                              <Text type="medium12" className="text-blue-600">
-                                {option.label}
-                              </Text>
-                            </TouchableOpacity>
-                          ))}
-                      </Block>
-                    ))}
-                  </ScrollView>
-                )}
-                <TouchableOpacity
-                  onPress={() => {
-                    setSelectedCreatedTime('Lựa chọn khác');
-                    setShowTimeOptions(false);
-                  }}
-                  className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
-                  <Block className="flex-row items-center">
-                    <Ionicons
-                      name={
-                        selectedCreatedTime === 'Lựa chọn khác' ? 'radio-button-on' : 'radio-button-off'
-                      }
-                      size={18}
-                      color={selectedCreatedTime === 'Lựa chọn khác' ? '#3b82f6' : '#9ca3af'}
-                      style={{ marginRight: 8 }}
-                    />
-                    <Text type="medium12" className="text-sm text-gray-800">
-                      Lựa chọn khác
-                    </Text>
-                  </Block>
-                  <AntDesign name="calendar" size={16} color="#9ca3af" />
-                </TouchableOpacity>
-                {selectedCreatedTime === 'Lựa chọn khác' && (
-                  <Block className="mt-2 space-y-2">
-                    <TouchableOpacity
-                      onPress={() => setShowCreatedFromDate(true)}
-                      className="rounded-lg border border-gray-300 px-4 py-2">
-                      <Text type="medium12" className="text-sm text-gray-700">
-                        {createdFromDate
-                          ? `Từ ngày: ${createdFromDate.toLocaleDateString()}`
-                          : 'Chọn từ ngày'}
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => setShowCreatedToDate(true)}
-                      className="rounded-lg border border-gray-300 px-4 py-2">
-                      <Text type="medium12" className="text-sm text-gray-700">
-                        {createdToDate
-                          ? `Đến ngày: ${createdToDate.toLocaleDateString()}`
-                          : 'Chọn đến ngày'}
-                      </Text>
-                    </TouchableOpacity>
-                  </Block>
-                )}
-                {showCreatedFromDate && (
-                  <DateTimePicker
-                    value={createdFromDate || new Date()}
-                    mode="date"
-                    display={Platform.OS === 'ios' ? 'inline' : 'default'}
-                    onChange={(event, date) => {
-                      setShowCreatedFromDate(false);
-                      if (date) setCreatedFromDate(date);
-                    }}
+            <Block className="mb-6 mt-3">
+              <Text type="bold18" className="mb-2 text-sm font-semibold text-gray-600">
+                Thời gian tạo
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setSelectedCreatedTime('Toàn thời gian');
+                  setShowTimeOptions(!showTimeOptions);
+                }}
+                className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
+                <Block className="flex-row items-center">
+                  <Ionicons
+                    name={
+                      selectedCreatedTime === 'Toàn thời gian'
+                        ? 'radio-button-on'
+                        : 'radio-button-off'
+                    }
+                    size={18}
+                    color={selectedCreatedTime === 'Toàn thời gian' ? '#3b82f6' : '#9ca3af'}
+                    style={{ marginRight: 8 }}
                   />
-                )}
-                {showCreatedToDate && (
-                  <DateTimePicker
-                    value={createdToDate || new Date()}
-                    mode="date"
-                    display={Platform.OS === 'ios' ? 'inline' : 'default'}
-                    onChange={(event, date) => {
-                      setShowCreatedToDate(false);
-                      if (date) setCreatedToDate(date);
-                    }}
-                  />
-                )}
-              </Block>
-
-              <TouchableOpacity onPress={handleFilter} className="mt-2 rounded-xl bg-green-500 py-3">
-                <Text type="bold14" className="text-center font-medium text-white">
-                  Hoàn tất
-                </Text>
+                  <Text type="medium12" className="text-sm text-gray-800">
+                    {selectedPresetTime}
+                  </Text>
+                </Block>
+                <AntDesign name="down" size={16} color="#9ca3af" />
               </TouchableOpacity>
+              {showTimeOptions && selectedCreatedTime === 'Toàn thời gian' && (
+                <ScrollView className="mt-4 max-h-64 rounded-md border border-gray-300 bg-white px-4 py-2 shadow">
+                  {['Theo ngày', 'Theo tuần', 'Theo tháng', 'Theo quý', 'Theo năm'].map((group) => (
+                    <Block key={group} className="mb-3">
+                      <Text type="medium12" className="mb-1 text-sm font-semibold text-gray-700">
+                        {group}
+                      </Text>
+                      {timeOptions
+                        .filter((option) => option.group === group)
+                        .map((option) => (
+                          <TouchableOpacity
+                            key={option.label}
+                            onPress={() => {
+                              setSelectedPresetTime(option.label);
+                              setShowTimeOptions(false);
+                            }}
+                            className="py-1">
+                            <Text type="medium12" className="text-blue-600">
+                              {option.label}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                    </Block>
+                  ))}
+                </ScrollView>
+              )}
+              <TouchableOpacity
+                onPress={() => {
+                  setSelectedCreatedTime('Lựa chọn khác');
+                  setShowTimeOptions(false);
+                }}
+                className="flex-row items-center justify-between border-b border-gray-200 px-2 py-3">
+                <Block className="flex-row items-center">
+                  <Ionicons
+                    name={
+                      selectedCreatedTime === 'Lựa chọn khác'
+                        ? 'radio-button-on'
+                        : 'radio-button-off'
+                    }
+                    size={18}
+                    color={selectedCreatedTime === 'Lựa chọn khác' ? '#3b82f6' : '#9ca3af'}
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text type="medium12" className="text-sm text-gray-800">
+                    Lựa chọn khác
+                  </Text>
+                </Block>
+                <AntDesign name="calendar" size={16} color="#9ca3af" />
+              </TouchableOpacity>
+              {selectedCreatedTime === 'Lựa chọn khác' && (
+                <Block className="mt-2 space-y-2">
+                  <TouchableOpacity
+                    onPress={() => setShowCreatedFromDate(true)}
+                    className="rounded-lg border border-gray-300 px-4 py-2">
+                    <Text type="medium12" className="text-sm text-gray-700">
+                      {createdFromDate
+                        ? `Từ ngày: ${createdFromDate.toLocaleDateString()}`
+                        : 'Chọn từ ngày'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setShowCreatedToDate(true)}
+                    className="rounded-lg border border-gray-300 px-4 py-2">
+                    <Text type="medium12" className="text-sm text-gray-700">
+                      {createdToDate
+                        ? `Đến ngày: ${createdToDate.toLocaleDateString()}`
+                        : 'Chọn đến ngày'}
+                    </Text>
+                  </TouchableOpacity>
+                </Block>
+              )}
+              {showCreatedFromDate && (
+                <DateTimePicker
+                  value={createdFromDate || new Date()}
+                  mode="date"
+                  display={Platform.OS === 'ios' ? 'inline' : 'default'}
+                  onChange={(event, date) => {
+                    setShowCreatedFromDate(false);
+                    if (date) setCreatedFromDate(date);
+                  }}
+                />
+              )}
+              {showCreatedToDate && (
+                <DateTimePicker
+                  value={createdToDate || new Date()}
+                  mode="date"
+                  display={Platform.OS === 'ios' ? 'inline' : 'default'}
+                  onChange={(event, date) => {
+                    setShowCreatedToDate(false);
+                    if (date) setCreatedToDate(date);
+                  }}
+                />
+              )}
             </Block>
+
+            <TouchableOpacity onPress={handleFilter} className="mt-2 rounded-xl bg-green-500 py-3">
+              <Text type="bold14" className="text-center font-medium text-white">
+                Hoàn tất
+              </Text>
+            </TouchableOpacity>
           </Block>
-        </ScrollView>
+        </Block>
       </KeyboardAvoidingView>
     </Modal>
   );
