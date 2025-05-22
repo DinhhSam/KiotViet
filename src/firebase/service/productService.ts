@@ -572,6 +572,9 @@ class ProductService {
     }
   }
 
+
+// hàm của thiết lấp giá 
+
   async createPriceSheet(priceSheetData: PriceSheet): Promise<string> {
     try {
       if (!priceSheetData.branchId) {
@@ -605,6 +608,28 @@ class ProductService {
       return priceSheetId || 'Tạo bảng giá thành công';
     } catch (error: any) {
       throw new Error('Lỗi khi tạo bảng giá: ' + error.message);
+    }
+  }
+  // Thêm hàm queryPriceSheets để kiểm tra trùng lặp
+  async queryPriceSheets({ branchId, name }: { branchId: string; name: string }): Promise<FirebaseFirestoreTypes.QuerySnapshot> {
+    try {
+      if (!branchId) {
+        throw new Error('branchId không được để trống');
+      }
+      if (!name) {
+        throw new Error('Tên bảng giá không được để trống');
+      }
+
+      const priceSheetRef = firestore()
+        .collection(COLLECTIONS.PRODUCTS)
+        .doc(branchId)
+        .collection(COLLECTIONS.PRICE_SHEETS);
+
+      return await priceSheetRef
+        .where('name', '==', name)
+        .get();
+    } catch (error: any) {
+      throw new Error('Lỗi khi kiểm tra bảng giá: ' + error.message);
     }
   }
   async deletePriceSheet(branchId: string, priceSheetId: string): Promise<string> {
@@ -696,92 +721,113 @@ class ProductService {
     }
   }
 
-  async filterPriceSheet(
+async filterPriceSheet(
     branchId: string,
     filterData: {
-      priceSheet: string[];
-      categories?: string[];
-      inventory?: 'over_stock' | 'under_stock' | 'out_of_stock';
-      price?: 'lessThanEqual' | 'equal' | 'greatThanEqual';
+        priceSheet: string[];
+        categories?: string[];
+        inventory?: 'over_stock' | 'under_stock' | 'out_of_stock' | 'in_stock';
+        price?: 'lessThanEqual' | 'equal' | 'greatThanEqual' | 'lessThan' | 'greatThan';
+        comparePrice?: number;
+        compareType?: string; 
     }
-  ): Promise<{ id: string; name: string; costPrice: number; sellingPrice: number }[]> {
+): Promise<{ id: string; name: string; costPrice: number; sellingPrice: number }[]> {
     try {
-      if (!branchId) {
-        throw new Error('branchId không được để trống');
-      }
-      if (!filterData.priceSheet) {
-        throw new Error('branchId không được để trống');
-      }
+        if (!branchId) {
+            throw new Error('branchId không được để trống');
+        }
+        if (!filterData.priceSheet) {
+            throw new Error('priceSheet không được để trống');
+        }
 
-      // Lấy tất cả sản phẩm từ branch
-      const products = await this.getAllProducts(branchId);
+        // Lấy tất cả sản phẩm từ branch
+        const products = await this.getAllProducts(branchId);
 
-      // Lọc sản phẩm theo các điều kiện
-      let filteredProducts = [...products];
+        // Lọc sản phẩm theo các điều kiện
+        let filteredProducts = [...products];
 
-      // Lọc theo danh mục
-      if (filterData.categories && filterData.categories.length > 0) {
-        filteredProducts = filteredProducts.filter(
-          (product) =>
-            product.category && filterData.categories?.includes(product.category.id || '')
-        );
-      }
+        // Lọc theo danh mục
+        if (filterData.categories && filterData.categories.length > 0) {
+            filteredProducts = filteredProducts.filter(
+                (product) =>
+                    product.category && filterData.categories?.includes(product.category.id || '')
+            );
+        }
 
-      // Lọc theo tồn kho
-      if (filterData.inventory) {
-        filteredProducts = filteredProducts.filter((product) => {
-          const current = product.inventory?.current || 0;
-          const minStock = product.inventory?.minStock || 0;
-          const maxStock = product.inventory?.maxStock || 0;
+        // Lọc theo tồn kho
+        if (filterData.inventory) {
+            filteredProducts = filteredProducts.filter((product) => {
+                const current = product.inventory?.current || 0;
+                const minStock = product.inventory?.minStock || 0;
+                const maxStock = product.inventory?.maxStock || 0;
 
-          switch (filterData.inventory) {
-            case 'over_stock':
-              return current > maxStock;
-            case 'under_stock':
-              return current < minStock;
-            case 'out_of_stock':
-              return current === 0;
-            default:
-              return true;
-          }
-        });
-      }
+                switch (filterData.inventory) {
+                    case 'over_stock':
+                        return current > maxStock;
+                    case 'under_stock':
+                        return current < minStock;
+                    case 'out_of_stock':
+                        return current === 0;
+                    case 'in_stock':
+                        return current > 0; 
+                    default:
+                        return true;
+                }
+            });
+        }
 
-      // Lọc theo giá
-      if (filterData.price) {
-        filteredProducts = filteredProducts.filter((product) => {
-          const compareValue = filterData.price;
+        // Lọc theo giá
+        if (filterData.price && filterData.compareType) {
+            filteredProducts = filteredProducts.filter((product) => {
+                let basePrice: number;
+                switch (filterData.compareType) {
+                    case 'cost':
+                        basePrice = product.costPrice;
+                        break;
+                    case 'importPrice':
+                        basePrice = product.importPrice || product.costPrice; 
+                        break;
+                    case 'general':
+                        basePrice = product.generalPrice || product.sellingPrice;
+                        break;
+                    default:
+                        return false;
+                }
 
-          switch (compareValue) {
-            case 'lessThanEqual':
-              return product.sellingPrice <= product.costPrice;
-            case 'equal':
-              return product.sellingPrice === product.costPrice;
-            case 'greatThanEqual':
-              return product.sellingPrice >= product.costPrice;
-            default:
-              return false;
-          }
-        });
-      }
+                const compareValue = filterData.comparePrice || 0; 
+                switch (filterData.price) {
+                    case 'lessThan':
+                        return product.sellingPrice < compareValue;
+                    case 'lessThanEqual':
+                        return product.sellingPrice <= compareValue;
+                    case 'equal':
+                        return product.sellingPrice === compareValue;
+                    case 'greatThan':
+                        return product.sellingPrice > compareValue;
+                    case 'greatThanEqual':
+                        return product.sellingPrice >= compareValue;
+                    default:
+                        return false;
+                }
+            });
+        }
 
-      if (filterData.priceSheet && filterData.priceSheet.length > 0) {
-        filteredProducts = filteredProducts.filter((product) =>
-          filterData.priceSheet?.includes(product.priceSheet!)
-        );
-      }
+        if (filterData.priceSheet && filterData.priceSheet.length > 0) {
+            filteredProducts = filteredProducts.filter((product) =>
+                filterData.priceSheet?.includes(product.priceSheet!)
+            );
+        }
 
-      // Trả về mảng với các thông tin cần thiết
-      return filteredProducts.map((product) => ({
-        id: product.id!,
-        name: product.name,
-        costPrice: product.costPrice,
-        sellingPrice: product.sellingPrice,
-      }));
+        return filteredProducts.map((product) => ({
+            id: product.id!,
+            name: product.name,
+            costPrice: product.costPrice,
+            sellingPrice: product.sellingPrice,
+        }));
     } catch (error: any) {
-      throw new Error('Lỗi khi lọc sản phẩm: ' + error.message);
+        throw new Error('Lỗi khi lọc sản phẩm: ' + error.message);
     }
-  }
+}
 }
 
 export default new ProductService();
