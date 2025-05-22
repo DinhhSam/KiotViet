@@ -10,31 +10,79 @@ import Header from './componets/Header';
 import ReceiptService from 'firebase/service/receiptService';
 import { useAppSelector } from '@hooks';
 import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
+import { useNavigation } from '@react-navigation/native'; // Thêm import này
 
-// Component InfoRow
+// Hàm định dạng tiền tệ
+const formatCurrency = (num: number) =>
+  num.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
+
+// Hàm định dạng phương thức thanh toán
+const formatPaymentMethod = (method: string) => {
+  switch (method?.toLowerCase()) {
+    case 'cash':
+    case 'tiền mặt':
+      return 'Tiền mặt';
+    case 'card':
+    case 'thẻ':
+      return 'Thẻ';
+    case 'transfer':
+    case 'chuyển khoản':
+      return 'Chuyển khoản';
+    case 'e-wallet':
+    case 'ví điện tử':
+      return 'Ví điện tử';
+    case 'points':
+    case 'điểm':
+      return 'Điểm';
+    case 'voucher':
+    case 'phiếu giảm giá':
+      return 'Phiếu giảm giá';
+    default:
+      return method || '--';
+  }
+};
+
+// Component InfoRow để hiển thị thông tin
 const InfoRow = ({ label, value }: { label: string; value: any }) => {
   const formatValue = (val: any) => {
     if (val === null || val === undefined) return '--';
-    if (val instanceof Date) return val.toLocaleString();
+    if (val instanceof Date) {
+      return val.toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
     if (val && typeof val === 'object' && 'seconds' in val && 'nanoseconds' in val) {
-      return new Date(val.seconds * 1000).toLocaleString();
+      return new Date(val.seconds * 1000).toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
     }
     if (typeof val === 'object') {
       if ('current' in val) return JSON.stringify(val);
       if ('name' in val) return val.name || '--';
+      if ('type' in val && 'value' in val) {
+        return `${val.value}${val.type === 'percent' ? '%' : ' VND'}`;
+      }
       return JSON.stringify(val);
     }
     if (typeof val === 'string' && val === '') return '--';
-    if (typeof val === 'number') return val.toLocaleString();
+    if (typeof val === 'number') return formatCurrency(val);
     return val.toString();
   };
 
   return (
-    <Block className="mb-2 flex-row justify-between">
-      <Text type="medium14" className="text-sm text-gray-600">
+    <Block className="mb-2 flex-row items-center">
+      <Text type="medium14" className="w-1/3 text-sm text-gray-600">
         {label}:
       </Text>
-      <Text type="medium14" className="text-sm text-gray-800">
+      <Text type="medium14" className="w-2/3 flex-1 text-sm text-gray-800">
         {formatValue(value)}
       </Text>
     </Block>
@@ -103,9 +151,21 @@ const EditModal = ({
   );
 };
 
+// Định nghĩa kiểu cho các bộ lọc
+interface Filters {
+  createdFromDate: Date | null;
+  createdToDate: Date | null;
+  status: string | undefined;
+  createdBy: string | undefined;
+  staffId: string | undefined;
+  chanelId: string | undefined;
+  paymentMethod: string | undefined;
+}
+
 export const ReturnGoods = () => {
   const authState = useAppSelector((state) => state.root?.auth);
   const branchId = authState?.user?.branch;
+  const navigation = useNavigation(); // Thêm navigation để lắng nghe sự kiện focus
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [sortState, setSortState] = useState({
@@ -126,7 +186,23 @@ export const ReturnGoods = () => {
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [editingReceipt, setEditingReceipt] = useState<Receipt | null>(null);
 
-  // Hàm lấy dữ liệu từ Firestore
+  // State cho các bộ lọc
+  const [filters, setFilters] = useState<Partial<Filters>>({
+    status: 'returned', // Trạng thái mặc định là "returned"
+  });
+
+  // Hàm làm phẳng mảng lồng nhau
+  const flattenItems = (items: any[]): any[] => {
+    if (!Array.isArray(items)) return [];
+    return items.reduce((flat, item) => {
+      if (Array.isArray(item)) {
+        return [...flat, ...flattenItems(item)];
+      }
+      return [...flat, item];
+    }, []);
+  };
+
+  // Hàm lấy dữ liệu từ Firestore và áp dụng bộ lọc
   const fetchReturnReceipts = async () => {
     if (!branchId) {
       setError('Không tìm thấy branchId trong thông tin người dùng');
@@ -136,8 +212,18 @@ export const ReturnGoods = () => {
 
     setLoading(true);
     try {
-      const data = await ReceiptService.getAllReturnReceipt(branchId);
-      console.log('tra hang', data);
+      const data = await ReceiptService.filterByUI(branchId, {
+        timeRange:
+          filters.createdFromDate && filters.createdToDate
+            ? { from: filters.createdFromDate, to: filters.createdToDate }
+            : undefined,
+        status: filters.status ? [filters.status] : ['returned'],
+        paymentMethod: filters.paymentMethod ? [filters.paymentMethod] : undefined,
+        creator: filters.createdBy ? [filters.createdBy] : undefined,
+        seller: filters.staffId ? [filters.staffId] : undefined,
+        salesChannel: filters.chanelId ? [filters.chanelId] : undefined,
+      });
+
       const mappedReceipts = data.map((receipt) => ({
         ...receipt,
         createdAt:
@@ -148,6 +234,14 @@ export const ReturnGoods = () => {
           receipt.updatedAt && 'seconds' in receipt.updatedAt && 'nanoseconds' in receipt.updatedAt
             ? new Date(receipt.updatedAt.seconds * 1000)
             : new Date(),
+        paymentInfo: {
+          ...receipt.paymentInfo,
+          paymentMethod:
+            receipt.paymentInfo?.paymentMethod ||
+            receipt.paymentInfo?.pamentMethod ||
+            'Không xác định',
+        },
+        items: flattenItems(receipt.items),
       }));
       setOriginalReceipts(mappedReceipts);
       setReceipts(mappedReceipts);
@@ -159,9 +253,18 @@ export const ReturnGoods = () => {
     }
   };
 
+  // Lắng nghe sự kiện focus để làm mới dữ liệu khi màn hình được focus lại
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      fetchReturnReceipts(); // Làm mới dữ liệu khi màn hình được focus
+    });
+    return unsubscribe; // Hủy listener khi component unmount
+  }, [navigation, branchId, filters]);
+
+  // Gọi fetchReturnReceipts khi branchId hoặc filters thay đổi
   useEffect(() => {
     fetchReturnReceipts();
-  }, [branchId]);
+  }, [branchId, filters]);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
@@ -197,7 +300,10 @@ export const ReturnGoods = () => {
     }
   };
 
-  // Hàm xóa đơn trả hàng
+  const handleApplyFilters = (newFilters: Partial<Filters>) => {
+    setFilters(newFilters);
+  };
+
   const handleDelete = async (receiptId: string) => {
     if (!branchId) {
       Alert.alert('Lỗi', 'Không tìm thấy branchId trong thông tin người dùng');
@@ -213,7 +319,6 @@ export const ReturnGoods = () => {
           try {
             await ReceiptService.deleteReceipt(branchId, receiptId);
             Alert.alert('Thành công', 'Hóa đơn trả hàng đã được xóa.');
-            // Cập nhật danh sách sau khi xóa
             setOriginalReceipts((prev) => prev.filter((receipt) => receipt.id !== receiptId));
             setReceipts((prev) => prev.filter((receipt) => receipt.id !== receiptId));
           } catch (err) {
@@ -224,13 +329,11 @@ export const ReturnGoods = () => {
     ]);
   };
 
-  // Hàm mở modal chỉnh sửa
   const handleEdit = (receipt: Receipt) => {
     setEditingReceipt(receipt);
     setEditModalVisible(true);
   };
 
-  // Hàm lưu chỉnh sửa
   const handleSaveEdit = async (updatedReceipt: Partial<Receipt>) => {
     if (!branchId || !updatedReceipt.id) {
       Alert.alert('Lỗi', 'Không tìm thấy branchId hoặc ID hóa đơn');
@@ -240,7 +343,6 @@ export const ReturnGoods = () => {
     try {
       await ReceiptService.updateReceipt(branchId, updatedReceipt.id, updatedReceipt);
       Alert.alert('Thành công', 'Hóa đơn trả hàng đã được cập nhật.');
-      // Cập nhật danh sách sau khi sửa
       const updatedReceipts = originalReceipts.map((receipt) =>
         receipt.id === updatedReceipt.id ? { ...receipt, ...updatedReceipt } : receipt
       );
@@ -254,11 +356,7 @@ export const ReturnGoods = () => {
   const sortedReceipts = useMemo(() => {
     let updatedReceipts = [...receipts];
 
-    if (sortState.star === 'asc') {
-      updatedReceipts.sort((a, b) => (a.id || '').localeCompare(b.id || ''));
-    } else if (sortState.star === 'desc') {
-      updatedReceipts.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
-    } else if (sortState.star === 'favoritesFirst') {
+    if (sortState.star === 'favoritesFirst') {
       updatedReceipts.sort((a, b) => {
         const aIsFavorite = favorites.includes(a.id || '') ? -1 : 1;
         const bIsFavorite = favorites.includes(b.id || '') ? -1 : 1;
@@ -284,7 +382,7 @@ export const ReturnGoods = () => {
       );
     } else if (sortState.createdAt === 'desc') {
       updatedReceipts.sort(
-        (a, b) => (b.createdAt as Date).getTime() - (a.createdAt as Date).getTime()
+        (a, b) => (b.createdAt as Date).getTime() - (b.createdAt as Date).getTime()
       );
     }
 
@@ -332,112 +430,127 @@ export const ReturnGoods = () => {
       console.log(`Sao chép hóa đơn trả hàng: ${row.id}`);
     };
 
+    const totalQuantity =
+      row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
+
+    console.log(`Receipt ${row.id} data:`, row);
+
     return (
-      <Block className="bg-white p-4">
+      <Block className="bg-gray-50">
         <Text type="bold12" className="mb-3 text-lg font-bold text-gray-800">
           Chi tiết hóa đơn trả hàng
         </Text>
 
-        {/* Phần Thông tin */}
         <Block className="mb-4">
-          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
-            Thông tin
-          </Text>
-          <InfoRow label="Mã hóa đơn trả hàng" value={row.id} />
-          <InfoRow label="Mã hóa đơn gốc" value={row.receiptId} />
-          <InfoRow label="Trạng thái" value={row.status} />
-          <InfoRow label="Thời gian tạo" value={row.createdAt} />
-          <InfoRow label="Thời gian cập nhật" value={row.updatedAt} />
-          <InfoRow label="Người bán" value={row.staffId} />
-          <InfoRow label="Khách hàng" value={row.customerId} />
-          <InfoRow label="Người cập nhật" value={row.updatedBy} />
-          <InfoRow label="Chi nhánh" value={row.branchId} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={true}
+            className="w-full"
+            contentContainerStyle={{ flexGrow: 1 }}>
+            <Block className="flex-1">
+              <InfoRow label="Mã hóa đơn trả hàng" value={row.id} />
+              <InfoRow label="Mã hóa đơn gốc" value={row.receiptId} />
+              <InfoRow label="Thời gian tạo" value={row.createdAt} />
+              <InfoRow label="Khách hàng (ID)" value={row.customerId} />
+              <InfoRow
+                label="Phương thức thanh toán"
+                value={formatPaymentMethod(row.paymentInfo?.paymentMethod)}
+              />
+              <InfoRow label="Trạng thái" value={row.status} />
+              <InfoRow label="Chi nhánh" value={row.branchId} />
+              <InfoRow label="Nhân viên (ID)" value={row.staffId} />
+              <InfoRow label="Ghi chú" value={row.noted} />
+              <InfoRow label="Thời gian cập nhật" value={row.updatedAt} />
+              <InfoRow label="Người cập nhật" value={row.updatedBy} />
+              <InfoRow label="Tổng tiền" value={row.paymentInfo?.total} />
+              <InfoRow label="Giảm giá hóa đơn" value={row.paymentInfo?.discount} />
+            </Block>
+          </ScrollView>
         </Block>
 
-        {/* Phần Thanh toán */}
-        <Block className="mb-4">
-          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
-            Thanh toán
-          </Text>
-          <InfoRow label="Tổng tiền" value={row.paymentInfo?.total} />
-          <InfoRow
-            label="Phương thức"
-            value={
-              row.paymentInfo?.paymentMethod || row.paymentInfo?.pamentMethod || 'Không xác định'
-            }
-          />
-          <InfoRow label="Giảm giá" value={row.paymentInfo?.discount || '--'} />
-        </Block>
-
-        {/* Phần Ghi chú */}
-        <Block className="mb-4">
-          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
-            Ghi chú
-          </Text>
-          <InfoRow label="Ghi chú" value={row.noted || 'Không có ghi chú'} />
-        </Block>
-
-        {/* Phần Danh sách sản phẩm */}
         <Block className="mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Danh sách sản phẩm
           </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-            <Block className="rounded-lg border border-gray-200">
-              <Block className="flex-row border-b border-gray-300 bg-blue-100 py-2">
-                <Text className="w-[100px] px-2 font-bold text-gray-800" type={'regular12'}>
+          <ScrollView
+            horizontal={false}
+            showsHorizontalScrollIndicator={false}
+            className="w-full"
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+            <Block className="mx-auto min-w-fit rounded-lg border border-gray-200">
+              {/* Header */}
+              <Block className="flex-row items-center border-b border-gray-300 bg-blue-100 py-3">
+                <Text
+                  className="w-[200px] px-2 text-center font-bold text-gray-800"
+                  type="regular12">
                   Mã hàng
                 </Text>
-                <Text className="w-[150px] px-2 font-bold text-gray-800" type={'regular12'}>
+                <Text
+                  className="w-[300px] px-2 text-center font-bold text-gray-800"
+                  type="regular12">
                   Tên hàng
                 </Text>
                 <Text
-                  className="w-[80px] px-2 text-center font-bold text-gray-800"
-                  type={'regular12'}>
+                  className="w-[150px] px-2 text-center font-bold text-gray-800"
+                  type="regular12">
                   Số lượng
                 </Text>
                 <Text
-                  className="w-[100px] px-2 text-right font-bold text-gray-800"
-                  type={'regular12'}>
-                  Đơn giá
+                  className="w-[200px] px-2 text-center font-bold text-gray-800"
+                  type="regular12">
+                  Giảm giá
                 </Text>
                 <Text
-                  className="w-[100px] px-2 text-right font-bold text-gray-800"
-                  type={'regular12'}>
+                  className="w-[200px] px-2 text-center font-bold text-gray-800"
+                  type="regular12">
+                  Ghi chú
+                </Text>
+                <Text
+                  className="w-[200px] px-2 text-center font-bold text-gray-800"
+                  type="regular12">
                   Thành tiền
                 </Text>
               </Block>
+
+              {/* Body */}
               {row.items && row.items.length > 0 ? (
                 row.items.map((item: any, index: number) => (
                   <Block
                     key={index}
-                    className={`flex-row items-center border-b border-gray-200 py-2 ${
+                    className={`flex-row items-center border-b border-gray-200 py-3 ${
                       index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
                     }`}>
-                    <Text className="w-[100px] px-2 text-sm text-gray-700" type={'regular12'}>
+                    <Text
+                      className="w-[200px] px-2 text-center text-sm text-gray-700"
+                      type="regular12">
                       {item.productId || 'N/A'}
                     </Text>
                     <Text
-                      className="w-[150px] px-2 text-sm font-medium text-gray-800"
-                      type={'regular12'}>
+                      className="w-[300px] px-2 text-center text-sm font-medium text-gray-800"
+                      type="regular12">
                       {item.productName || 'N/A'}
                     </Text>
                     <Text
-                      className="w-[80px] px-2 text-center text-sm text-gray-600"
-                      type={'regular12'}>
+                      className="w-[150px] px-2 text-center text-sm text-gray-600"
+                      type="regular12">
                       {item.quantity || 0}
                     </Text>
                     <Text
-                      className="w-[100px] px-2 text-right text-sm text-gray-600"
-                      type={'regular12'}>
-                      {item.unitPrice ? item.unitPrice.toLocaleString() : 'N/A'}
+                      className="w-[200px] px-2 text-center text-sm text-gray-600"
+                      type="regular12">
+                      {item.discount
+                        ? `${item.discount.value}${item.discount.type === 'percent' ? '%' : ' VND'}`
+                        : '--'}
                     </Text>
                     <Text
-                      className="w-[100px] px-2 text-right text-sm font-semibold text-gray-800"
-                      type={'regular12'}>
-                      {item.quantity && item.unitPrice
-                        ? (item.quantity * item.unitPrice).toLocaleString()
-                        : 'N/A'}
+                      className="w-[200px] px-2 text-center text-sm text-gray-600"
+                      type="regular12">
+                      {item.notes || '--'}
+                    </Text>
+                    <Text
+                      className="w-[200px] px-2 text-center text-sm font-semibold text-gray-800"
+                      type="regular12">
+                      {item.totalPrice ? formatCurrency(item.totalPrice) : 'N/A'}
                     </Text>
                   </Block>
                 ))
@@ -452,11 +565,19 @@ export const ReturnGoods = () => {
           </ScrollView>
         </Block>
 
-        {/* Phần Nút điều khiển */}
+        <Block className="mb-4">
+          <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
+            Tổng kết
+          </Text>
+          <InfoRow label="Tổng số lượng" value={totalQuantity} />
+          <InfoRow label="Tổng mặt hàng" value={row?.items?.length || 0} />
+          <InfoRow label="Tổng tiền" value={row?.paymentInfo?.total} />
+        </Block>
+
         <Block className="flex-row justify-between">
           <TouchableOpacity
             onPress={() => handleEdit(row)}
-            className="flex-row items-center rounded bg-blue-500 px-4 py-2">
+            className="w-1/4 flex-row  items-center justify-center rounded bg-blue-500 px-4 py-2">
             <Feather name="edit" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               Sửa
@@ -464,7 +585,7 @@ export const ReturnGoods = () => {
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handlePrint}
-            className="flex-row items-center rounded bg-gray-500 px-4 py-2">
+            className="w-1/4 flex-row  items-center justify-center rounded bg-gray-500 px-4 py-2">
             <AntDesign name="printer" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               In
@@ -472,7 +593,7 @@ export const ReturnGoods = () => {
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleCopy}
-            className="flex-row items-center rounded bg-green-500 px-4 py-2">
+            className="w-1/4 flex-row items-center  justify-center rounded bg-green-500 px-4 py-2">
             <Feather name="copy" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               Sao chép
@@ -480,7 +601,7 @@ export const ReturnGoods = () => {
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => handleDelete(row.id!)}
-            className="flex-row items-center rounded bg-red-500 px-4 py-2">
+            className="w-1/4 flex-row items-center  justify-center rounded bg-red-500 px-4 py-2">
             <Feather name="trash-2" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               Xóa
@@ -511,7 +632,13 @@ export const ReturnGoods = () => {
 
   return (
     <Block className="flex-1 bg-white">
-      <Header onSearch={handleSearch} />
+      <Header
+        onSearch={handleSearch}
+        onApplyFilters={handleApplyFilters}
+        currentFilters={filters}
+        branchId={branchId}
+        onRefresh={fetchReturnReceipts}
+      />
       <Table
         columns={columns}
         data={sortedReceipts}

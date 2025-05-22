@@ -5,23 +5,18 @@ import { SalesReportConcern, ReportFilters, TimeSalesReport, InvoiceProfitReport
 
 class SalesReportService {
   // Chuyển đổi và chuẩn hóa ngày tháng
-  private getValidDate(value:  FirebaseFirestoreTypes.Timestamp | FirebaseFirestoreTypes.FieldValue | Timestamp | Date | string | undefined, docId: string): Date {
-    let createdAt: Date;
+  private getValidDate(value: FirebaseFirestoreTypes.Timestamp | Timestamp | Date | string | FirebaseFirestoreTypes.FieldValue | undefined, docId: string): Date {
+    let date: Date;
+
     if (value instanceof Timestamp) {
-      createdAt = value.toDate();
+      date = value.toDate();
     } else if (value instanceof Date) {
-      createdAt = value;
-    } else if (typeof value === 'string') {
-      createdAt = new Date(value);
+      date = value;
     } else {
-      createdAt = new Date();
+      throw new Error(`Giá trị thời gian không hợp lệ cho document ${docId}`);
     }
 
-    if (isNaN(createdAt.getTime())) {
-      createdAt = new Date();
-    }
-
-    return createdAt;
+    return date;
   }
 
   // Xây dựng truy vấn Firestore
@@ -102,19 +97,23 @@ class SalesReportService {
       ...queryParams,
       { field: 'status', operator: '==', value: 'paid' },
     ];
+    
     const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, receiptQueryParams));
     for (const doc of receiptSnap.docs) {
       const receipt = doc.data() as Receipt;
-      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id) });
+      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt, doc.id) });
     }
 
     const timeMap: { [key: string]: TimeSalesReport } = {};
     const receiptIds: string[] = [];
 
     for (const receipt of receipts) {
+    
       if (receipt.id) {
         receiptIds.push(receipt.id);
-      const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
+      const date = this.getValidDate(receipt.createdAt, receipt.id).toISOString().split('T')[0];
+      console.log(date);
+      
       if (!timeMap[date]) {
         timeMap[date] = {
           time: date,
@@ -123,7 +122,7 @@ class SalesReportService {
           netRevenue: 0,
         };
       }
-      timeMap[date].revenue += Math.max(0, receipt.paymentInfo.total || 0);
+      timeMap[date].revenue += Math.max(0, receipt.paymentInfo?.total || 0);
       }
     }
 
@@ -136,12 +135,12 @@ class SalesReportService {
     const returns: Receipt[] = [];
     for (const doc of returnsSnap.docs) {
       const returnData = doc.data() as Receipt;
-      returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt?.toString(), doc.id) });
+      returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt, doc.id) });
     }
 
     for (const returnData of returns) {
       if (returnData.id) {
-        const date = this.getValidDate(returnData.createdAt?.toString(), returnData.id).toISOString().split('T')[0];
+        const date = this.getValidDate(returnData.createdAt, returnData.id).toISOString().split('T')[0];
       if (timeMap[date]) {
         timeMap[date].returnAmount += Math.max(0, returnData.paymentInfo.total || 0);
       }
@@ -166,14 +165,14 @@ class SalesReportService {
     const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, receiptQueryParams));
     for (const doc of receiptSnap.docs) {
       const receipt = doc.data() as Receipt;
-      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id) });
+      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt, doc.id) });
     }
 
     const profitMap: { [key: string]: InvoiceProfitReport } = {};
 
     for (const receipt of receipts) {
       if (receipt.id) {
-        const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
+        const date = this.getValidDate(receipt.createdAt, receipt.id).toISOString().split('T')[0];
 
       if (!profitMap[date]) {
         profitMap[date] = {
@@ -246,14 +245,14 @@ class SalesReportService {
     const receiptSnap = await getDocs(this.buildQuery(`receipts/${branchId}/receipts`, receiptQueryParams));
     for (const doc of receiptSnap.docs) {
       const receipt = doc.data() as Receipt;
-      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id) });
+      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt, doc.id) });
     }
 
     const discountMap: { [key: string]: DiscountReport } = {};
 
     for (const receipt of receipts) {
       if (receipt.id) {
-        const date = this.getValidDate(receipt.createdAt?.toString(), receipt.id).toISOString().split('T')[0];
+        const date = this.getValidDate(receipt.createdAt, receipt.id).toISOString().split('T')[0];
 
       if (!discountMap[date]) {
         discountMap[date] = {
@@ -284,14 +283,14 @@ class SalesReportService {
     const returnSnap = await getDocs(this.buildQuery(`receipts/${branchId}/returns`, returnQueryParams));
     for (const doc of returnSnap.docs) {
       const returnData = doc.data() as Receipt;
-      returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt?.toString(), doc.id) });
+      returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt, doc.id) });
     }
 
     const returnMap: { [key: string]: InvoiceReturnReport } = {};
 
     for (const returnData of returns) {
       if (returnData.id) {
-        const date = this.getValidDate(returnData.createdAt?.toString(), returnData.id).toISOString().split('T')[0];
+        const date = this.getValidDate(returnData.createdAt, returnData.id).toISOString().split('T')[0];
       if (!returnMap[date]) {
         returnMap[date] = {
           date,
@@ -320,7 +319,7 @@ class SalesReportService {
     
     for (const doc of receiptSnap.docs) {
       const receipt = doc.data() as Receipt;
-      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id) });
+      receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt, doc.id) });
     }
 
     const employeeMap: { [key: string]: EmployeeSalesReport } = {};
@@ -358,7 +357,7 @@ class SalesReportService {
     const returns: Receipt[] = [];
     for (const doc of returnsSnap.docs) {
       const returnData = doc.data() as Receipt;
-      returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt?.toString(), doc.id) });
+      returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt, doc.id) });
     }
 
     for (const returnData of returns) {
@@ -396,7 +395,7 @@ class SalesReportService {
       const receiptSnap = await getDocs(this.buildQuery(`receipts/${branch.id}/receipts`, receiptQueryParams));
       for (const doc of receiptSnap.docs) {
         const receipt = doc.data() as Receipt;
-        receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt?.toString(), doc.id) });
+        receipts.push({ ...receipt, id: doc.id, createdAt: this.getValidDate(receipt.createdAt, doc.id) });
       }
 
       let revenue = 0;
@@ -405,7 +404,8 @@ class SalesReportService {
       for (const receipt of receipts) {
         if (receipt.id) {
           receiptIds.push(receipt.id);
-          revenue += Math.max(0, receipt.paymentInfo.total || 0);
+          
+          revenue += Math.max(0, receipt.paymentInfo?.total || 0);
         }
       }
 
@@ -419,7 +419,7 @@ class SalesReportService {
       const returns: Receipt[] = [];
       for (const doc of returnsSnap.docs) {
         const returnData = doc.data() as Receipt;
-        returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt?.toString(), doc.id) });
+        returns.push({ ...returnData, id: doc.id, createdAt: this.getValidDate(returnData.createdAt, doc.id) });
       }
 
       for (const returnData of returns) {

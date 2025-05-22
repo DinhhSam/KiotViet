@@ -65,10 +65,10 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
 
   return (
     <Block className="mb-2 flex-row justify-between">
-      <Text type="bold12" className="text-sm text-gray-600">
+      <Text type="bold12" className="w-1/3 text-sm text-gray-600">
         {label}:
       </Text>
-      <Text type="bold12" className="text-sm text-gray-800">
+      <Text type="bold12" className="w-2/3 text-sm text-gray-800">
         {formatValue(value)}
       </Text>
     </Block>
@@ -428,36 +428,36 @@ const ImportGoodsTableScreen = () => {
           <InfoRow label="Chi nhánh" value={row.branch} />
         </Block>
 
-        <Block className="mb-4">
+        <Block className="w-[100% mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Danh sách sản phẩm
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <Block className="min-w-[960px] rounded-lg border border-gray-200">
-              <Block className="flex-row border-b border-gray-300 bg-blue-100 py-2">
-                <Text className="w-[120px] px-2 font-bold text-gray-800" type={'regular12'}>
+            <Block className="w-[100%] rounded-lg border border-gray-200">
+              <Block className="w-[100%] flex-row border-b border-gray-300 bg-blue-100 py-2">
+                <Text className="w-[200px] px-2 font-bold text-gray-800" type={'regular12'}>
                   Mã hàng
                 </Text>
                 <Text className="w-[200px] px-2 font-bold text-gray-800" type={'regular12'}>
                   Tên hàng
                 </Text>
                 <Text
-                  className="w-[100px] px-2 text-center font-bold text-gray-800"
+                  className="w-[200px] px-2 text-center font-bold text-gray-800"
                   type={'regular12'}>
                   Số lượng
                 </Text>
                 <Text
-                  className="w-[120px] px-2 text-right font-bold text-gray-800"
+                  className="w-[200px] px-2 text-right font-bold text-gray-800"
                   type={'regular12'}>
                   Đơn giá
                 </Text>
                 <Text
-                  className="w-[120px] px-2 text-right font-bold text-gray-800"
+                  className="w-[200px] px-2 text-right font-bold text-gray-800"
                   type={'regular12'}>
                   Giá nhập
                 </Text>
                 <Text
-                  className="w-[120px] px-2 text-right font-bold text-gray-800"
+                  className="w-[200px] px-2 text-right font-bold text-gray-800"
                   type={'regular12'}>
                   Thành tiền
                 </Text>
@@ -465,10 +465,10 @@ const ImportGoodsTableScreen = () => {
               {row.items.map((item: any, index: number) => (
                 <Block
                   key={index}
-                  className={`flex-row items-center border-b border-gray-200 py-2 ${
+                  className={`w-[100%] flex-row items-center border-b border-gray-200 py-2 ${
                     index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
                   }`}>
-                  <Text className="w-[120px] px-2 text-sm text-gray-700" type={'regular12'}>
+                  <Text className="w-[200px] px-2 text-sm text-gray-700" type={'regular12'}>
                     {item.productId}
                   </Text>
                   <Text
@@ -477,22 +477,22 @@ const ImportGoodsTableScreen = () => {
                     {item.productName}
                   </Text>
                   <Text
-                    className="w-[100px] px-2 text-center text-sm text-gray-600"
+                    className="w-[200px] px-2 text-center text-sm text-gray-600"
                     type={'regular12'}>
                     {item.quantity}
                   </Text>
                   <Text
-                    className="w-[120px] px-2 text-right text-sm text-gray-600"
+                    className="w-[200px] px-2 text-right text-sm text-gray-600"
                     type={'regular12'}>
                     {formatCurrency(item.unitPrice)}
                   </Text>
                   <Text
-                    className="w-[120px] px-2 text-right text-sm text-gray-600"
+                    className="w-[200px] px-2 text-right text-sm text-gray-600"
                     type={'regular12'}>
                     {formatCurrency(item.unitPrice)}
                   </Text>
                   <Text
-                    className="w-[120px] px-2 text-right text-sm font-semibold text-gray-800"
+                    className="w-[200px] px-2 text-right text-sm font-semibold text-gray-800"
                     type={'regular12'}>
                     {formatCurrency(item.quantity * item.unitPrice)}
                   </Text>

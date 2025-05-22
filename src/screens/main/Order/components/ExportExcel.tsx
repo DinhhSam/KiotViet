@@ -235,11 +235,14 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
         setFileName={setFileName}
         handleExportWithFileName={handleExportWithFileName}
       />
-      <Block className="mb-2">
-        <TouchableOpacity onPress={exportDataToExcel} className="rounded bg-green-500 px-4 py-2">
-          <Text type="bold12" className="text-white">
+      <Block className="mb-2 ">
+        <TouchableOpacity
+          onPress={exportDataToExcel}
+          className="flex-row items-center gap-3 rounded  px-4 py-2">
+          <Text type="medium14" className="text-black">
             Export Excel
           </Text>
+          <Fontisto name="export" size={20} color="black" />
         </TouchableOpacity>
       </Block>
     </>

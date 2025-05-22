@@ -16,6 +16,7 @@ import {
   EmployeeManagementScreen,
   Payment,
   CashBookScreen,
+  ReturnReceiptGoods,
 } from '@screens/main';
 import { PricebookScreen } from '@screens/main/PriceSettingsScreen';
 import { RightDrawerModal } from '../../components/common/RightDrawerModal';
@@ -213,7 +214,16 @@ export const MainStack = () => {
             headerTitle: '',
           })}
         />
-
+        <Drawer.Screen
+          name={routes.RETURNRECEIPT}
+          component={ReturnReceiptGoods}
+          options={({ navigation }) => ({
+            header: () => (
+              <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            ),
+            headerTitle: '',
+          })}
+        />
         <Drawer.Screen name={routes.EMPLOYEE_MANAGEMENT} component={EmployeeManagementScreen} />
 
         <Drawer.Screen name={routes.USER_SCREEN} component={UserScreen} />

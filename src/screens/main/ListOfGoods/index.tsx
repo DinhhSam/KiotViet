@@ -52,11 +52,13 @@ export const ListOfGoods = () => {
     name: 'asc' | 'desc' | 'none';
     sellingPrice: 'asc' | 'desc' | 'none';
     star: 'asc' | 'desc' | 'favoritesFirst' | 'none';
+    createdAt: 'asc' | 'desc' | 'none'; // Thêm trạng thái sắp xếp cho cột createdAt
   }>({
     id: 'none',
     name: 'none',
     sellingPrice: 'none',
     star: 'none',
+    createdAt: 'none', // Khởi tạo trạng thái cho cột mới
   });
 
   useEffect(() => {
@@ -101,7 +103,7 @@ export const ListOfGoods = () => {
   };
 
   const handleSort = (
-    column: 'id' | 'name' | 'sellingPrice' | 'star',
+    column: 'id' | 'name' | 'sellingPrice' | 'star' | 'createdAt', // Thêm createdAt vào column
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => {
     setSortState((prev) => ({
@@ -109,6 +111,7 @@ export const ListOfGoods = () => {
       name: column === 'name' ? mode : 'none',
       sellingPrice: column === 'sellingPrice' ? mode : 'none',
       star: column === 'star' ? mode : 'none',
+      createdAt: column === 'createdAt' ? mode : 'none', // Thêm logic cho cột createdAt
     }));
   };
 
@@ -136,7 +139,6 @@ export const ListOfGoods = () => {
     }
     setLoading(true);
     try {
-      // Nếu chọn "Tất cả" loại sản phẩm, đặt lại products và currentFilters
       if (!options.productType) {
         applyDefault();
         return;
@@ -270,6 +272,15 @@ export const ListOfGoods = () => {
       updatedProducts.sort((a, b) => b.sellingPrice - a.sellingPrice);
     else if (sortState.sellingPrice === 'asc')
       updatedProducts.sort((a, b) => a.sellingPrice - b.sellingPrice);
+    if (sortState.createdAt === 'asc')
+      // Thêm logic sắp xếp cho createdAt
+      updatedProducts.sort(
+        (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+      );
+    else if (sortState.createdAt === 'desc')
+      updatedProducts.sort(
+        (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      );
     console.log('Sorted Products:', updatedProducts);
     return updatedProducts;
   }, [sortState, favorites, products]);
@@ -326,7 +337,7 @@ export const ListOfGoods = () => {
         columns={columns}
         data={sortedProducts}
         containerClassName="px-2 z-0"
-        headerRowClassName="bg-blue-100 mt-2 border-b border-gray-300 py-2"
+        headerRowClassName="bg-blue-100 mt-6 border-b border-gray-300 py-2"
         headerCellClassName="text-xs font-bold text-gray-700 px-2"
         rowClassName="border-b border-gray-200 py-2"
         cellClassName="text-xs text-gray-800 px-2"

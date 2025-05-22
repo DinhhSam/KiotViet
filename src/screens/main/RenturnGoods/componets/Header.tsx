@@ -3,42 +3,62 @@ import { Pressable, TextInput, TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Block, CheckBox, Text } from '@components';
-import ReturnOrderModal from './ReturnOrderModal';
 import FilterModal from './Filter';
+import routes from '@navigation/routes';
+import { DrawerParamList } from '@navigation/Stack';
+import { requestCloseDrawer, requestNavigate } from '@services/NavigationService';
 
 interface HeaderProps {
   onSearch: (searchCode: string) => void;
+  onApplyFilters: (filters: Partial<Filters>) => void;
+  currentFilters: Partial<Filters>;
+  branchId?: string; // Thêm branchId
+  onRefresh?: () => void; // Thêm callback để làm mới
 }
 
-const Header = ({ onSearch }: HeaderProps) => {
+interface Filters {
+  createdFromDate: Date | null;
+  createdToDate: Date | null;
+  status: string | undefined;
+  createdBy: string | undefined;
+  staffId: string | undefined;
+  chanelId: string | undefined;
+  paymentMethod: string | undefined;
+}
+
+const Header = ({ onSearch, onApplyFilters, currentFilters, onRefresh }: HeaderProps) => {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
-  const [isReturnOrderModalVisible, setIsReturnOrderModalVisible] = useState(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
   const [searchCode, setSearchCode] = useState<string>('');
 
+  const navigateTo = (route?: keyof DrawerParamList | 'goBack') => {
+    if (route === 'goBack') {
+      requestCloseDrawer();
+      requestNavigate('ReturnGoods');
+    } else if (route) {
+      requestCloseDrawer();
+      // Truyền callback onRefresh vào ReturnReceiptGoods
+      requestNavigate(route, { onRefresh });
+    } else {
+      console.log('Item without route clicked or section header');
+    }
+  };
+
   const [menuItems, setMenuItems] = useState([
     { label: 'Mã trả hàng', checked: true },
-    { label: 'Mã hoá đơn', checked: false },
-    { label: 'Mã vận đơn bán', checked: false },
-    { label: 'Người bán', checked: true },
-    { label: 'Thời gian', checked: true },
-    { label: 'Thời gian tạo', checked: false },
+    { label: 'Mã hoá đơn', checked: true },
+    { label: 'Thời gian tạo', checked: true },
     { label: 'Khách hàng', checked: true },
-    { label: 'Chi nhánh', checked: false },
-    { label: 'Người nhận trả', checked: false },
-    { label: 'Người tạo', checked: false },
-    { label: 'Kênh bán', checked: false },
-    { label: 'Ghi chú', checked: false },
-    { label: 'Tổng tiền trả hàng', checked: false },
-    { label: 'Giảm giá', checked: false },
-    { label: 'Tổng sau giảm giá', checked: false },
-    { label: 'Giảm thuế hoàn lại', checked: false },
-    { label: 'Phí trả hàng', checked: false },
-    { label: 'Thu khác hoàn lại', checked: false },
-    { label: 'Cần trả khách', checked: true },
-    { label: 'Đã trả khách', checked: true },
+    { label: 'Phương thức thanh toán', checked: true },
     { label: 'Trạng thái', checked: true },
+    { label: 'Chi nhánh', checked: true },
+    { label: 'Nhân viên', checked: true },
+    { label: 'Ghi chú', checked: true },
+    { label: 'Thời gian cập nhật', checked: true },
+    { label: 'Người cập nhật', checked: true },
+    { label: 'Tổng tiền', checked: true },
+    { label: 'Giảm giá', checked: true },
   ]);
 
   const toggleMenuItem = (index: number) => {
@@ -85,7 +105,7 @@ const Header = ({ onSearch }: HeaderProps) => {
                   className="border-b border-gray-200 px-4 py-3"
                   onPress={() => {
                     setShowMenu(false);
-                    setIsReturnOrderModalVisible(true);
+                    navigateTo(routes.RETURNRECEIPT);
                   }}>
                   <Text className="text-sm text-gray-800" type={'regular14'}>
                     Trả hàng
@@ -105,7 +125,7 @@ const Header = ({ onSearch }: HeaderProps) => {
           <Block className="absolute right-3 top-12 w-96 rounded-lg border border-gray-300 bg-white p-3 shadow-lg">
             <Block className="flex-row">
               <Block className="flex-1">
-                {menuItems.slice(0, 11).map((item, index) => (
+                {menuItems.slice(0, 7).map((item, index) => (
                   <Pressable key={index} className="mt-2 flex-row items-center py-1">
                     <CheckBox
                       value={item.checked}
@@ -121,11 +141,11 @@ const Header = ({ onSearch }: HeaderProps) => {
                 ))}
               </Block>
               <Block className="ml-10 flex-1">
-                {menuItems.slice(11).map((item, index) => (
+                {menuItems.slice(7).map((item, index) => (
                   <Pressable key={index} className="mt-2 flex-row items-center py-1">
                     <CheckBox
                       value={item.checked}
-                      onValueChange={() => toggleMenuItem(index + 11)}
+                      onValueChange={() => toggleMenuItem(index + 7)}
                       label={item.label}
                       labelClassName="text-sm text-gray-700"
                       showLabel={false}
@@ -140,11 +160,12 @@ const Header = ({ onSearch }: HeaderProps) => {
           </Block>
         )}
       </Block>
-      <ReturnOrderModal
-        visible={isReturnOrderModalVisible}
-        onClose={() => setIsReturnOrderModalVisible(false)}
+      <FilterModal
+        visible={isFilterModalVisible}
+        onClose={() => setIsFilterModalVisible(false)}
+        onApplyFilters={onApplyFilters}
+        currentFilters={currentFilters}
       />
-      <FilterModal visible={isFilterModalVisible} onClose={() => setIsFilterModalVisible(false)} />
     </Block>
   );
 };

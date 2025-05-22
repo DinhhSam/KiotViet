@@ -12,7 +12,7 @@ import { DrawerParamList } from '@navigation/Stack';
 const formatCurrentDateTime = () => {
   const now = new Date();
   const day = String(now.getDate()).padStart(2, '0');
-  const month = String(now.getMonth() + 1).padStart(2, '0'); // Tháng bắt đầu từ 0
+  const month = String(now.getMonth() + 1).padStart(2, '0');
   const year = now.getFullYear();
   const hours = String(now.getHours()).padStart(2, '0');
   const minutes = String(now.getMinutes()).padStart(2, '0');
@@ -176,7 +176,7 @@ export const CreatePRScreen = () => {
               Thêm sản phẩm từ file Excel
             </Text>
             <Text type="bold14" className="mt-1 text-gray-500">
-              (Tải về file mẫu:{' '}
+              (Tải về file mẫu:
               <Text type="bold14" className="text-blue-500 underline">
                 Excel file
               </Text>
