@@ -181,7 +181,7 @@ export const CreateImportOrder = () => {
                 ((product.quantity || 1) + 1) * product.price -
                 (product.discount?.type === DiscountType.PERCENTAGE
                   ? ((product.discount.value || 0) / 100) * ((product.quantity || 1) + 1) * product.price
-                  : item.discount?.value || 0),
+                  : product.discount?.value || 0),
             }
           : product
       )

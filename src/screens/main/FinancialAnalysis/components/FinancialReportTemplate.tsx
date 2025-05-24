@@ -41,7 +41,7 @@ const FinancialReportScreen = () => {
       branchId: branchId,  // Sử dụng branchId lấy từ Redux
       concern: FinancialReportConcern.SUMMARY,  // Hoặc concern khác như EXPENSES, SALES, v.v.
       startDate: new Date('2025-01-01'), // Chọn ngày bắt đầu
-      endDate: new Date('2025-12-31'), // Chọn ngày kết thúc
+      endDate: new Date('2026-12-31'), // Chọn ngày kết thúc
     };
 
     fetchFinancialReport(filters);
