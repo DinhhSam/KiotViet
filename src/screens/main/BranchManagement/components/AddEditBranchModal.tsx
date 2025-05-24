@@ -101,7 +101,7 @@ export const AddEditBranchModal: React.FC<AddEditBranchModalProps> = ({
     <Modal
       isVisible={isVisible}
       onBackdropPress={onClose}
-      position="center"
+      position="top"
       containerStyle={styles.modalContainer}
     >
       <KeyboardAvoidingView
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.xvi,
-    paddingVertical: 30,
+    
   },
   saveButton: {
     backgroundColor: colors.green[500],
