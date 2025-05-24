@@ -344,7 +344,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
               onChangeText={setCode}
               className="text-black"
               containerClassName="border-b border-green-500 h-10"
-              editable={mode === 'create'} // Chỉ cho phép chỉnh sửa mã ở chế độ tạo mới
+              editable={mode === 'create'} 
             />
           </Block>
 

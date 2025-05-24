@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { TouchableOpacity, ScrollView, StyleSheet, Keyboard } from 'react-native';
+import { TouchableOpacity, ScrollView, StyleSheet, Keyboard, Dimensions } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Modal, Block, Text, TextField } from '@components';
 import { colors, spacing } from '@themes';
 import TransactionService from '../../../../firebase/service/transactionService';
 import { PersonSendOrReceive } from '../../../../firebase/types/transaction';
+
+const { width: screenWidth } = Dimensions.get('window');
 
 const removeUndefinedFields = (obj: any): any => {
   const result: any = {};
@@ -32,7 +34,6 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
   branchId,
   createdBy,
   onPartnerAdded,
-
 }) => {
   const modalTitle = type === 'receipt' ? 'Thêm người nộp' : 'Thêm người nhận';
   const partnerLabel = type === 'receipt' ? 'Người nộp' : 'Người nhận';
@@ -45,7 +46,6 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
   const [ward, setWard] = useState('');
   const [note, setNote] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-
 
   useEffect(() => {
     if (isVisible) {
@@ -93,14 +93,14 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
     }
 
     const personData: PersonSendOrReceive = {
-      id: '', 
+      id: '',
       name: name.trim(),
       type: type === 'receipt' ? 'PersonSend' : 'PersonReceive',
       phone: phone.trim(),
       address: address.trim(),
       region: region.trim(),
       ward: ward.trim(),
-      note: note.trim() || null, 
+      note: note.trim() || null,
       createdAt: new Date(),
       createdBy,
     };
@@ -124,7 +124,6 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
       // Trả dữ liệu về component cha
       onPartnerAdded?.(savedPerson);
 
-
       alert(`Đã thêm ${partnerLabel} với ID: ${result.personId}`);
       Keyboard.dismiss();
       onClose();
@@ -146,7 +145,10 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
       position="top"
       containerStyle={styles.modalContainer}
     >
-      <Block className="bg-white rounded-lg shadow-lg w-full max-w-md max-h-[90vh]">
+      <Block
+        className="bg-white rounded-lg shadow-lg"
+        style={{ width: screenWidth * 0.9, maxWidth: 600 }} // Đặt chiều rộng 90% màn hình, tối đa 600px
+      >
         {/* Header */}
         <Block className="flex-row items-center justify-between p-4 border-b border-gray-200">
           <Text type="semiBold16" className="text-gray-800">{modalTitle}</Text>
