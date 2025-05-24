@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, FlatList, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { ScrollView, FlatList, StyleSheet, TouchableOpacity, Alert, Dimensions } from 'react-native';
 import { Container, Block, Text } from '@components';
 import { Ionicons, AntDesign, Feather } from '@expo/vector-icons';
 import { usePricebook, ITEMS_PER_PAGE } from './usePricebook';
@@ -11,16 +11,29 @@ import { AddPriceListModal, PriceListData, mapPriceListDataToPriceSheet } from '
 import ProductService from '../../../firebase/service/productService';
 import { useAppSelector } from '@hooks';
 
-const COLUMN_WIDTHS: Record<ColumnKey, number> = {
-  maHang: 150,
-  tenHang: 250,
-  tongKho: 100,
-  giavon: 120,
-  giaNhapCuoi: 120,
-  bangGiaChung: 150,
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const COLUMN_WIDTH_RATIOS: Record<ColumnKey, number> = {
+  maHang: 0.2,        
+  tenHang: 0.3,       
+  tongKho: 0.1,       
+  giavon: 0.15,       
+  giaNhapCuoi: 0.15,  
+  bangGiaChung: 0.1,  
 };
 
-const totalPossibleTableWidth = Object.values(COLUMN_WIDTHS).reduce((sum, w) => sum + w, 0);
+
+const COLUMN_WIDTHS: Record<ColumnKey, number> = Object.keys(COLUMN_WIDTH_RATIOS).reduce(
+  (acc, key) => {
+    acc[key as ColumnKey] = SCREEN_WIDTH * COLUMN_WIDTH_RATIOS[key as ColumnKey];
+    return acc;
+  },
+  {} as Record<ColumnKey, number>
+);
+
+
+const totalPossibleTableWidth = SCREEN_WIDTH; 
 
 export const PricebookScreen = () => {
   const [isColumnMenuVisible, setIsColumnMenuVisible] = useState(false);
