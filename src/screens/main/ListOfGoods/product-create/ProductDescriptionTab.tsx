@@ -1,51 +1,66 @@
 import React, { useState } from 'react';
-import { ScrollView, TouchableOpacity } from 'react-native';
+import { ScrollView } from 'react-native';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { TextField } from '@components/base/TextField';
 
-const ProductDescriptionTab = ({ onChange }: { onChange: (data: any) => void }) => {
+interface ProductDescriptionTabProps {
+  onChange: (data: any) => void;
+  initialData: any; // Nhận dữ liệu ban đầu từ productData
+}
+
+const ProductDescriptionTab = ({ onChange }: ProductDescriptionTabProps) => {
   const [minStock, setMinStock] = useState('');
   const [maxStock, setMaxStock] = useState('');
   const [description, setDescription] = useState('');
-  const [note, setNote] = useState('');
+  const [invoiceNote, setInvoiceNote] = useState('');
 
   const handleMinStockChange = (value: string) => {
     if (/^\d*$/.test(value)) {
       setMinStock(value);
-      onChange({ minStock: Number(value), maxStock: Number(maxStock), description, note });
+      onChange({
+        inventory: { minStock: Number(value), maxStock: Number(maxStock) },
+        notes: { description, invoiceNote },
+      });
     }
   };
 
   const handleMaxStockChange = (value: string) => {
     if (/^\d*$/.test(value)) {
       setMaxStock(value);
-      onChange({ minStock: Number(minStock), maxStock: Number(value), description, note });
+      onChange({
+        inventory: { minStock: Number(minStock), maxStock: Number(value) },
+        notes: { description, invoiceNote },
+      });
     }
   };
 
   const handleDescriptionChange = (value: string) => {
     setDescription(value);
-    onChange({ minStock: Number(minStock), maxStock: Number(maxStock), description: value, note });
+    onChange({
+      inventory: { minStock: Number(minStock), maxStock: Number(maxStock) },
+      notes: { description: value, invoiceNote },
+    });
   };
 
-  const handleNoteChange = (value: string) => {
-    setNote(value);
-    onChange({ minStock: Number(minStock), maxStock: Number(maxStock), description, note: value });
+  const handleInvoiceNoteChange = (value: string) => {
+    setInvoiceNote(value);
+    onChange({
+      inventory: { minStock: Number(minStock), maxStock: Number(maxStock) },
+      notes: { description, invoiceNote: value },
+    });
   };
-
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16 }} // Tăng khoảng cách giữa các trường
-      showsVerticalScrollIndicator={false}    // Ẩn chỉ báo cuộn dọc
-      keyboardShouldPersistTaps="handled"   // Đảm bảo có thể bấm vào bất kỳ đâu mà không bị mất focus
+      contentContainerStyle={{ padding: 16, backgroundColor: '#f5f5f5' }}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
-      <Block className="gap-4">
-        {/* Card Định mức tồn kho */}
-        <Block className="bg-white p-4 rounded-lg shadow-lg border border-gray-300">
-          <Text className="text-lg mb-4" type="regular14">Định mức tồn kho</Text>
-          <Text className="text-sm mb-2" type="regular14">Ít nhất</Text>
+      <Block className="space-y-4">
+        <Block className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+          <Text className="text-lg mb-4 text-gray-800" type="semiBold16">Định mức tồn kho</Text>
+          <Text className="text-sm mb-2 text-gray-600" type="regular14">Ít nhất</Text>
           <TextField
             placeholder="Nhập mức tồn kho ít nhất"
             keyboardType="numeric"
@@ -53,9 +68,8 @@ const ProductDescriptionTab = ({ onChange }: { onChange: (data: any) => void }) 
             onChangeText={handleMinStockChange}
             multiline={false}
             numberOfLines={1}
-            className="h-12 p-3 rounded-lg w-full"
           />
-          <Text className="text-sm mb-2 mt-4" type="regular14">Nhiều nhất</Text>
+          <Text className="text-sm mb-2 mt-4 text-gray-600" type="regular14">Nhiều nhất</Text>
           <TextField
             placeholder="Nhập mức tồn kho nhiều nhất"
             keyboardType="numeric"
@@ -63,33 +77,28 @@ const ProductDescriptionTab = ({ onChange }: { onChange: (data: any) => void }) 
             onChangeText={handleMaxStockChange}
             multiline={false}
             numberOfLines={1}
-            className="h-12 p-3 rounded-lg w-full"
           />
         </Block>
 
-        {/* Card Mô tả */}
-        <Block className="bg-white p-4 rounded-lg shadow-lg border border-gray-300">
-          <Text className="text-lg mb-4" type="regular14">Mô tả</Text>
+        <Block className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+          <Text className="text-lg mb-4 text-gray-800" type="semiBold16">Mô tả</Text>
           <TextField
             placeholder="Nhập mô tả chi tiết sản phẩm"
             value={description}
             onChangeText={handleDescriptionChange}
             multiline
             numberOfLines={4}
-            className="h-32 p-3 rounded-lg w-full"
           />
         </Block>
 
-        {/* Card Ghi chú */}
-        <Block className="bg-white p-4 rounded-lg shadow-lg border border-gray-300">
-          <Text className="text-lg mb-4" type="regular14">Mẫu ghi chú (đơn hàng, đặt hàng)</Text>
+        <Block className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+          <Text className="text-lg mb-4 text-gray-800" type="semiBold16">Ghi chú hóa đơn</Text>
           <TextField
-            placeholder="Nhập mẫu ghi chú"
-            value={note}
-            onChangeText={handleNoteChange}
+            placeholder="Nhập ghi chú hóa đơn"
+            value={invoiceNote}
+            onChangeText={handleInvoiceNoteChange}
             multiline
             numberOfLines={4}
-            className="h-32 p-3 rounded-lg w-full"
           />
         </Block>
       </Block>
