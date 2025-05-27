@@ -5,7 +5,7 @@ import { Block, Text } from '@components';
 interface Product {
   id: string;
   name: string;
-  price: number;
+  price?: number; // <-- Sửa thành optional để tránh lỗi runtime
   image: string;
 }
 
@@ -15,7 +15,13 @@ interface ProductItemProps {
 }
 
 export const ProductItem: React.FC<ProductItemProps> = ({ product, onPress }) => {
-  const formatCurrency = (amount: number) => amount.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
+  const formatCurrency = (amount?: number) => {
+    if (typeof amount !== 'number') return '0 ₫';
+    return amount.toLocaleString('vi-VN', {
+      style: 'currency',
+      currency: 'VND',
+    });
+  };
 
   return (
     <TouchableOpacity
