@@ -445,7 +445,7 @@ class CustomerService {
       const dateB = this.getValidDate(b.createdAt);
       return dateA.getTime() - dateB.getTime();
     });
-    
+
     return transactions;
   }
 
@@ -462,11 +462,13 @@ class CustomerService {
     const allReceipts = await queryCollection(`receipts/${branchId}/receipts`, []) as Receipt[];
     const allReturns = await queryCollection(`receipts/${branchId}/returns`, []) as ReturnReceipt[];
 
-    const transactions = [...allReceipts, ...allReturns].sort((a, b) => {
-      const dateA = this.getValidDate(a.createdAt);
-      const dateB = this.getValidDate(b.createdAt);
-      return dateA.getTime() - dateB.getTime();
-    });
+    const transactions = [...allReceipts, ...allReturns]
+      .filter(transaction => transaction.customerId === customerId)
+      .sort((a, b) => {
+        const dateA = this.getValidDate(a.createdAt);
+        const dateB = this.getValidDate(b.createdAt);
+        return dateA.getTime() - dateB.getTime();
+      });
     
     return {
       totalDebt: customer.debt || 0,
