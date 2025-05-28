@@ -21,7 +21,6 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
   const authState = useAppSelector((state) => state.root?.auth || { user: null });
   const branchId = authState?.user?.branch || 'default-branch';
 
-  // Nhận callback onRefresh từ route.params
   const { onRefresh } = route.params || {};
 
   const [fromDate, setFromDate] = useState<Date | null>(null);
@@ -111,7 +110,6 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
   const formatCurrency = (num: number) =>
     num.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
 
-  // Hàm InfoRow để hiển thị thông tin
   const InfoRow = ({ label, value }: { label: string; value: any }) => {
     const formatValue = (val: any) => {
       if (val === null || val === undefined) return '--';
@@ -176,25 +174,40 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
 
       const data = await ReceiptService.filterByUI(branchId, filters);
 
-      const mappedReceipts = data.map((receipt) => ({
-        ...receipt,
-        createdAt:
-          receipt.createdAt && 'seconds' in receipt.createdAt && 'nanoseconds' in receipt.createdAt
-            ? new Date(receipt.createdAt.seconds * 1000)
-            : new Date(),
-        updatedAt:
-          receipt.updatedAt && 'seconds' in receipt.updatedAt && 'nanoseconds' in receipt.updatedAt
-            ? new Date(receipt.updatedAt.seconds * 1000)
-            : new Date(),
-        paymentInfo: {
-          ...receipt.paymentInfo,
-          paymentMethod:
-            receipt.paymentInfo?.paymentMethod ||
-            receipt.paymentInfo?.pamentMethod ||
-            'Không xác định',
-        },
-        items: receipt.items || [],
-      }));
+      const mappedReceipts = data.map((receipt) => {
+        // Tính toán total = Σ (totalPrice) (không nhân quantity, không trừ discount)
+        const calculatedTotal =
+          receipt.items?.reduce((sum: number, item: any) => {
+            return sum + (item.totalPrice || 0);
+          }, 0) || 0;
+
+        return {
+          ...receipt,
+          createdAt:
+            receipt.createdAt &&
+            'seconds' in receipt.createdAt &&
+            'nanoseconds' in receipt.createdAt
+              ? new Date(receipt.createdAt.seconds * 1000)
+              : new Date(),
+          updatedAt:
+            receipt.updatedAt &&
+            'seconds' in receipt.updatedAt &&
+            'nanoseconds' in receipt.updatedAt
+              ? new Date(receipt.updatedAt.seconds * 1000)
+              : new Date(),
+          paymentInfo: {
+            ...receipt.paymentInfo,
+            paymentMethod:
+              receipt.paymentInfo?.paymentMethod ||
+              receipt.paymentInfo?.pamentMethod ||
+              'Không xác định',
+            total: receipt.paymentInfo?.total ?? calculatedTotal,
+          },
+          items: receipt.items || [],
+        };
+      });
+
+      console.log('Mapped Receipts:', mappedReceipts);
 
       setOriginalReceipts(mappedReceipts);
 
@@ -322,7 +335,6 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
     }));
   };
 
-  // Hàm reset các giá trị input và thời gian
   const resetInputs = () => {
     setInvoiceCode('');
     setCustomerOrPhone('');
@@ -379,6 +391,12 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
             continue;
           }
 
+          // Tính toán total = Σ (totalPrice) (không nhân quantity, không trừ discount)
+          const calculatedTotal =
+            receipt.items?.reduce((sum: number, item: any) => {
+              return sum + (item.totalPrice || 0);
+            }, 0) || 0;
+
           const returnData: Partial<ReturnReceipt> = {
             receiptId: receipt.id,
             branchId: branchId,
@@ -391,9 +409,14 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
               notes: item.notes || 'Trả hàng từ ReturnReceipt',
             })),
             customerId: receipt.customerId,
-            paymentInfo: receipt.paymentInfo,
+            paymentInfo: {
+              ...receipt.paymentInfo,
+              total: calculatedTotal,
+            },
             updatedBy: authState?.user?.id || 'unknown',
           };
+
+          console.log('Return Data:', returnData);
 
           await ReceiptService.returnReceipt(returnData);
           successfulCount++;
@@ -412,9 +435,8 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
           }`
         );
         resetInputs();
-        // Chờ onRefresh hoàn thành trước khi điều hướng
         if (onRefresh && typeof onRefresh === 'function') {
-          await onRefresh(); // Sử dụng await để đảm bảo onRefresh hoàn thành
+          await onRefresh();
         }
         setSelected([]);
         navigateTo('goBack');
@@ -501,6 +523,12 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
     const totalQuantity =
       row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
 
+    // Tính toán total = Σ (totalPrice) (không nhân quantity, không trừ discount)
+    const calculatedTotal =
+      row.items?.reduce((sum: number, item: any) => {
+        return sum + (item.totalPrice || 0);
+      }, 0) || 0;
+
     return (
       <Block className="bg-gray-50">
         <Text type="bold12" className="mb-3 text-lg font-bold text-gray-800">
@@ -523,7 +551,7 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
             <InfoRow label="Ghi chú" value={row.noted} />
             <InfoRow label="Thời gian cập nhật" value={row.updatedAt} />
             <InfoRow label="Người cập nhật" value={row.updatedBy} />
-            <InfoRow label="Tổng tiền" value={row.paymentInfo?.total} />
+            <InfoRow label="Tổng tiền" value={row.paymentInfo?.total ?? calculatedTotal} />
             <InfoRow label="Giảm giá hóa đơn" value={row.paymentInfo?.discount} />
           </Block>
         </Block>
@@ -617,7 +645,7 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
           </Text>
           <InfoRow label="Tổng số lượng" value={totalQuantity} />
           <InfoRow label="Tổng mặt hàng" value={row?.items?.length || 0} />
-          <InfoRow label="Tổng tiền" value={row?.paymentInfo?.total} />
+          <InfoRow label="Tổng tiền" value={row.paymentInfo?.total ?? calculatedTotal} />
         </Block>
       </Block>
     );
@@ -759,3 +787,5 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
     </Block>
   );
 };
+
+export default ReturnReceiptGoods;
