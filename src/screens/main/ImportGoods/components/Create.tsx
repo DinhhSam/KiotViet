@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Text, TouchableOpacity, Modal, TextInput, ScrollView } from 'react-native';
-import { Timestamp } from '@react-native-firebase/firestore';
+import { Text, TouchableOpacity, Modal, TextInput, ScrollView,View } from 'react-native';
 import productService from '../../../../firebase/service/productService';
 import SupplierService from '../../../../firebase/service/supplyService';
 import { useAppSelector } from '@hooks';
@@ -466,27 +465,46 @@ export const CreateImportOrder = () => {
 
     {/* Khối thanh toán ở đầu */}
     <Block className="mb-4 bg-white p-4 rounded-lg shadow-sm">
-      <Text type="bold16" className="text-gray-700 mb-2">Thanh toán tiền mặt - chuyển khoản</Text>
-      <TextInput
-        placeholder="Tiền mặt đã trả"
-        value={paidByCash.toString()}
-        onChangeText={(text) => setPaidByCash(parseFloat(text) || 0)}
-        keyboardType="numeric"
-        autoFocus={true}
-        selectTextOnFocus={true}
-        className="mb-2 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm text-gray-800"
-        placeholderTextColor="#9CA3AF"
-      />
-      <TextInput
-        placeholder="Tiền trả qua ngân hàng"
-        value={paidByBank.toString()}
-        onChangeText={(text) => setPaidByBank(parseFloat(text) || 0)}
-        keyboardType="numeric"
-        selectTextOnFocus={true}
-        className="mb-2 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm text-gray-800"
-        placeholderTextColor="#9CA3AF"
-      />
-      <Text type="bold16" className="text-red-600">Còn nợ: {debt > 0 ? debt.toLocaleString() : 0} VND</Text>
+      <Text type="bold16" className="text-gray-700 mb-2">
+        Thanh toán tiền mặt - chuyển khoản
+      </Text>
+
+      {/* Nhóm Tiền mặt */}
+      <View className="mb-3">
+        <Text type="medium14" className="text-gray-600 mb-1">
+          Tiền mặt
+        </Text>
+        <TextInput
+          placeholder="Tiền mặt đã trả"
+          value={paidByCash.toString()}
+          onChangeText={(text) => setPaidByCash(parseFloat(text) || 0)}
+          keyboardType="numeric"
+          autoFocus={true}
+          selectTextOnFocus={true}
+          className="rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm text-gray-800"
+          placeholderTextColor="#9CA3AF"
+        />
+      </View>
+
+      {/* Nhóm Chuyển khoản */}
+      <View className="mb-3">
+        <Text type="medium14" className="text-gray-600 mb-1">
+          Chuyển khoản
+        </Text>
+        <TextInput
+          placeholder="Tiền trả qua ngân hàng"
+          value={paidByBank.toString()}
+          onChangeText={(text) => setPaidByBank(parseFloat(text) || 0)}
+          keyboardType="numeric"
+          selectTextOnFocus={true}
+          className="rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm text-gray-800"
+          placeholderTextColor="#9CA3AF"
+        />
+      </View>
+
+      <Text type="bold16" className="text-red-600">
+        Còn nợ: {debt > 0 ? debt.toLocaleString() : 0} VND
+      </Text>
     </Block>
 
     {/* Thông tin nhà cung cấp */}

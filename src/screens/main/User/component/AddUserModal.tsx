@@ -314,7 +314,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser
 
           {/* Input Fields */}
           {[
-            { key: 'name', label: 'Tên khách hàng' },
+            { key: 'name', label: 'Tên khách hàng *' },
             { key: 'phone', label: 'Số điện thoại' },
             { key: 'company', label: 'Công ty' },
             { key: 'taxCode', label: 'Mã số thuế' },
