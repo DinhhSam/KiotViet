@@ -38,7 +38,6 @@ const UserScreen = () => {
       const res = await CustomerService.getCustomers(branchId, startDate, endDate, 1, 100);
       setCustomers(res.data || []);
     } catch (err) {
-      console.error('❌ Lỗi khi reload customers:', err);
       setError('Lỗi khi reload danh sách khách hàng');
     } finally {
       setLoading(false);
@@ -52,19 +51,16 @@ const UserScreen = () => {
   };  
   useEffect(() => {
     if (!user) {
-      console.log('⏳ Chờ user được load...');
       return;
     }
 
     if (!branchId) {
-      console.log('❌ Không tìm thấy branchId trong user:', user);
       setError('Không tìm thấy branchId trong thông tin người dùng');
       setLoading(false);
       return;
     }
 
     const fetchCustomers = async () => {
-      console.log('✅ Bắt đầu fetch khách hàng với branchId:', branchId);
       setLoading(true);
       try {
         const endDate = new Date();
@@ -75,7 +71,6 @@ const UserScreen = () => {
         setCustomers(res.data || []);
         setError(null);
       } catch (err) {
-        console.error('❌ Lỗi khi fetch customers:', err?.message || err);
         setError('Lỗi khi lấy dữ liệu khách hàng');
       } finally {
         setLoading(false);
@@ -202,7 +197,6 @@ const UserScreen = () => {
             renderRowDetail={(row) => (
               <CustomerDetail row={row} onCustomerUpdated={reloadCustomers} />
             )}
-            isLoading={loading}
           />
         </Block>
       </Block>

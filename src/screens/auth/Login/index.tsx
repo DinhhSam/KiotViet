@@ -81,7 +81,7 @@ export const LoginScreen = () => {
           })
         );
         dispatch(setLoginStatus(true));
-        console.log('Đăng nhập thành công, dữ liệu user:', currentUser);
+        // console.log('Đăng nhập thành công, dữ liệu user:', currentUser);
 
         if (mode === 'manager') {
           requestReplaceRoute('ManagerDashboard');
@@ -92,7 +92,7 @@ export const LoginScreen = () => {
         setErrorMessage('Không thể lấy thông tin người dùng sau khi đăng nhập.');
       }
     } catch (error) {
-      console.error('Lỗi đăng nhập:', error);
+      // console.error('Lỗi đăng nhập:', error);
       setErrorMessage('Đăng nhập thất bại, thử lại sau.');
     }
   };
@@ -116,7 +116,7 @@ export const LoginScreen = () => {
       return;
     }
     setErrorMessage('');
-    console.log('Đổi mật khẩu cho:', username);
+    // console.log('Đổi mật khẩu cho:', username);
     setCurrentScreen('login');
   };
 

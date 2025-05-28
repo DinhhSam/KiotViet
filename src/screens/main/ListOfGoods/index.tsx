@@ -85,7 +85,6 @@ export const ListOfGoods = () => {
         setProducts(validProducts);
         setOriginalProducts(validProducts);
       } catch (error) {
-        console.error('Lỗi khi fetch sản phẩm:', error);
         setError('Lỗi khi lấy dữ liệu sản phẩm');
       } finally {
         setLoading(false);
@@ -158,7 +157,6 @@ export const ListOfGoods = () => {
         limit: options.limit,
       };
 
-      console.log('ListOfGoods - Applied Filter Options:', JSON.stringify(filterOptions, null, 2));
 
       const filteredProducts = await productService.filterProductsByUIOptions(
         branchId,
@@ -176,7 +174,6 @@ export const ListOfGoods = () => {
           ? product.updatedAt.toDate().toISOString()
           : product.updatedAt,
       }));
-      console.log('Filtered Products:', validProducts);
       if (validProducts.length === 0) {
         Alert.alert(
           'Không tìm thấy sản phẩm',
@@ -188,7 +185,6 @@ export const ListOfGoods = () => {
       }
       setError(null);
     } catch (error) {
-      console.error('ListOfGoods - Error during filtering:', error);
       Alert.alert('Thông báo', 'Không tìm thấy sản phẩm');
     } finally {
       setLoading(false);
@@ -222,7 +218,6 @@ export const ListOfGoods = () => {
             setOriginalProducts(originalProducts.filter((product) => product.id !== productId));
             Alert.alert('Thành công', 'Sản phẩm đã được xóa.');
           } catch (error) {
-            console.error('Lỗi khi xóa sản phẩm:', error);
             Alert.alert('Lỗi', 'Không thể xóa sản phẩm. Vui lòng thử lại.');
           }
         },
@@ -244,7 +239,6 @@ export const ListOfGoods = () => {
       setOriginalProducts(updatedProducts);
       Alert.alert('Thành công', 'Sản phẩm đã được cập nhật.');
     } catch (error) {
-      console.error('Lỗi khi cập nhật sản phẩm:', error);
       Alert.alert('Lỗi', 'Không thể cập nhật sản phẩm. Vui lòng thử lại.');
     }
   };
@@ -281,7 +275,6 @@ export const ListOfGoods = () => {
       updatedProducts.sort(
         (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
       );
-    console.log('Sorted Products:', updatedProducts);
     return updatedProducts;
   }, [sortState, favorites, products]);
 

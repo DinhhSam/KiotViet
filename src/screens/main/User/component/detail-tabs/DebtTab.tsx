@@ -17,8 +17,6 @@ const DebtTab: React.FC<{ customer: any }> = ({ customer }) => {
 
   // Log customerId và branchId
   useEffect(() => {
-    console.log('Customer ID:', customerId);
-    console.log('Branch ID:', branchId);
 
     const fetchDebtData = async () => {
       if (!branchId || !customerId) return;
@@ -29,7 +27,6 @@ const DebtTab: React.FC<{ customer: any }> = ({ customer }) => {
           setDebtData(data);
         }
       } catch (error) {
-        console.error('Lỗi khi lấy dữ liệu nợ:', error);
       }
     };
 

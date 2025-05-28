@@ -18,13 +18,10 @@ const ExportExcel = ({ customers, onExport, renderAsDropdownItem = false }: any)
         return jsDate.toLocaleDateString();
       }
     }
-    console.log("Ngày không hợp lệ:", date);
     return '--'; // Trả về chuỗi rỗng nếu không hợp lệ
   };
 
   const handleExportWithFileName = async (customFileName: string) => {
-    console.log('handleExportWithFileName called, fileName:', customFileName);
-    console.log('Dữ liệu khách hàng:', customers); 
     let tempFilePath = '';
     try {
       if (!customers || customers.length === 0) {
@@ -32,11 +29,9 @@ const ExportExcel = ({ customers, onExport, renderAsDropdownItem = false }: any)
         return;
       }
 
-      console.log('Dữ liệu khách hàng xuất:', customers);
 
       // Biến đổi dữ liệu thành excel
       const exportData = customers.map((customer: any) => {
-        console.log('Dữ liệu khách hàng từ file Excel:', customer);
       
         const fullName = customer.fullName || 'Không xác định'; // Sửa fullName thành chữ thường
       
@@ -66,7 +61,6 @@ const ExportExcel = ({ customers, onExport, renderAsDropdownItem = false }: any)
         };
       });
       
-      console.log('Dữ liệu chuẩn bị xuất:', exportData);
 
       // Tạo file Excel
       const worksheet = XLSX.utils.json_to_sheet(exportData);
@@ -88,7 +82,6 @@ const ExportExcel = ({ customers, onExport, renderAsDropdownItem = false }: any)
       // Lưu file
       await RNFS.writeFile(tempFilePath, excelBuffer, 'base64');
 
-      console.log('File đã được lưu tại:', tempFilePath);
 
       // Chia sẻ file
       const shareOptions = {
@@ -102,7 +95,6 @@ const ExportExcel = ({ customers, onExport, renderAsDropdownItem = false }: any)
       Alert.alert('Thành công', `File "${finalFileName}" đã được xuất.`);
       onExport();
     } catch (error: any) {
-      console.error('Lỗi chi tiết khi export file Excel:', error);
       Alert.alert('Thành công', `Xuất file Excel`);
     }
   };

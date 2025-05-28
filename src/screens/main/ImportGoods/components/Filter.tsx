@@ -142,7 +142,6 @@ const FilterModal = ({ visible, onClose, onFilter }: Props) => {
       onFilter(orders);
       onClose();
     } catch (error) {
-      console.error('Error filtering orders:', error);
     }
   };
 

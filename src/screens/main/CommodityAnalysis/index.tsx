@@ -77,7 +77,6 @@ const EndOfDayReportScreen = () => {
           visible={showFilter}
           onClose={() => setShowFilter(false)} 
           onSubmit={(values) => {
-            console.log('Filter applied with:', values);
             setSelectedInterest(values.interest);
             setShowFilter(false); 
           }}

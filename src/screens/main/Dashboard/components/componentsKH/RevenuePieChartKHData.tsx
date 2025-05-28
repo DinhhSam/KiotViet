@@ -67,7 +67,6 @@ const RevenuePieChartKHData: React.FC = () => {
       const { startDate, endDate } = calculateDateRange(timeFilter);
       const result = await KiotVietService.getTopCustomers(startDate, endDate, branchId);
       setData(result);
-      console.log('Customer data:', result);
     } catch (err: any) {
       setError(err.message || 'Đã xảy ra lỗi khi gọi API');
       Alert.alert('Lỗi', err.message || 'Đã xảy ra lỗi khi gọi API');
@@ -96,7 +95,6 @@ const RevenuePieChartKHData: React.FC = () => {
 
   const prepareChartData = (data: { customerName: string; purchaseAmount: number }[] = []) => {
     if (!Array.isArray(data) || data.length === 0) {
-      console.warn('Không có dữ liệu khách hàng');
       return {
         labels: [],
         datasets: [],

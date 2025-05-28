@@ -40,7 +40,6 @@ const fetchProductName = async (branchId: string, productId: string): Promise<st
     const productDoc = await getDoc(productRef);
     return productDoc.exists ? productDoc.data()?.name || 'Unknown Product' : 'Unknown Product';
   } catch (error) {
-    console.error('Error fetching product name:', error);
     return 'Unknown Product';
   }
 };
@@ -97,7 +96,6 @@ const ImportGoodsTableScreen = () => {
   // Hàm lấy dữ liệu
   const fetchImportOrders = async () => {
     if (!branchId) {
-      console.error('Branch ID is not available');
       setLoading(false);
       setRefreshing(false);
       return;
@@ -131,7 +129,6 @@ const ImportGoodsTableScreen = () => {
       setOriginalImportData(enrichedOrders);
       setImportData(enrichedOrders);
     } catch (error) {
-      console.error('Error fetching import orders:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -409,19 +406,15 @@ const ImportGoodsTableScreen = () => {
     }
 
     const handleSave = () => {
-      console.log(`Lưu phiếu nhập: ${row.id}`);
     };
 
     const handlePrint = () => {
-      console.log(`In phiếu nhập: ${row.id}`);
     };
 
     const handleCopy = () => {
-      console.log(`Sao chép phiếu nhập: ${row.id}`);
     };
 
     const handleCancel = () => {
-      console.log(`Hủy bỏ phiếu nhập: ${row.id}`);
     };
 
     return (

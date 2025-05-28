@@ -21,18 +21,12 @@ const SaleHistoryTab: React.FC<SaleHistoryTabProps> = ({ customerId }) => {
   useEffect(() => {
     const fetchHistory = async () => {
       if (!branchId || !customerId) return;
-      console.log('Customer ID:', customerId);
-      console.log('Branch ID:', branchId);
 
       try {
         const data = await CustomerService.getCustomerTransactionHistory(branchId, customerId);
 
-        // Log dữ liệu trả về từ Firestore
-        console.log('Dữ liệu lịch sử giao dịch: ', data.length);
-        console.log('Dữ liệu lịch sử giao dịch: ', data);
         setSaleHistory(data);
       } catch (error) {
-        console.error('Lỗi khi lấy lịch sử giao dịch:', error);
       }
     };
 

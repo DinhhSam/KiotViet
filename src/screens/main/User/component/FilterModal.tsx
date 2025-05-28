@@ -65,7 +65,6 @@ const FilterModal = ({
     const fetchGroups = async () => {
       try {
         if (!branchId) {
-          console.warn('Không tìm thấy branchId');
           return;
         }
 
@@ -73,10 +72,8 @@ const FilterModal = ({
         if (Array.isArray(groups)) {
           setCustomerGroups(groups);
         } else {
-          console.error('Lỗi khi lấy nhóm khách hàng:', groups);
         }
       } catch (err) {
-        console.error('Lỗi khi tải nhóm khách hàng:', err);
       }
     };
 
@@ -150,7 +147,6 @@ const FilterModal = ({
     });
 
     // Log filters
-    console.log('📤 Filters gửi đi:', filters);
 
     try {
       // Lấy branchId từ user hiện tại
@@ -175,7 +171,6 @@ const FilterModal = ({
       onApply(filters);
       onClose();
     } catch (err) {
-      console.error('Lỗi khi lọc khách:', err);
       Alert.alert('Có lỗi xảy ra', 'Vui lòng thử lại sau.');
     }
   };

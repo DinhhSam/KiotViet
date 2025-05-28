@@ -44,7 +44,6 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ visible, onClose, o
         Alert.alert('Thất bại', `Không thể tạo nhóm. Lỗi: ${result.code}`);
       }
     } catch (error) {
-      console.error('Lỗi khi tạo nhóm:', error);
       Alert.alert('Lỗi', 'Đã xảy ra lỗi khi tạo nhóm.');
     }
   };

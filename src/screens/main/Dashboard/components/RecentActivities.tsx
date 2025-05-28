@@ -27,10 +27,8 @@ const ActivityHistoryScreen: React.FC = () => {
       const sortedLogs = activityLogs.sort(
         (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       );
-      console.log('lich su nguoi dung logs:', sortedLogs);
       setLogs(sortedLogs);
     } catch (error) {
-      console.error('Error fetching activity history:', error);
       Alert.alert('Lỗi', 'Không thể lấy lịch sử hoạt động. Vui lòng thử lại.');
     } finally {
       setLoading(false);

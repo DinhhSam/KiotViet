@@ -85,7 +85,6 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser
         if (Array.isArray(result)) {
           setGroupList(result.map((g) => ({ id: g.id, name: g.name })));
         } else {
-          console.error('Failed to load customer groups:', result);
           setGroupList([]);
         }
       }
@@ -162,7 +161,6 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ visible, onClose, onAddUser
         Alert.alert('Thất bại', `Không thể tạo khách hàng. Lỗi: ${result.code}`);
       }
     } catch (err) {
-      console.error('❌ Lỗi khi thêm khách hàng:', err);
       Alert.alert('Lỗi', 'Đã có lỗi xảy ra.');
     }
   };

@@ -56,11 +56,9 @@ const CustomerByDateTable: React.FC = () => {
     setError(null);
     try {
       const data = await CustomerReportService.generateCustomerSalesReport(defaultFilters);
-      console.log('Fetched reports:', data);
       setReports(data);
     } catch (err) {
       setError('Lỗi khi lấy báo cáo khách hàng!');
-      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -172,7 +170,6 @@ const CustomerByDateTable: React.FC = () => {
         failOnCancel: false,
       });
     } catch (error) {
-      console.error('Lỗi khi xuất PDF:', error);
       setError('Lỗi khi xuất PDF!');
     }
   };
