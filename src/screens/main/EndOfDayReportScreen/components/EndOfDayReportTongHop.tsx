@@ -234,7 +234,7 @@ rawData && rawData.receiptPayment
           itemsPerPage={10}
           containerClassName="min-w-[600]"
           headerRowClassName="bg-gray-100 border-b border-gray-300"
-          headerCellClassName="text-sm font-semibold px-4 py-3 text-center"
+          headerCellClassName="text-sm font-semibold px-4 py-2 text-center"
           rowClassName="bg-white border-b border-gray-100"
           cellClassName="text-sm px-4 py-3 text-center"
         />
