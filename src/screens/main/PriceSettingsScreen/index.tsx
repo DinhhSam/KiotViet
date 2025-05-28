@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ScrollView, FlatList, StyleSheet, TouchableOpacity, Alert, Dimensions } from 'react-native';
 import { Container, Block, Text } from '@components';
 import { Ionicons, AntDesign, Feather } from '@expo/vector-icons';
@@ -11,18 +11,16 @@ import { AddPriceListModal, PriceListData, mapPriceListDataToPriceSheet } from '
 import ProductService from '../../../firebase/service/productService';
 import { useAppSelector } from '@hooks';
 
-
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const COLUMN_WIDTH_RATIOS: Record<ColumnKey, number> = {
-  maHang: 0.2,        
-  tenHang: 0.3,       
-  tongKho: 0.1,       
-  giavon: 0.15,       
-  giaNhapCuoi: 0.15,  
-  bangGiaChung: 0.1,  
+  maHang: 0.2,
+  tenHang: 0.3,
+  tongKho: 0.1,
+  giavon: 0.15,
+  giaNhapCuoi: 0.15,
+  bangGiaChung: 0.1,
 };
-
 
 const COLUMN_WIDTHS: Record<ColumnKey, number> = Object.keys(COLUMN_WIDTH_RATIOS).reduce(
   (acc, key) => {
@@ -32,19 +30,62 @@ const COLUMN_WIDTHS: Record<ColumnKey, number> = Object.keys(COLUMN_WIDTH_RATIOS
   {} as Record<ColumnKey, number>
 );
 
-
-const totalPossibleTableWidth = SCREEN_WIDTH; 
+const totalPossibleTableWidth = SCREEN_WIDTH;
 
 export const PricebookScreen = () => {
+  // State nhóm hàng (categories) lấy từ Firestore
+  const [productGroups, setProductGroups] = useState([]);
+  const [loadingGroups, setLoadingGroups] = useState(false);
+
+  // State bảng giá lấy từ Firestore
+  const [priceSheets, setPriceSheets] = useState([]);
+  const [loadingPriceSheets, setLoadingPriceSheets] = useState(false);
+
+  // Modal và menu
   const [isColumnMenuVisible, setIsColumnMenuVisible] = useState(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
   const [isAddPriceListModalVisible, setIsAddPriceListModalVisible] = useState(false);
 
+  // Lấy user và branchId từ redux hoặc context
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
   const branchId = user?.branch || 'branch10';
-  const userId = user?.id || 'unknown';
 
+  // Lấy nhóm hàng khi mount hoặc branchId thay đổi
+  useEffect(() => {
+    const fetchProductGroups = async () => {
+      setLoadingGroups(true);
+      try {
+        const groups = await ProductService.getAllProductCategories(branchId);
+        setProductGroups(groups);
+      } catch (error) {
+        console.error('Lỗi khi lấy nhóm hàng:', error);
+        setProductGroups([]);
+      } finally {
+        setLoadingGroups(false);
+      }
+    };
+    fetchProductGroups();
+  }, [branchId]);
+
+  // Lấy bảng giá khi mount hoặc branchId thay đổi
+  useEffect(() => {
+    const fetchPriceSheets = async () => {
+      setLoadingPriceSheets(true);
+      try {
+        const sheets = await ProductService.getAllPriceSheets(branchId);
+        setPriceSheets(sheets);
+      } catch (error) {
+        console.error('Lỗi khi lấy bảng giá:', error);
+        setPriceSheets([]);
+      } finally {
+        setLoadingPriceSheets(false);
+      }
+    };
+    fetchPriceSheets();
+  }, [branchId]);
+
+  // Hook quản lý bảng giá và dữ liệu hiển thị
   const {
     loading,
     paginatedData,
@@ -64,18 +105,15 @@ export const PricebookScreen = () => {
     refreshPriceSheets,
   } = usePricebook(COLUMN_WIDTHS);
 
-  const openAddPriceListModal = () => {
-    setIsAddPriceListModalVisible(true);
-  };
+  // Mở modal thêm bảng giá
+  const openAddPriceListModal = () => setIsAddPriceListModalVisible(true);
 
+  // Lưu bảng giá mới
   const handleSaveNewPriceList = async (newData: PriceListData) => {
     try {
-      if (!newData.name) {
-        throw new Error('Tên bảng giá không được để trống');
-      }
-      if (!newData.effectiveStartDate || !newData.effectiveEndDate) {
+      if (!newData.name) throw new Error('Tên bảng giá không được để trống');
+      if (!newData.effectiveStartDate || !newData.effectiveEndDate)
         throw new Error('Vui lòng chọn ngày hiệu lực');
-      }
 
       const priceSheetData = mapPriceListDataToPriceSheet(newData, branchId);
       const priceSheetId = await ProductService.createPriceSheet(priceSheetData);
@@ -84,16 +122,11 @@ export const PricebookScreen = () => {
       await refreshPriceSheets();
     } catch (error: any) {
       console.error('Lỗi chi tiết:', error);
-      if (error.code === 'firestore/unavailable') {
-        Alert.alert('Lỗi', 'Không thể kết nối với Firestore. Vui lòng kiểm tra kết nối mạng.');
-      } else if (error.code === 'firestore/permission-denied') {
-        Alert.alert('Lỗi', 'Bạn không có quyền lưu dữ liệu. Vui lòng kiểm tra quyền truy cập Firestore.');
-      } else {
-        Alert.alert('Lỗi', error.message || 'Đã có lỗi khi tạo bảng giá');
-      }
+      Alert.alert('Lỗi', error.message || 'Đã có lỗi khi tạo bảng giá');
     }
   };
 
+  // Thanh lọc + menu cột
   const renderFilterBarWithMenu = () => (
     <Block className="flex-row justify-between items-center p-2 bg-white border-b border-gray-200 h-12">
       <TouchableOpacity className="p-1" onPress={() => setIsFilterModalVisible(true)}>
@@ -101,7 +134,7 @@ export const PricebookScreen = () => {
       </TouchableOpacity>
       <TouchableOpacity
         className="flex-row items-center bg-green-500 p-2 rounded"
-        onPress={() => setIsColumnMenuVisible(prev => !prev)}
+        onPress={() => setIsColumnMenuVisible((prev) => !prev)}
       >
         <Ionicons name="grid" size={16} color="white" />
         <AntDesign name="down" size={14} color="white" style={{ marginLeft: 4 }} />
@@ -112,6 +145,7 @@ export const PricebookScreen = () => {
   return (
     <Container className="flex-1 bg-gray-100">
       {renderFilterBarWithMenu()}
+
       <Block className="flex-1">
         {isColumnMenuVisible && (
           <ColumnVisibilityMenu
@@ -123,7 +157,9 @@ export const PricebookScreen = () => {
         )}
         <TouchableOpacity
           activeOpacity={1}
-          onPress={() => { if (isColumnMenuVisible) setIsColumnMenuVisible(false); }}
+          onPress={() => {
+            if (isColumnMenuVisible) setIsColumnMenuVisible(false);
+          }}
           style={StyleSheet.absoluteFill}
           disabled={!isColumnMenuVisible}
         />
@@ -152,7 +188,9 @@ export const PricebookScreen = () => {
           </Block>
         </ScrollView>
       </Block>
+
       {!loading && totalPages > 0 && renderPaginationControls()}
+
       <FilterModal
         isVisible={isFilterModalVisible}
         onClose={() => setIsFilterModalVisible(false)}
@@ -162,7 +200,10 @@ export const PricebookScreen = () => {
           setIsFilterModalVisible(false);
         }}
         onOpenAddPriceList={openAddPriceListModal}
+        productGroupsData={productGroups}
+        priceListsData={priceSheets} // **Truyền bảng giá thật vào đây**
       />
+
       <AddPriceListModal
         isVisible={isAddPriceListModalVisible}
         onClose={() => setIsAddPriceListModalVisible(false)}

@@ -7,7 +7,6 @@ import { useAppSelector } from '@hooks';
 import {
   ALL_PRICEBOOK_COLUMNS,
   initialVisibilityState,
-  ColumnDefinition,
   ColumnKey,
 } from './components/columns';
 import { AppliedFilters } from './components/FilterModal';
@@ -39,13 +38,6 @@ const createStyles = (columnWidths: Record<ColumnKey, number>) =>
     headerCellCenterOnly: { justifyContent: 'center', alignItems: 'center' },
     cellAlignCenter: { textAlign: 'center' },
     cellAlignRight: { textAlign: 'right' },
-    columnMenuItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: spacing.x,
-      paddingHorizontal: spacing.xvi,
-    },
-    columnMenuCheckbox: { marginRight: spacing.xii },
   });
 
 const initialAppliedFilters: AppliedFilters = {
@@ -61,6 +53,7 @@ const initialAppliedFilters: AppliedFilters = {
 
 export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
   const styles = useMemo(() => createStyles(columnWidths), [columnWidths]);
+
   const [appliedFilters, setAppliedFilters] = useState<AppliedFilters>(initialAppliedFilters);
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [searchTextMaHang, setSearchTextMaHang] = useState('');
@@ -68,14 +61,57 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [visibleColumns, setVisibleColumns] = useState<Record<ColumnKey, boolean>>(
-    initialVisibilityState
-  );
+  const [visibleColumns, setVisibleColumns] = useState<Record<ColumnKey, boolean>>(initialVisibilityState);
 
+  // State nhóm hàng (danh mục)
+  const [productGroups, setProductGroups] = useState<{id: string; name: string}[]>([]);
+
+  // State bảng giá
+  const [priceSheets, setPriceSheets] = useState<any[]>([]);
+
+  // Lấy user, branchId từ redux hoặc context
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
   const branchId = user?.branch || 'branch10';
 
+  // Lấy nhóm hàng khi branchId thay đổi
+  useEffect(() => {
+    if (!branchId) return;
+
+    const fetchProductGroups = async () => {
+      try {
+        const categories = await ProductService.getAllProductCategories(branchId);
+        const groups = categories.map(cat => ({
+          id: cat.id,
+          name: cat.name || 'N/A',
+        }));
+        setProductGroups(groups);
+      } catch (error) {
+        console.error('Lỗi khi lấy nhóm hàng:', error);
+      }
+    };
+
+    fetchProductGroups();
+  }, [branchId]);
+
+  // Lấy tất cả bảng giá khi branchId thay đổi
+  useEffect(() => {
+    if (!branchId) return;
+
+    const fetchPriceSheets = async () => {
+      try {
+        const sheets = await ProductService.getAllPriceSheets(branchId);
+        setPriceSheets(sheets);
+      } catch (error) {
+        console.error('Lỗi khi lấy bảng giá:', error);
+        setPriceSheets([]);
+      }
+    };
+
+    fetchPriceSheets();
+  }, [branchId]);
+
+  // Hàm lấy và lọc dữ liệu chính
   const fetchAndFilterData = useCallback(async () => {
     setLoading(true);
     try {
@@ -115,14 +151,11 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
         compareType: appliedFilters.salePriceCompareType,
       };
 
+      console.log('appliedFilters.selectedPriceLists:', appliedFilters.selectedPriceLists);
       console.log('Filter data:', filterData);
+      console.log('filterData.priceSheet:', filterData.priceSheet);
 
-      // Kiểm tra xem có cần gọi filterPriceSheet hay không
       const hasPriceSheetFilter = filterData.priceSheet && filterData.priceSheet.length > 0;
-      const hasOtherFilters =
-        filterData.categories ||
-        filterData.inventory ||
-        (filterData.price && filterData.comparePrice !== undefined && filterData.compareType);
 
       if (hasPriceSheetFilter) {
         // Gọi filterPriceSheet nếu có priceSheet hợp lệ
@@ -140,9 +173,6 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
           bangGiaIds: item.priceSheet ? [item.priceSheet] : ['chung'],
         }));
       } else {
-        // Lấy toàn bộ dữ liệu từ getAllPriceSheets nếu không có priceSheet
-        const priceSheets = await ProductService.getAllPriceSheets(branchId);
-        console.log('Data from getAllPriceSheets:', priceSheets);
         const uniquePriceSheets = Array.from(
           new Map(priceSheets.map((sheet) => [sheet.id, sheet])).values()
         );
@@ -248,7 +278,7 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
     } finally {
       setLoading(false);
     }
-  }, [branchId, searchTextMaHang, searchTextTenHang, appliedFilters]);
+  }, [branchId, searchTextMaHang, searchTextTenHang, appliedFilters, priceSheets]);
 
   useEffect(() => {
     let isMounted = true;
@@ -263,6 +293,7 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
   const recordsPerPage = appliedFilters.recordsPerPage || ITEMS_PER_PAGE;
   const totalItems = data.length;
   const totalPages = Math.ceil(totalItems / recordsPerPage);
+
   const paginatedData = useMemo(() => {
     const validCurrentPage = Math.max(1, Math.min(currentPage, totalPages || 1));
     const startIndex = (validCurrentPage - 1) * recordsPerPage;
@@ -517,5 +548,6 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
     appliedFilters,
     applyFilters,
     refreshPriceSheets: fetchAndFilterData,
+    productGroups,
   };
 };
