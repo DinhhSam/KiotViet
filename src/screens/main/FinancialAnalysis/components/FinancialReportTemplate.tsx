@@ -1,15 +1,19 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Text, View, ActivityIndicator, ScrollView, Button } from 'react-native';
-import { useAppSelector } from '@hooks';  // Đảm bảo bạn đã import useAppSelector để lấy branchId từ Redux
+import { Text, View, ActivityIndicator, ScrollView, Button, Platform } from 'react-native';
+import { useAppSelector } from '@hooks';
 import FinancialReportService from '../../../../firebase/service/reports/finacial/FinancialReportService';
-import { FinancialReportFilters, FinancialSummaryReport,FinancialReportConcern } from '../../../../firebase/service/reports/finacial/type';
+import { FinancialReportFilters, FinancialSummaryReport, FinancialReportConcern } from '../../../../firebase/service/reports/finacial/type';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 const FinancialReportScreen = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [reportData, setReportData] = useState<FinancialSummaryReport[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [startDate, setStartDate] = useState<Date>(new Date('2025-01-01'));
+  const [endDate, setEndDate] = useState<Date>(new Date('2025-12-31'));
+  const [showStartPicker, setShowStartPicker] = useState<boolean>(false);
+  const [showEndPicker, setShowEndPicker] = useState<boolean>(false);
 
-  // Lấy thông tin branchId từ Redux
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
   const branchId = user?.branch;
@@ -25,7 +29,7 @@ const FinancialReportScreen = () => {
 
     try {
       const report = await FinancialReportService.getFinancialReport(filters);
-      console.log('Dữ liệu báo cáo tài chính:', report); // Log dữ liệu trả về
+      console.log('Dữ liệu báo cáo tài chính:', report);
       setReportData(report);
     } catch (err) {
       setError('Không thể tải báo cáo tài chính');
@@ -38,14 +42,26 @@ const FinancialReportScreen = () => {
   useEffect(() => {
     if (!branchId) return;
     const filters: FinancialReportFilters = {
-      branchId: branchId,  // Sử dụng branchId lấy từ Redux
-      concern: FinancialReportConcern.SUMMARY,  // Hoặc concern khác như EXPENSES, SALES, v.v.
-      startDate: new Date('2025-01-01'), // Chọn ngày bắt đầu
-      endDate: new Date('2025-12-31'), // Chọn ngày kết thúc
+      branchId,
+      concern: FinancialReportConcern.SUMMARY,
+      startDate,
+      endDate,
     };
 
     fetchFinancialReport(filters);
-  }, [branchId, fetchFinancialReport]); // Chỉ chạy lại khi branchId thay đổi
+  }, [branchId, startDate, endDate, fetchFinancialReport]);
+
+  const onStartDateChange = (event: any, selectedDate?: Date) => {
+    const currentDate = selectedDate || startDate;
+    setShowStartPicker(Platform.OS === 'ios'); // Keep picker open on iOS, close on Android
+    setStartDate(currentDate);
+  };
+
+  const onEndDateChange = (event: any, selectedDate?: Date) => {
+    const currentDate = selectedDate || endDate;
+    setShowEndPicker(Platform.OS === 'ios'); // Keep picker open on iOS, close on Android
+    setEndDate(currentDate);
+  };
 
   if (loading) {
     return <ActivityIndicator size="large" color="#0000ff" />;
@@ -58,6 +74,53 @@ const FinancialReportScreen = () => {
   return (
     <ScrollView contentContainerStyle={{ padding: 20 }}>
       <Text style={{ fontSize: 24, fontWeight: 'bold' }}>Báo cáo tài chính</Text>
+
+      {/* Date Picker for Start Date */}
+      <View style={{ marginVertical: 10 }}>
+        <Text>Ngày bắt đầu:</Text>
+        <Button title={startDate.toLocaleDateString()} onPress={() => setShowStartPicker(true)} />
+        {showStartPicker && (
+          <DateTimePicker
+            value={startDate}
+            mode="date"
+            display="default"
+            onChange={onStartDateChange}
+          />
+        )}
+      </View>
+
+      {/* Date Picker for End Date */}
+      <View style={{ marginVertical: 10 }}>
+        <Text>Ngày kết thúc:</Text>
+        <Button title={endDate.toLocaleDateString()} onPress={() => setShowEndPicker(true)} />
+        {showEndPicker && (
+          <DateTimePicker
+            value={endDate}
+            mode="date"
+            display="default"
+            onChange={onEndDateChange}
+          />
+        )}
+      </View>
+
+      {/* Reload Report Button */}
+      <Button
+        title="Tải báo cáo"
+        onPress={() => {
+          if (!branchId) {
+            setError('Không tìm thấy chi nhánh');
+            return;
+          }
+
+          fetchFinancialReport({
+            branchId,
+            concern: FinancialReportConcern.SUMMARY,
+            startDate,
+            endDate,
+          });
+        }}
+      />
+
       {reportData.length === 0 ? (
         <Text>Không có dữ liệu</Text>
       ) : (
@@ -78,22 +141,6 @@ const FinancialReportScreen = () => {
           </View>
         ))
       )}
-     <Button
-  title="Tải lại báo cáo"
-  onPress={() => {
-    if (!branchId) {
-      setError('Không tìm thấy chi nhánh');
-      return;
-    }
-
-    fetchFinancialReport({
-      branchId,
-      concern: FinancialReportConcern.SUMMARY,
-      startDate: new Date('2025-01-01'),
-      endDate: new Date('2025-12-31'),
-    });
-  }}
-/>
     </ScrollView>
   );
 };

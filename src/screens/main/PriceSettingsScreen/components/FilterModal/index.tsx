@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
-import { Block, Text, Button, Container } from '@components';
+import { Block, Text, Container } from '@components';
 import { Modal } from '@components/base/Modal';
 import { FilterSection, InventoryFilter } from '@screens/main/index';
 export { usePricebook } from '@screens/main/index';
@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PriceListSelector, PriceList, ProductGroupFilter, ProductGroup } from '@screens/main/index';
 import { SalePriceFilter } from './components/SalePriceFilter';
 import { RecordCountFilter } from './components/RecordCountFilter'; 
+import { Modal as ReactNativeModal } from 'react-native';
 
 export interface FilterModalProps {
     isVisible: boolean;
@@ -77,23 +78,35 @@ export const FilterModal = ({
 
     const handleApply = () => {
         onApplyFilters(tempFilters);
+        onClose();
+    };
+
+    const handleResetFilters = () => {
+        setTempFilters({
+            selectedPriceLists: [],
+            selectedProductGroupId: null,
+            inventoryStatus: 'all',
+            salePriceOperator: null,
+            salePriceValue1: null,
+            salePriceValue2: null,
+            salePriceCompareType: null,
+            recordsPerPage: initialFilters.recordsPerPage || 15,
+        });
     };
 
     const handlePriceListSelection = (selected: PriceList | null) => {
         handleFilterChange('selectedPriceLists', selected ? [selected.id] : []);
     };
 
-    const handlePriceFilterChange = (filter: { operator: string; compareValue: string }) => {
-        handleFilterChange('salePriceOperator', filter.operator);
-        handleFilterChange('salePriceCompareType', filter.compareValue);
-        if (filter.compareValue === 'Giá vốn') {
-            handleFilterChange('salePriceValue1', 50000);
-        } else if (filter.compareValue === 'Giá nhập lần cuối') {
-            handleFilterChange('salePriceValue1', 60000);
-        } else {
-            handleFilterChange('salePriceValue1', null);
-        }
-        handleFilterChange('salePriceValue2', null);
+    const handlePriceFilterChange = (filter: { operator: string; compareValue: string; comparePrice: string }) => {
+        let operator = filter.operator === '— Giá so sánh —' ? null : filter.operator;
+        let compareType = filter.compareValue === '— Giá so sánh —' ? null : filter.compareValue;
+        let comparePrice = filter.comparePrice ? parseFloat(filter.comparePrice) : null;
+
+        handleFilterChange('salePriceOperator', operator);
+        handleFilterChange('salePriceCompareType', compareType);
+        handleFilterChange('salePriceValue1', comparePrice);
+        handleFilterChange('salePriceValue2', null); 
     };
 
     const handleRecordCountChange = (count: number) => {
@@ -116,7 +129,11 @@ export const FilterModal = ({
                         <Text type="semiBold16" className="text-center" style={{ flex: 2 }}>
                             DANH SÁCH SẢN PHẨM
                         </Text>
-                        <Block style={{ flex: 1 }} />
+                        <TouchableOpacity onPress={handleResetFilters} style={{ flex: 1, alignItems: 'flex-end' }}>
+                            <Text type="regular14" className="text-blue-500">
+                                Xóa bộ lọc
+                            </Text>
+                        </TouchableOpacity>
                     </Block>
 
                     <ScrollView
@@ -131,7 +148,6 @@ export const FilterModal = ({
                             onSelectPriceList={handlePriceListSelection}
                             containerStyle={{ marginBottom: 16 }}
                             onAddPress={onOpenAddPriceList}
-                            
                         />
 
                         <FilterSection containerClassName="mb-0">
@@ -154,24 +170,28 @@ export const FilterModal = ({
                                 onFilterChange={handlePriceFilterChange}
                                 initialOperator={tempFilters.salePriceOperator || '— Giá so sánh —'}
                                 initialCompareValue={tempFilters.salePriceCompareType || '— Giá so sánh —'}
+                                initialComparePrice={tempFilters.salePriceValue1?.toString() || ''}
                             />
                         </FilterSection>
 
                         <FilterSection containerClassName="mb-0">
                             <RecordCountFilter
                                 onCountChange={handleRecordCountChange}
-                                initialCount={tempFilters.recordsPerPage || 20}
+                                initialCount={tempFilters.recordsPerPage || 15}
                             />
                         </FilterSection>
                     </ScrollView>
 
                     <Block className="p-4 border-t border-gray-200 bg-white">
-                        <Button
-                            title="Hoàn tất"
-                            onTap={handleApply}
-                            buttonClassName="bg-green-500"
-                            textClassName="font-bold"
-                        />
+                        <TouchableOpacity
+                            onPress={handleApply}
+                            style={styles.applyButton}
+                            activeOpacity={0.7}
+                        >
+                            <Text type='bold12' style={styles.applyButtonText}>
+                                Hoàn tất
+                            </Text>
+                        </TouchableOpacity>
                     </Block>
                 </Block>
             </SafeAreaView>
@@ -201,6 +221,15 @@ const styles = StyleSheet.create({
         color: colors.blue[500],
         marginLeft: 8,
     },
+    applyButton: {
+        backgroundColor: colors.green[500],
+        paddingVertical: 12,
+        borderRadius: 8,
+        alignItems: 'center',
+    },
+    applyButtonText: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: 'white',
+    },
 });
-
-import { Modal as ReactNativeModal } from 'react-native';

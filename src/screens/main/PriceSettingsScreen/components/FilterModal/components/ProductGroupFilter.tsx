@@ -12,7 +12,7 @@ export interface ProductGroup {
 export interface ProductGroupFilterProps {
     availableGroups: ProductGroup[];
     selectedGroupId: string | null;
-    onSelectionChange: (selectedId: string | null) => void; // Callback trả về ID hoặc null
+    onSelectionChange: (selectedId: string | null) => void; 
     containerStyle?: ViewStyle;
 }
 
