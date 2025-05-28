@@ -7,6 +7,8 @@ import { CustomerDetail } from './component/renderRowDetail';
 import CustomerService from 'firebase/service/customerService';
 import { Customer } from 'firebase/types/customer';
 import { useAppSelector } from '@hooks';
+import { ScrollView, RefreshControl } from 'react-native';
+
 
 const UserScreen = () => {
   const [selected, setSelected] = useState<string[]>([]);
@@ -14,6 +16,7 @@ const UserScreen = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [sortState, setSortState] = useState({
     id: 'none',
     name: 'none',
@@ -42,6 +45,11 @@ const UserScreen = () => {
     }
   };
 
+  const onRefresh = async () => {
+  setRefreshing(true);
+  await reloadCustomers(); // Gọi lại API
+  setRefreshing(false);
+  };  
   useEffect(() => {
     if (!user) {
       console.log('⏳ Chờ user được load...');
@@ -168,6 +176,12 @@ const UserScreen = () => {
 
   return (
     <Container>
+     <ScrollView
+      className="flex-1 bg-white"
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+    >
       <Block className="flex-1 bg-white">
         <ProductHeader
           products={sortedCustomers}
@@ -192,6 +206,7 @@ const UserScreen = () => {
           />
         </Block>
       </Block>
+      </ScrollView>
     </Container>
   );
 };
