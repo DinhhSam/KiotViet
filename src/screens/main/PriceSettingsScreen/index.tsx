@@ -102,6 +102,7 @@ export const PricebookScreen = () => {
     ALL_COLUMNS,
     appliedFilters,
     applyFilters,
+    addNewPriceSheet,
     refreshPriceSheets,
   } = usePricebook(COLUMN_WIDTHS);
 
@@ -110,21 +111,24 @@ export const PricebookScreen = () => {
 
   // Lưu bảng giá mới
   const handleSaveNewPriceList = async (newData: PriceListData) => {
-    try {
-      if (!newData.name) throw new Error('Tên bảng giá không được để trống');
-      if (!newData.effectiveStartDate || !newData.effectiveEndDate)
-        throw new Error('Vui lòng chọn ngày hiệu lực');
+  try {
+    if (!newData.name) throw new Error('Tên bảng giá không được để trống');
+    if (!newData.effectiveStartDate || !newData.effectiveEndDate)
+      throw new Error('Vui lòng chọn ngày hiệu lực');
 
-      const priceSheetData = mapPriceListDataToPriceSheet(newData, branchId);
-      const priceSheetId = await ProductService.createPriceSheet(priceSheetData);
-      Alert.alert('Thành công', `Tạo bảng giá ${priceSheetId} thành công`);
-      setIsAddPriceListModalVisible(false);
-      await refreshPriceSheets();
-    } catch (error: any) {
-      console.error('Lỗi chi tiết:', error);
-      Alert.alert('Lỗi', error.message || 'Đã có lỗi khi tạo bảng giá');
-    }
-  };
+    const priceSheetData = mapPriceListDataToPriceSheet(newData, branchId);
+    const priceSheetId = await ProductService.createPriceSheet(priceSheetData);
+    const newPriceSheet = { id: priceSheetId, ...priceSheetData };
+    addNewPriceSheet(newPriceSheet);
+
+    Alert.alert('Thành công', `Tạo bảng giá ${priceSheetId} thành công`);
+    setIsAddPriceListModalVisible(false);
+
+  } catch (error: any) {
+    console.error('Lỗi chi tiết:', error);
+    Alert.alert('Lỗi', error.message || 'Đã có lỗi khi tạo bảng giá');
+  }
+};
 
   // Thanh lọc + menu cột
   const renderFilterBarWithMenu = () => (
@@ -201,7 +205,7 @@ export const PricebookScreen = () => {
         }}
         onOpenAddPriceList={openAddPriceListModal}
         productGroupsData={productGroups}
-        priceListsData={priceSheets} // **Truyền bảng giá thật vào đây**
+        priceListsData={priceSheets}
       />
 
       <AddPriceListModal
