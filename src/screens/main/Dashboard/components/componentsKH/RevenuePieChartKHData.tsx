@@ -67,7 +67,6 @@ const RevenuePieChartKHData: React.FC = () => {
       const { startDate, endDate } = calculateDateRange(timeFilter);
       const result = await KiotVietService.getTopCustomers(startDate, endDate, branchId);
       setData(result);
-      console.log('Customer data:', result);
     } catch (err: any) {
       setError(err.message || 'Đã xảy ra lỗi khi gọi API');
       Alert.alert('Lỗi', err.message || 'Đã xảy ra lỗi khi gọi API');
