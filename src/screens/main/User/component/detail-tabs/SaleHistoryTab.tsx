@@ -21,18 +21,12 @@ const SaleHistoryTab: React.FC<SaleHistoryTabProps> = ({ customerId }) => {
   useEffect(() => {
     const fetchHistory = async () => {
       if (!branchId || !customerId) return;
-      console.log('Customer ID:', customerId);
-      console.log('Branch ID:', branchId);
 
       try {
         const data = await CustomerService.getCustomerTransactionHistory(branchId, customerId);
 
-        // Log dữ liệu trả về từ Firestore
-        console.log('Dữ liệu lịch sử giao dịch: ', data);
-
         setSaleHistory(data);
       } catch (error) {
-        console.error('Lỗi khi lấy lịch sử giao dịch:', error);
       }
     };
 
@@ -69,10 +63,10 @@ const SaleHistoryTab: React.FC<SaleHistoryTabProps> = ({ customerId }) => {
                     ? new Date(item.createdAt.seconds * 1000).toLocaleString()
                     : '---'}
                 </Text>
-                <Text className="w-[200px] text-sm text-gray-800">{item.sellerName || '---'}</Text>
+                <Text className="w-[200px] text-sm text-gray-800">{item.updatedBy || '---'}</Text>
                 <Block className="w-[200px] items-start">
-                  <Text className={`text-sm ${item.total < 0 ? 'text-red-500' : 'text-green-600'}`}>
-                    {item.total?.toLocaleString() ?? 0}₫
+                  <Text className={`text-sm ${item.paymentInfo.total < 0 ? 'text-red-500' : 'text-green-600'}`}>
+                    {item.paymentInfo.total?.toLocaleString() ?? 0}₫
                   </Text>
                 </Block>
                 <Text className="w-[250px] text-sm text-gray-800">

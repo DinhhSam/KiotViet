@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { ScrollView, TouchableOpacity, View } from 'react-native';
+import { ScrollView, TouchableOpacity, View, RefreshControl } from 'react-native';
 import { AntDesign, MaterialIcons, Feather } from '@expo/vector-icons';
 import { Table } from '@components';
 import { Block } from '@components/base/Block';
@@ -29,7 +29,7 @@ const formatTimestamp = (timestamp: any) => {
   });
 };
 
-// Helper to fetch product name (sử dụng modular API)
+// Helper to fetch product name
 const fetchProductName = async (branchId: string, productId: string): Promise<string> => {
   try {
     const db = getFirestore();
@@ -40,7 +40,6 @@ const fetchProductName = async (branchId: string, productId: string): Promise<st
     const productDoc = await getDoc(productRef);
     return productDoc.exists ? productDoc.data()?.name || 'Unknown Product' : 'Unknown Product';
   } catch (error) {
-    console.error('Error fetching product name:', error);
     return 'Unknown Product';
   }
 };
@@ -85,6 +84,7 @@ const ImportGoodsTableScreen = () => {
   const [importData, setImportData] = useState<any[]>([]);
   const [originalImportData, setOriginalImportData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false); // Trạng thái làm mới
   const [searchCode, setSearchCode] = useState<string>('');
   const [sortState, setSortState] = useState({
     id: 'none',
@@ -93,50 +93,62 @@ const ImportGoodsTableScreen = () => {
     star: 'none',
   });
 
+  // Hàm lấy dữ liệu
+  const fetchImportOrders = async () => {
+    if (!branchId) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const orders = await SupplierService.getAllImport(branchId);
+
+      const enrichedOrders = await Promise.all(
+        orders.map(async (order) => {
+          const enrichedItems = await Promise.all(
+            order.items.map(async (item: any) => ({
+              ...item,
+              productName: await fetchProductName(branchId, item.productId),
+              discount: item.discount || 0,
+            }))
+          );
+          return {
+            ...order,
+            items: enrichedItems,
+            date: formatTimestamp(order.createdAt),
+            updatedAt: formatTimestamp(order.updatedAt),
+            supplier: order.supplierName,
+            creator: order.createdBy || 'Unknown',
+            branch: order.branchId,
+          };
+        })
+      );
+
+      setOriginalImportData(enrichedOrders);
+      setImportData(enrichedOrders);
+    } catch (error) {
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  // Lấy dữ liệu ban đầu
   useEffect(() => {
-    const fetchImportOrders = async () => {
-      if (!branchId) {
-        console.error('Branch ID is not available');
-        setLoading(false);
-        return;
-      }
-
-      try {
-        setLoading(true);
-        const orders = await SupplierService.getAllImport(branchId);
-
-        const enrichedOrders = await Promise.all(
-          orders.map(async (order) => {
-            const enrichedItems = await Promise.all(
-              order.items.map(async (item: any) => ({
-                ...item,
-                productName: await fetchProductName(branchId, item.productId),
-                discount: item.discount || 0,
-              }))
-            );
-            return {
-              ...order,
-              items: enrichedItems,
-              date: formatTimestamp(order.createdAt),
-              updatedAt: formatTimestamp(order.updatedAt),
-              supplier: order.supplierName,
-              creator: order.createdBy || 'Unknown',
-              branch: order.branchId,
-            };
-          })
-        );
-
-        setOriginalImportData(enrichedOrders);
-        setImportData(enrichedOrders);
-      } catch (error) {
-        console.error('Error fetching import orders:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchImportOrders();
   }, [branchId]);
+
+  // Xử lý làm mới khi kéo xuống
+  const onRefresh = () => {
+    setRefreshing(true);
+    setSearchCode(''); // Xóa tìm kiếm khi làm mới
+    setSelectedRows([]); // Xóa lựa chọn
+    setStarredRows([]); // Xóa đánh dấu sao
+    setSortState({ id: 'none', orderCode: 'none', date: 'none', star: 'none' }); // Đặt lại trạng thái sắp xếp
+    fetchImportOrders();
+  };
 
   const handleFilter = (orders: any[]) => {
     const enrichedOrders = orders.map((order) => ({
@@ -394,19 +406,15 @@ const ImportGoodsTableScreen = () => {
     }
 
     const handleSave = () => {
-      console.log(`Lưu phiếu nhập: ${row.id}`);
     };
 
     const handlePrint = () => {
-      console.log(`In phiếu nhập: ${row.id}`);
     };
 
     const handleCopy = () => {
-      console.log(`Sao chép phiếu nhập: ${row.id}`);
     };
 
     const handleCancel = () => {
-      console.log(`Hủy bỏ phiếu nhập: ${row.id}`);
     };
 
     return (
@@ -428,7 +436,7 @@ const ImportGoodsTableScreen = () => {
           <InfoRow label="Chi nhánh" value={row.branch} />
         </Block>
 
-        <Block className="w-[100% mb-4">
+        <Block className="w-[100%] mb-4">
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Danh sách sản phẩm
           </Text>
@@ -518,7 +526,7 @@ const ImportGoodsTableScreen = () => {
     );
   };
 
-  if (loading) {
+  if (loading && !refreshing) {
     return (
       <Block className="flex-1 items-center justify-center">
         <Text type="medium14">Đang tải dữ liệu...</Text>
@@ -529,17 +537,27 @@ const ImportGoodsTableScreen = () => {
   return (
     <Block className="flex-1 bg-white">
       <ImportGoodsHeader onSearch={handleSearch} onFilter={handleFilter} />
-      <Table
-        columns={columns}
-        data={sortedImportData}
-        itemsPerPage={15}
-        renderRowDetail={renderRowDetail}
-        containerClassName="px-2"
-        headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
-        headerCellClassName="text-xs font-bold text-gray-700 px-2"
-        rowClassName="border-b border-gray-200 py-2"
-        cellClassName="text-xs text-gray-800 px-2"
-      />
+      <ScrollView
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }>
+        <Table
+          columns={columns}
+          data={sortedImportData}
+          itemsPerPage={15}
+          renderRowDetail={renderRowDetail}
+          containerClassName="px-2"
+          headerRowClassName="bg-blue-100 border-b border-gray-300 py-2"
+          headerCellClassName="text-xs font-bold text-gray-700 px-2"
+          rowClassName="border-b border-gray-200 py-2"
+          cellClassName="text-xs text-gray-800 px-2"
+        />
+        {refreshing && (
+          <Block className="py-4 items-center">
+            <Text type="medium14">Đang làm mới...</Text>
+          </Block>
+        )}
+      </ScrollView>
     </Block>
   );
 };

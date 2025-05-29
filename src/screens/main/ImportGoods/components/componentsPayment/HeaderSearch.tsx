@@ -34,7 +34,6 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => {
-            console.log('Opening customers modal from button');
             onOpenCustomersModal();
           }}
           className="rounded-lg bg-blue-500 px-4 py-2"

@@ -48,7 +48,6 @@ const ExportModal = ({
               activeOpacity={0.8}
               className="flex-1 items-center justify-center rounded-xl bg-green-500 px-5 py-3"
               onPress={() => {
-                console.log('Export button in modal clicked, fileName:', fileName);
                 if (fileName.trim() === '') {
                   Alert.alert('Lỗi', 'Tên file không được để trống');
                   return;

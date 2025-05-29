@@ -88,13 +88,10 @@ const ImportExcel = ({ onImport, setCustomers, renderAsDropdownItem = false }: a
         try {
           const res = await CustomerService.createCustomer(customer);
           if (res.success) {
-            console.log('✅ Đã tạo:', customer.fullName);
             successfullyCreated.push(customer);
           } else {
-            console.warn('⚠️ Không tạo được:', customer.fullName, res.code);
           }
         } catch (err: any) {
-          console.error('❌ Lỗi khi tạo:', customer.fullName, err.message);
         }
       }
 
@@ -102,7 +99,6 @@ const ImportExcel = ({ onImport, setCustomers, renderAsDropdownItem = false }: a
       Alert.alert('✅ Thành công', `Đã tạo ${successfullyCreated.length} khách hàng mới.`);
       onImport?.();
     } catch (error: any) {
-      console.error('❌ Lỗi khi import file Excel:', error);
       Alert.alert('Lỗi', error.message || 'Không thể xử lý file Excel');
     }
   };

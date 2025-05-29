@@ -65,7 +65,6 @@ const SalesByDateGiamGiaHD = () => {
     try {
       const result = await SalesReportService.getSalesReport(defaultFilters);
       setReports(result);
-      console.log('SalesByDateTable result', result);
     } catch (err) {
       setError('Lỗi khi lấy báo cáo');
     } finally {
@@ -118,7 +117,6 @@ const SalesByDateGiamGiaHD = () => {
         type: 'application/pdf',
       });
     } catch (error) {
-      console.error('Lỗi xuất PDF:', error);
       alert('Xuất PDF thất bại');
     }
   };

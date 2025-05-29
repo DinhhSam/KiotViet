@@ -73,7 +73,6 @@ const ExportExcelMau = () => {
       if (error?.message?.includes('User did not share')) {
         return;
       }
-      console.error('Lỗi khi export:', error);
       Alert.alert('Lỗi', 'Xuất hoặc chia sẻ file Excel thất bại.');
     }
   };
