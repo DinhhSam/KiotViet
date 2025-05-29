@@ -65,7 +65,6 @@ const SalesByDateGiamGiaHD = () => {
     try {
       const result = await SalesReportService.getSalesReport(defaultFilters);
       setReports(result);
-      console.log('Nhân viên result', result);
     } catch (err) {
       setError('Lỗi khi lấy báo cáo');
     } finally {
@@ -126,7 +125,6 @@ const SalesByDateGiamGiaHD = () => {
         });
       }
     } catch (error) {
-      console.error('Lỗi xuất PDF:', error);
     }
   };
   const columns = [
@@ -232,7 +230,7 @@ const SalesByDateGiamGiaHD = () => {
                   itemsPerPage={10}
                   containerClassName="min-w-[800]"
                   headerRowClassName="bg-gray-100 border-b border-gray-300"
-                  headerCellClassName="text-sm font-semibold px-4 py-4 text-center text-gray-700"
+                  headerCellClassName="text-sm font-semibold px-4 py-2 text-center text-gray-700"
                   rowClassName="bg-white border-b border-gray-200"
                   cellClassName="text-sm px-4 py-4 text-center"
                 />

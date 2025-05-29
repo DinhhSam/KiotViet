@@ -68,10 +68,8 @@ const CommodityByDateTable: React.FC = () => {
     setError(null);
     try {
       const { data } = await GoodsReportService.getProductAnalysisReport(filters, branchId);
-      console.log('Data:', data);
       setReports(data);
     } catch (err) {
-      console.error(err);
       setError('Lỗi khi lấy báo cáo phân tích sản phẩm!');
     } finally {
       setLoading(false);
@@ -226,7 +224,6 @@ const CommodityByDateTable: React.FC = () => {
           failOnCancel: false,
         });
       } catch (error) {
-        console.error('Lỗi khi xuất PDF:', error);
         setError('Lỗi khi xuất PDF!');
       }
     };
@@ -288,14 +285,14 @@ const CommodityByDateTable: React.FC = () => {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ minWidth: 1600 }}
+          contentContainerStyle={{ minWidth: 3000 }}
         >
           <View className="bg-white border border-gray-200 rounded-xl shadow-md mx-2 mb-4">
             <Table
               columns={columns}
               data={reports}
               itemsPerPage={10}
-              containerClassName="min-w-[1600]"
+              containerClassName="min-w-[3000]"
               headerRowClassName="bg-gray-100 border-b border-gray-300"
               headerCellClassName="text-sm font-semibold px-4 py-3 text-center text-gray-700"
               rowClassName="bg-white border-b border-gray-100"

@@ -7,6 +7,8 @@ import { CustomerDetail } from './component/renderRowDetail';
 import CustomerService from 'firebase/service/customerService';
 import { Customer } from 'firebase/types/customer';
 import { useAppSelector } from '@hooks';
+import { ScrollView, RefreshControl } from 'react-native';
+
 
 const UserScreen = () => {
   const [selected, setSelected] = useState<string[]>([]);
@@ -14,6 +16,7 @@ const UserScreen = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [sortState, setSortState] = useState({
     id: 'none',
     name: 'none',
@@ -35,28 +38,29 @@ const UserScreen = () => {
       const res = await CustomerService.getCustomers(branchId, startDate, endDate, 1, 100);
       setCustomers(res.data || []);
     } catch (err) {
-      console.error('❌ Lỗi khi reload customers:', err);
       setError('Lỗi khi reload danh sách khách hàng');
     } finally {
       setLoading(false);
     }
   };
 
+  const onRefresh = async () => {
+  setRefreshing(true);
+  await reloadCustomers(); // Gọi lại API
+  setRefreshing(false);
+  };  
   useEffect(() => {
     if (!user) {
-      console.log('⏳ Chờ user được load...');
       return;
     }
 
     if (!branchId) {
-      console.log('❌ Không tìm thấy branchId trong user:', user);
       setError('Không tìm thấy branchId trong thông tin người dùng');
       setLoading(false);
       return;
     }
 
     const fetchCustomers = async () => {
-      console.log('✅ Bắt đầu fetch khách hàng với branchId:', branchId);
       setLoading(true);
       try {
         const endDate = new Date();
@@ -67,7 +71,6 @@ const UserScreen = () => {
         setCustomers(res.data || []);
         setError(null);
       } catch (err) {
-        console.error('❌ Lỗi khi fetch customers:', err?.message || err);
         setError('Lỗi khi lấy dữ liệu khách hàng');
       } finally {
         setLoading(false);
@@ -168,6 +171,12 @@ const UserScreen = () => {
 
   return (
     <Container>
+     <ScrollView
+      className="flex-1 bg-white"
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+    >
       <Block className="flex-1 bg-white">
         <ProductHeader
           products={sortedCustomers}
@@ -188,10 +197,10 @@ const UserScreen = () => {
             renderRowDetail={(row) => (
               <CustomerDetail row={row} onCustomerUpdated={reloadCustomers} />
             )}
-            isLoading={loading}
           />
         </Block>
       </Block>
+      </ScrollView>
     </Container>
   );
 };

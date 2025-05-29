@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
-  FlatList,
+  ScrollView,
   ActivityIndicator,
   Alert,
   TouchableOpacity,
@@ -45,7 +45,7 @@ const ActivityHistoryScreen: React.FC = () => {
     const isChi = item.details.transactionType === 'Chi';
 
     return (
-      <View className="flex-row">
+      <View key={item.id} className="flex-row">
         {/* Cột trái: icon + đường nối */}
         <View className="items-center w-10">
           <View
@@ -61,9 +61,11 @@ const ActivityHistoryScreen: React.FC = () => {
         {/* Cột phải: nội dung */}
         <View className="flex-1 pb-6 border-b border-gray-200">
           <Text className="text-sm text-gray-800">{item.description}</Text>
-          <Text className={`text-base font-bold mt-1 ${
-            isThu ? 'text-green-600' : isChi ? 'text-red-600' : 'text-black'
-          }`}>
+          <Text
+            className={`text-base font-bold mt-1 ${
+              isThu ? 'text-green-600' : isChi ? 'text-red-600' : 'text-black'
+            }`}
+          >
             {item.details.transactionType} {(item.details.amount ?? 0).toLocaleString('vi-VN')}₫
           </Text>
 
@@ -96,12 +98,9 @@ const ActivityHistoryScreen: React.FC = () => {
         </Text>
       )}
 
-      <FlatList
-        data={logs}
-        renderItem={renderLogItem}
-        keyExtractor={(item) => item.id}
-        contentContainerClassName="px-4 pb-5"
-      />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}>
+        {logs.map((item, index) => renderLogItem({ item, index }))}
+      </ScrollView>
     </View>
   );
 };

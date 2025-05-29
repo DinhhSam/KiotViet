@@ -68,10 +68,8 @@ const CommodityByDateTable: React.FC = () => {
     setError(null);
     try {
       const { data } = await GoodsReportService.getProductAnalysisReport(filters, branchId);
-      console.log('Data:', data);
       setReports(data);
     } catch (err) {
-      console.error(err);
       setError('Lỗi khi lấy báo cáo phân tích sản phẩm!');
     } finally {
       setLoading(false);
@@ -282,7 +280,6 @@ const CommodityByDateTable: React.FC = () => {
           failOnCancel: false,
         });
       } catch (error) {
-        console.error('Lỗi khi xuất PDF:', error);
         setError('Lỗi khi xuất PDF!');
       }
     };

@@ -3,7 +3,6 @@ import { View, TouchableOpacity, Image } from 'react-native';
 import { menu, LOGO, arrow, vietNam, diachi, mail, use } from '../../config/images';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Block } from '@components/base/Block';
-import { Text } from '@components/base/Text';
 
 interface HeaderProps {
   onMenuPress: () => void; 
@@ -33,22 +32,6 @@ const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
       {/* Các biểu tượng và thông tin phía bên phải */}
       <Block className="flex-row items-center">
         {/* Lựa chọn ngôn ngữ */}
-        <TouchableOpacity className="mr-4 flex-row items-center">
-          <Image
-            source={vietNam}
-            style={{ width: 18, height: 15, resizeMode: 'contain' }}
-            className="m-[5px]"
-          />
-          <Text type="bold14" className="ml-[5px] text-base">
-            Tiếng Việt
-          </Text>
-          <Image
-            source={arrow}
-            style={{ width: 18, height: 18, resizeMode: 'contain' }}
-            className="m-[5px]"
-          />
-        </TouchableOpacity>
-
         {/* Địa điểm */}
         <TouchableOpacity className="p-[3px]">
           <Image

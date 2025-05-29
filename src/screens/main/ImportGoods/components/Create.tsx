@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Text, TouchableOpacity, Modal, TextInput, ScrollView } from 'react-native';
-import { Timestamp } from '@react-native-firebase/firestore';
+import { Text, TouchableOpacity, Modal, TextInput, ScrollView,View } from 'react-native';
 import productService from '../../../../firebase/service/productService';
 import SupplierService from '../../../../firebase/service/supplyService';
 import { useAppSelector } from '@hooks';
@@ -10,11 +9,7 @@ import { SelectedProductList } from './componentsPayment/SelectedProductList';
 import { FooterSummary } from './componentsPayment/FooterSummary';
 import { Block } from '@components';
 import { Supplier } from '../../../../firebase/types/supplier';
-import {
-  ImportOrderItem,
-  ImportOrderStatus,
-  ImportOrder,
-} from '../../../../firebase/types/import-order';
+import { ImportOrderItem, ImportOrderStatus, ImportOrder } from '../../../../firebase/types/import-order';
 import { Discount, DiscountType } from 'firebase/types/receipt';
 
 interface Product {
@@ -106,10 +101,9 @@ export const CreateImportOrder = () => {
   const totalQuantity = selectedProducts.reduce((sum, product) => sum + (product.quantity || 1), 0);
   const totalAmount = selectedProducts.reduce((sum, product) => {
     const productTotal = (product.quantity || 1) * (product.price || 0);
-    const discountValue =
-      product.discount?.type === DiscountType.PERCENTAGE
-        ? (product.discount.value / 100) * productTotal
-        : product.discount?.value || 0;
+    const discountValue = product.discount?.type === DiscountType.PERCENTAGE
+      ? (product.discount.value / 100) * productTotal
+      : product.discount?.value || 0;
     return sum + (productTotal - discountValue);
   }, 0);
   const amountDue = totalAmount - discount;
@@ -136,13 +130,7 @@ export const CreateImportOrder = () => {
     } else {
       setSelectedProducts((prevProducts) => [
         ...prevProducts,
-        {
-          ...product,
-          quantity: 1,
-          total: product.price,
-          notes: '',
-          discount: { type: DiscountType.VND, value: 0 },
-        },
+        { ...product, quantity: 1, total: product.price, notes: '', discount: { type: DiscountType.VND, value: 0 } },
       ]);
     }
   };
@@ -191,9 +179,7 @@ export const CreateImportOrder = () => {
               total:
                 ((product.quantity || 1) + 1) * product.price -
                 (product.discount?.type === DiscountType.PERCENTAGE
-                  ? ((product.discount.value || 0) / 100) *
-                    ((product.quantity || 1) + 1) *
-                    product.price
+                  ? ((product.discount.value || 0) / 100) * ((product.quantity || 1) + 1) * product.price
                   : product.discount?.value || 0),
             }
           : product
@@ -211,9 +197,7 @@ export const CreateImportOrder = () => {
               total:
                 ((product.quantity || 1) - 1) * product.price -
                 (product.discount?.type === DiscountType.PERCENTAGE
-                  ? ((product.discount.value || 0) / 100) *
-                    ((product.quantity || 1) - 1) *
-                    product.price
+                  ? ((product.discount.value || 0) / 100) * ((product.quantity || 1) - 1) * product.price
                   : product.discount?.value || 0),
             }
           : product
@@ -227,7 +211,9 @@ export const CreateImportOrder = () => {
 
   const updateNotes = (id: string, notes: string) => {
     setSelectedProducts((prevProducts) =>
-      prevProducts.map((product) => (product.id === id ? { ...product, notes } : product))
+      prevProducts.map((product) =>
+        product.id === id ? { ...product, notes } : product
+      )
     );
   };
 
@@ -239,12 +225,7 @@ export const CreateImportOrder = () => {
               ...product,
               discount: {
                 ...discount,
-                value: Math.max(
-                  0,
-                  discount.type === DiscountType.PERCENTAGE
-                    ? Math.min(discount.value, 100)
-                    : discount.value
-                ),
+                value: Math.max(0, discount.type === DiscountType.PERCENTAGE ? Math.min(discount.value, 100) : discount.value),
               },
               total:
                 (product.quantity || 1) * product.price -
@@ -293,7 +274,7 @@ export const CreateImportOrder = () => {
           totalPrice: productTotal,
         };
       });
-
+  
       const importOrder: ImportOrder = {
         branchId: branchId!,
         items,
@@ -312,7 +293,7 @@ export const CreateImportOrder = () => {
         updatedBy: user!.fullName,
         status: ImportOrderStatus.IMPORTED,
       };
-
+  
       const orderId = await SupplierService.importOrder(importOrder);
       alert('Tạo phiếu nhập hàng thành công! Mã phiếu: ' + orderId);
       setSelectedProducts([]);
@@ -348,9 +329,7 @@ export const CreateImportOrder = () => {
   if (loading) {
     return (
       <Block className="flex-1 items-center justify-center bg-gray-50 p-6">
-        <Text type="bold16" className="text-gray-700">
-          Đang tải...
-        </Text>
+        <Text type="bold16" className="text-gray-700">Đang tải...</Text>
       </Block>
     );
   }
@@ -358,9 +337,7 @@ export const CreateImportOrder = () => {
   if (error) {
     return (
       <Block className="flex-1 items-center justify-center bg-gray-50 p-6">
-        <Text type="bold16" className="text-red-500">
-          {error}
-        </Text>
+        <Text type="bold16" className="text-red-500">{error}</Text>
         <TouchableOpacity
           onPress={() => {
             setLoading(true);
@@ -368,10 +345,9 @@ export const CreateImportOrder = () => {
             fetchProducts();
             fetchSuppliers();
           }}
-          className="mt-4 rounded-lg bg-blue-600 px-6 py-3 shadow-md">
-          <Text type="bold14" className="text-white">
-            Thử lại
-          </Text>
+          className="mt-4 rounded-lg bg-blue-600 px-6 py-3 shadow-md"
+        >
+          <Text type="bold14" className="text-white">Thử lại</Text>
         </TouchableOpacity>
       </Block>
     );
@@ -394,10 +370,8 @@ export const CreateImportOrder = () => {
         products={products}
       />
       <Modal visible={suppliersModalVisible} animationType="slide">
-        <Block className="flex-1 bg-gray-50 p-4">
-          <Text type="bold18" className="mb-4 text-gray-800">
-            Chọn nhà cung cấp
-          </Text>
+        <Block className="flex-1 p-4 bg-gray-50">
+          <Text type="bold18" className="text-gray-800 mb-4">Chọn nhà cung cấp</Text>
           <TextInput
             placeholder="Tìm nhà cung cấp theo tên..."
             value={supplierSearchQuery}
@@ -410,10 +384,9 @@ export const CreateImportOrder = () => {
               <TouchableOpacity
                 key={supplier.id}
                 onPress={() => selectSupplier(supplier)}
-                className="mx-2 my-1 rounded-lg border-b border-gray-200 bg-white p-4 shadow-sm">
-                <Text type="bold16" className="text-gray-800">
-                  {supplier.name}
-                </Text>
+                className="p-4 border-b border-gray-200 bg-white rounded-lg mx-2 my-1 shadow-sm"
+              >
+                <Text type="bold16" className="text-gray-800">{supplier.name}</Text>
                 <Text type="regular14" className="text-gray-600">
                   Số điện thoại: {supplier.phone || 'Không có'}
                 </Text>
@@ -422,25 +395,21 @@ export const CreateImportOrder = () => {
           </ScrollView>
           <TouchableOpacity
             onPress={() => setCreateSupplierModalVisible(true)}
-            className="mt-4 rounded-lg bg-green-600 px-6 py-3 shadow-md">
-            <Text type="bold16" className="text-center text-white">
-              Tạo nhà cung cấp mới
-            </Text>
+            className="mt-4 rounded-lg bg-green-600 px-6 py-3 shadow-md"
+          >
+            <Text type="bold16" className="text-white text-center">Tạo nhà cung cấp mới</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setSuppliersModalVisible(false)}
-            className="mt-2 rounded-lg bg-red-600 px-6 py-3 shadow-md">
-            <Text type="bold16" className="text-center text-white">
-              Đóng
-            </Text>
+            className="mt-2 rounded-lg bg-red-600 px-6 py-3 shadow-md"
+          >
+            <Text type="bold16" className="text-white text-center">Đóng</Text>
           </TouchableOpacity>
         </Block>
       </Modal>
       <Modal visible={createSupplierModalVisible} animationType="slide">
-        <Block className="flex-1 bg-gray-50 p-4">
-          <Text type="bold18" className="mb-4 text-gray-800">
-            Tạo nhà cung cấp mới
-          </Text>
+        <Block className="flex-1 p-4 bg-gray-50">
+          <Text type="bold18" className="text-gray-800 mb-4">Tạo nhà cung cấp mới</Text>
           <TextInput
             placeholder="Tên nhà cung cấp"
             value={newSupplier.name}
@@ -478,114 +447,110 @@ export const CreateImportOrder = () => {
           />
           <TouchableOpacity
             onPress={createNewSupplier}
-            className="rounded-lg bg-blue-600 px-6 py-3 shadow-md">
-            <Text type="bold16" className="text-center text-white">
-              Tạo
-            </Text>
+            className="rounded-lg bg-blue-600 px-6 py-3 shadow-md"
+          >
+            <Text type="bold16" className="text-white text-center">Tạo</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setCreateSupplierModalVisible(false)}
-            className="mt-2 rounded-lg bg-red-600 px-6 py-3 shadow-md">
-            <Text type="bold16" className="text-center text-white">
-              Hủy
-            </Text>
+            className="mt-2 rounded-lg bg-red-600 px-6 py-3 shadow-md"
+          >
+            <Text type="bold16" className="text-white text-center">Hủy</Text>
           </TouchableOpacity>
         </Block>
       </Modal>
       <Modal visible={confirmModalVisible} animationType="slide">
-        <Block className="flex-1 bg-gray-50 p-4">
-          <Text type="bold20" className="mb-4 text-gray-800">
-            Xác nhận phiếu nhập hàng
-          </Text>
+  <Block className="flex-1 p-4 bg-gray-50">
+    <Text type="bold20" className="text-gray-800 mb-4">Xác nhận phiếu nhập hàng</Text>
 
-          {/* Khối thanh toán ở đầu */}
-          <Block className="mb-4 rounded-lg bg-white p-4 shadow-sm">
-            <Text type="bold16" className="mb-2 text-gray-700">
-              Thanh toán tiền mặt - chuyển khoản
-            </Text>
-            <TextInput
-              placeholder="Tiền mặt đã trả"
-              value={paidByCash.toString()}
-              onChangeText={(text) => setPaidByCash(parseFloat(text) || 0)}
-              keyboardType="numeric"
-              autoFocus={true}
-              selectTextOnFocus={true}
-              className="mb-2 rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-800 shadow-sm"
-              placeholderTextColor="#9CA3AF"
-            />
-            <TextInput
-              placeholder="Tiền trả qua ngân hàng"
-              value={paidByBank.toString()}
-              onChangeText={(text) => setPaidByBank(parseFloat(text) || 0)}
-              keyboardType="numeric"
-              selectTextOnFocus={true}
-              className="mb-2 rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-800 shadow-sm"
-              placeholderTextColor="#9CA3AF"
-            />
-            <Text type="bold16" className="text-red-600">
-              Còn nợ: {debt > 0 ? debt.toLocaleString() : 0} VND
+    {/* Khối thanh toán ở đầu */}
+    <Block className="mb-4 bg-white p-4 rounded-lg shadow-sm">
+      <Text type="bold16" className="text-gray-700 mb-2">
+        Thanh toán tiền mặt - chuyển khoản
+      </Text>
+
+      {/* Nhóm Tiền mặt */}
+      <View className="mb-3">
+        <Text type="medium14" className="text-gray-600 mb-1">
+          Tiền mặt
+        </Text>
+        <TextInput
+          placeholder="Tiền mặt đã trả"
+          value={paidByCash.toString()}
+          onChangeText={(text) => setPaidByCash(parseFloat(text) || 0)}
+          keyboardType="numeric"
+          autoFocus={true}
+          selectTextOnFocus={true}
+          className="rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm text-gray-800"
+          placeholderTextColor="#9CA3AF"
+        />
+      </View>
+
+      {/* Nhóm Chuyển khoản */}
+      <View className="mb-3">
+        <Text type="medium14" className="text-gray-600 mb-1">
+          Chuyển khoản
+        </Text>
+        <TextInput
+          placeholder="Tiền trả qua ngân hàng"
+          value={paidByBank.toString()}
+          onChangeText={(text) => setPaidByBank(parseFloat(text) || 0)}
+          keyboardType="numeric"
+          selectTextOnFocus={true}
+          className="rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm text-gray-800"
+          placeholderTextColor="#9CA3AF"
+        />
+      </View>
+
+      <Text type="bold16" className="text-red-600">
+        Còn nợ: {debt > 0 ? debt.toLocaleString() : 0} VND
+      </Text>
+    </Block>
+
+    {/* Thông tin nhà cung cấp */}
+    <Block className="mb-4 bg-white p-4 rounded-lg shadow-sm">
+      <Text type="bold16" className="text-gray-700">Nhà cung cấp: {selectedSupplier?.name || 'Chưa chọn'}</Text>
+      <Text type="regular14" className="text-gray-600">Số điện thoại: {selectedSupplier?.phone || 'Không có'}</Text>
+    </Block>
+
+    {/* Danh sách sản phẩm */}
+    <Block className="mb-4 bg-white p-4 rounded-lg shadow-sm">
+      <Text type="bold16" className="text-gray-700 mb-2">Danh sách sản phẩm:</Text>
+      <ScrollView style={{ maxHeight: 200 }}>
+        {selectedProducts.map((product, index) => (
+          <Block key={product.id} className="p-3 border-b border-gray-200">
+            <Text type="regular14" className="text-gray-800">
+              {index + 1}. {product.name} - Số lượng: {product.quantity || 1} - Giá: {(product.price || 0).toLocaleString()} VND
             </Text>
           </Block>
+        ))}
+      </ScrollView>
+    </Block>
 
-          {/* Thông tin nhà cung cấp */}
-          <Block className="mb-4 rounded-lg bg-white p-4 shadow-sm">
-            <Text type="bold16" className="text-gray-700">
-              Nhà cung cấp: {selectedSupplier?.name || 'Chưa chọn'}
-            </Text>
-            <Text type="regular14" className="text-gray-600">
-              Số điện thoại: {selectedSupplier?.phone || 'Không có'}
-            </Text>
-          </Block>
+    {/* Tổng tiền */}
+    <Block className="mb-4 bg-white p-4 rounded-lg shadow-sm">
+      <Text type="bold16" className="text-gray-700">Tổng số lượng: {totalQuantity}</Text>
+      <Text type="bold16" className="text-gray-700">Tổng tiền hàng: {totalAmount.toLocaleString()} VND</Text>
+      <Text type="bold16" className="text-green-600">Phải trả: {amountDue.toLocaleString()} VND</Text>
+    </Block>
 
-          {/* Danh sách sản phẩm */}
-          <Block className="mb-4 rounded-lg bg-white p-4 shadow-sm">
-            <Text type="bold16" className="mb-2 text-gray-700">
-              Danh sách sản phẩm:
-            </Text>
-            <ScrollView style={{ maxHeight: 200 }}>
-              {selectedProducts.map((product, index) => (
-                <Block key={product.id} className="border-b border-gray-200 p-3">
-                  <Text type="regular14" className="text-gray-800">
-                    {index + 1}. {product.name} - Số lượng: {product.quantity || 1} - Giá:{' '}
-                    {(product.price || 0).toLocaleString()} VND
-                  </Text>
-                </Block>
-              ))}
-            </ScrollView>
-          </Block>
-
-          {/* Tổng tiền */}
-          <Block className="mb-4 rounded-lg bg-white p-4 shadow-sm">
-            <Text type="bold16" className="text-gray-700">
-              Tổng số lượng: {totalQuantity}
-            </Text>
-            <Text type="bold16" className="text-gray-700">
-              Tổng tiền hàng: {totalAmount.toLocaleString()} VND
-            </Text>
-            <Text type="bold16" className="text-green-600">
-              Phải trả: {amountDue.toLocaleString()} VND
-            </Text>
-          </Block>
-
-          {/* Nút điều khiển */}
-          <Block className="flex-row justify-between">
-            <TouchableOpacity
-              onPress={() => setConfirmModalVisible(false)}
-              className="mr-2 flex-1 rounded-lg bg-red-600 px-6 py-3 shadow-md">
-              <Text type="bold16" className="text-center text-white">
-                Hủy
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={confirmImportOrder}
-              className="ml-2 flex-1 rounded-lg bg-green-600 px-6 py-3 shadow-md">
-              <Text type="bold16" className="text-center text-white">
-                Xác nhận
-              </Text>
-            </TouchableOpacity>
-          </Block>
-        </Block>
-      </Modal>
+    {/* Nút điều khiển */}
+    <Block className="flex-row justify-between">
+      <TouchableOpacity
+        onPress={() => setConfirmModalVisible(false)}
+        className="flex-1 mr-2 rounded-lg bg-red-600 px-6 py-3 shadow-md"
+      >
+        <Text type="bold16" className="text-white text-center">Hủy</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={confirmImportOrder}
+        className="flex-1 ml-2 rounded-lg bg-green-600 px-6 py-3 shadow-md"
+      >
+        <Text type="bold16" className="text-white text-center">Xác nhận</Text>
+      </TouchableOpacity>
+    </Block>
+  </Block>
+</Modal>
       <SelectedProductList
         products={selectedProducts}
         onIncrease={increaseQuantity}

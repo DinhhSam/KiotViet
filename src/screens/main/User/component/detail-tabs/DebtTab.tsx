@@ -17,18 +17,16 @@ const DebtTab: React.FC<{ customer: any }> = ({ customer }) => {
 
   // Log customerId và branchId
   useEffect(() => {
-    console.log('Customer ID:', customerId);
-    console.log('Branch ID:', branchId);
 
     const fetchDebtData = async () => {
       if (!branchId || !customerId) return;
       try {
         const data = await CustomerService.getCustomerDebtDetails(branchId, customerId);
+
         if (data && data.transactions) {
           setDebtData(data);
         }
       } catch (error) {
-        console.error('Lỗi khi lấy dữ liệu nợ:', error);
       }
     };
 
@@ -47,10 +45,10 @@ const DebtTab: React.FC<{ customer: any }> = ({ customer }) => {
       <Text className="w-[250px] text-sm text-gray-800">
         {item.createdAt?.seconds ? new Date(item.createdAt.seconds * 1000).toLocaleString() : '---'}
       </Text>
-      <Text className="w-[200px] text-sm text-gray-800">{item.sellerName || '---'}</Text>
+      <Text className="w-[200px] text-sm text-gray-800">{item.updatedBy || '---'}</Text>
       <Block className="w-[200px] items-start">
-        <Text className={`text-sm ${item.total < 0 ? 'text-red-500' : 'text-green-600'}`}>
-          {item.total?.toLocaleString() ?? 0}₫
+        <Text className={`text-sm ${item.paymentInfo.total < 0 ? 'text-red-500' : 'text-green-600'}`}>
+          {item.paymentInfo.total?.toLocaleString() ?? 0}₫
         </Text>
       </Block>
       <Text className="w-[250px] text-sm text-gray-800">

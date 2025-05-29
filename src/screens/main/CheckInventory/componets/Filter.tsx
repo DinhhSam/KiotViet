@@ -335,7 +335,7 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
               )}
               {showCreatedFromDate && (
                 <DateTimePicker
-                  value={createdFromDate || new Date('2015-05-09')}
+                  value={createdFromDate || new Date('2025-05-09')}
                   mode="date"
                   display={Platform.OS === 'ios' ? 'inline' : 'default'}
                   onChange={(event, date) => {

@@ -65,7 +65,6 @@ const FilterModal = ({
     const fetchGroups = async () => {
       try {
         if (!branchId) {
-          console.warn('Không tìm thấy branchId');
           return;
         }
 
@@ -73,10 +72,8 @@ const FilterModal = ({
         if (Array.isArray(groups)) {
           setCustomerGroups(groups);
         } else {
-          console.error('Lỗi khi lấy nhóm khách hàng:', groups);
         }
       } catch (err) {
-        console.error('Lỗi khi tải nhóm khách hàng:', err);
       }
     };
 
@@ -150,7 +147,6 @@ const FilterModal = ({
     });
 
     // Log filters
-    console.log('📤 Filters gửi đi:', filters);
 
     try {
       // Lấy branchId từ user hiện tại
@@ -175,7 +171,6 @@ const FilterModal = ({
       onApply(filters);
       onClose();
     } catch (err) {
-      console.error('Lỗi khi lọc khách:', err);
       Alert.alert('Có lỗi xảy ra', 'Vui lòng thử lại sau.');
     }
   };
@@ -231,130 +226,135 @@ const FilterModal = ({
   );
 
   return (
-    <Modal transparent visible={visible} onRequestClose={onClose}>
-      <Block className="flex-1 justify-center bg-black/50">
-        <Animated.View
-          className="mx-auto  w-[90%] overflow-hidden rounded-3xl bg-white shadow-2xl"
-          style={{ transform: [{ translateX: slideAnim }] }}>
-          <Block className="p-5">
-            {/* Header */}
-            <Block className="mb-4 flex-row items-center justify-between">
-              <Text className="text-xl font-bold text-gray-800">🎯 Bộ lọc khách hàng</Text>
-              <TouchableOpacity onPress={onClose}>
-                <Text className="text-2xl text-gray-400">✖</Text>
-              </TouchableOpacity>
+   <Modal transparent visible={visible} onRequestClose={onClose}>
+  <Block className="flex-1 justify-center bg-black/50">
+    <Animated.View
+      className="mx-auto w-[90%] overflow-hidden rounded-3xl bg-white shadow-2xl"
+      style={{ transform: [{ translateX: slideAnim }] }}>
+      <Block className="p-5 max-h-[90%]">
+        {/* Header */}
+        <Block className="mb-4 flex-row items-center justify-between">
+          <Text className="text-xl font-bold text-gray-800">🎯 Bộ lọc khách hàng</Text>
+          <TouchableOpacity onPress={onClose}>
+            <Text className="text-2xl text-gray-400">✖</Text>
+          </TouchableOpacity>
+        </Block>
+
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+        
+        >
+          <Block className="gap-5 pb-6">
+            {/* Nhóm khách hàng */}
+            <Block>
+              <Text className="mb-2 font-medium text-gray-700">Nhóm khách hàng</Text>
+              <Block className="overflow-hidden rounded-lg border border-gray-300 bg-white">
+                <Picker selectedValue={group} onValueChange={setGroup}>
+                  <Picker.Item label="Tất cả các nhóm" value="" />
+                  {customerGroups.map((g) => (
+                    <Picker.Item key={g.id} label={g.name} value={g.name} />
+                  ))}
+                </Picker>
+              </Block>
             </Block>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <Block className="gap-5">
-                {/* Nhóm khách hàng */}
-                <Block>
-                  <Text className="mb-2 font-medium text-gray-700">Nhóm khách hàng</Text>
-                  <Block className="overflow-hidden rounded-lg border border-gray-300 bg-white">
-                    <Picker selectedValue={group} onValueChange={setGroup}>
-                      <Picker.Item label="Tất cả các nhóm" value="" />
-                      {customerGroups.map((g) => (
-                        <Picker.Item key={g.id} label={g.name} value={g.name} />
-                      ))}
-                    </Picker>
-                  </Block>
-                </Block>
+            {/* Ngày tạo */}
+            {renderDateRange(
+              '📅 Ngày tạo',
+              createdDateRange,
+              setCreatedDateRange,
+              createdStartDate,
+              setCreatedStartDate,
+              createdEndDate,
+              setCreatedEndDate,
+              'created'
+            )}
 
-                {/* Ngày tạo */}
-                {renderDateRange(
-                  '📅 Ngày tạo',
-                  createdDateRange,
-                  setCreatedDateRange,
-                  createdStartDate,
-                  setCreatedStartDate,
-                  createdEndDate,
-                  setCreatedEndDate,
-                  'created'
-                )}
-
-                {/* Tổng bán & Nợ */}
-                <Block className="flex-row gap-4">
-                  <Block className="flex-1">
-                    <Text className="mb-2 font-medium text-gray-700">Tổng bán</Text>
-                    <TextInput
-                      value={totalSales}
-                      onChangeText={setTotalSales}
-                      placeholder="Nhập tổng bán"
-                      keyboardType="numeric"
-                      className="rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-gray-700"
-                    />
-                  </Block>
-                  <Block className="flex-1">
-                    <Text className="mb-2 font-medium text-gray-700">Nợ hiện tại</Text>
-                    <TextInput
-                      value={currentDebt}
-                      onChangeText={setCurrentDebt}
-                      placeholder="Nhập nợ hiện tại"
-                      keyboardType="numeric"
-                      className="rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-gray-700"
-                    />
-                  </Block>
-                </Block>
-
-                {/* Giới tính */}
-                <Block>
-                  <Text className="mb-2 font-medium text-gray-700">Giới tính</Text>
-                  <Block className="overflow-hidden rounded-lg border border-gray-300 bg-white">
-                    <Picker selectedValue={gender} onValueChange={setGender}>
-                      <Picker.Item label="Tất cả" value="" />
-                      <Picker.Item label="Nam" value={Sexual.MALE} />
-                      <Picker.Item label="Nữ" value={Sexual.FEMALE} />
-                    </Picker>
-                  </Block>
-                </Block>
-
-                {/* Người tạo / cập nhật */}
-                <Block>
-                  <Text className="mb-2 font-medium text-gray-700">Người tạo</Text>
-                  <TextInput
-                    value={createdBy}
-                    onChangeText={setCreatedBy}
-                    placeholder="Tên người tạo"
-                    className="rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-gray-700"
-                  />
-                </Block>
-                <Block>
-                  <Text className="mb-2 font-medium text-gray-700">Người cập nhật</Text>
-                  <TextInput
-                    value={updatedBy}
-                    onChangeText={setUpdatedBy}
-                    placeholder="Tên người cập nhật"
-                    className="rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-gray-700"
-                  />
-                </Block>
-
-                {/* Nút hành động */}
-                <Block className="mt-6 flex-row gap-3">
-                  <TouchableOpacity
-                    onPress={resetFilters}
-                    className="flex-1 rounded-full border border-gray-300 bg-gray-100 py-3">
-                    <Text className="text-center font-semibold text-gray-600">Đặt lại</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={handleApply}
-                    className="flex-1 rounded-full bg-blue-600 py-3">
-                    <Text className="text-center font-semibold text-white">Áp dụng</Text>
-                  </TouchableOpacity>
-                </Block>
+            {/* Tổng bán & Nợ */}
+            <Block className="flex-row gap-4">
+              <Block className="flex-1">
+                <Text className="mb-2 font-medium text-gray-700">Tổng bán</Text>
+                <TextInput
+                  value={totalSales}
+                  onChangeText={setTotalSales}
+                  placeholder="Nhập tổng bán"
+                  keyboardType="numeric"
+                  className="rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-gray-700"
+                />
               </Block>
-            </ScrollView>
+              <Block className="flex-1">
+                <Text className="mb-2 font-medium text-gray-700">Nợ hiện tại</Text>
+                <TextInput
+                  value={currentDebt}
+                  onChangeText={setCurrentDebt}
+                  placeholder="Nhập nợ hiện tại"
+                  keyboardType="numeric"
+                  className="rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-gray-700"
+                />
+              </Block>
+            </Block>
+
+            {/* Giới tính */}
+            <Block>
+              <Text className="mb-2 font-medium text-gray-700">Giới tính</Text>
+              <Block className="overflow-hidden rounded-lg border border-gray-300 bg-white">
+                <Picker selectedValue={gender} onValueChange={setGender}>
+                  <Picker.Item label="Tất cả" value="" />
+                  <Picker.Item label="Nam" value={Sexual.MALE} />
+                  <Picker.Item label="Nữ" value={Sexual.FEMALE} />
+                </Picker>
+              </Block>
+            </Block>
+
+            {/* Người tạo / cập nhật */}
+            <Block>
+              <Text className="mb-2 font-medium text-gray-700">Người tạo</Text>
+              <TextInput
+                value={createdBy}
+                onChangeText={setCreatedBy}
+                placeholder="Tên người tạo"
+                className="rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-gray-700"
+              />
+            </Block>
+            <Block>
+              <Text className="mb-2 font-medium text-gray-700">Người cập nhật</Text>
+              <TextInput
+                value={updatedBy}
+                onChangeText={setUpdatedBy}
+                placeholder="Tên người cập nhật"
+                className="rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-gray-700"
+              />
+            </Block>
+
+            {/* Nút hành động */}
+            <Block className="mt-6 flex-row gap-3">
+              <TouchableOpacity
+                onPress={resetFilters}
+                className="flex-1 rounded-full border border-gray-300 bg-gray-100 py-3">
+                <Text className="text-center font-semibold text-gray-600">Đặt lại</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleApply}
+                className="flex-1 rounded-full bg-blue-600 py-3">
+                <Text className="text-center font-semibold text-white">Áp dụng</Text>
+              </TouchableOpacity>
+            </Block>
           </Block>
-        </Animated.View>
-        {showPicker.type && (
-          <DateTimePicker
-            value={showPicker.field === 'start' ? createdStartDate : createdEndDate}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'inline' : 'default'}
-            onChange={handleDateChange}
-          />
-        )}
+        </ScrollView>
       </Block>
-    </Modal>
+    </Animated.View>
+
+    {showPicker.type && (
+      <DateTimePicker
+        value={showPicker.field === 'start' ? createdStartDate : createdEndDate}
+        mode="date"
+        display={Platform.OS === 'ios' ? 'inline' : 'default'}
+        onChange={handleDateChange}
+      />
+    )}
+  </Block>
+</Modal>
+
   );
 };
 

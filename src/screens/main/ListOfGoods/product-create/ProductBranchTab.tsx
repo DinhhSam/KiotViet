@@ -4,36 +4,34 @@ import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
 import { TextField } from '@components/base/TextField';
 
-const ProductBranchTab = ({ onChange }: { onChange: (data: any) => void }) => {
-  const [selectedOption, setSelectedOption] = useState<'system' | 'branch'>('system');
-  const [branchName, setBranchName] = useState('');
+interface ProductBranchTabProps {
+  onChange: (data: any) => void;
+  branchId: string; // Thêm prop để nhận branchId
+  initialData: any;
+}
 
-  // Hàm xử lý khi chọn "Toàn hệ thống" hoặc "Chi nhánh"
+const ProductBranchTab = ({ onChange, branchId }: ProductBranchTabProps) => {
+  const [selectedOption, setSelectedOption] = useState<'system' | 'branch'>('system');
+  const [branchSpecific, setBranchSpecific] = useState(branchId); // Mặc định là branchId của người dùng
+
   const handleOptionChange = (option: 'system' | 'branch') => {
     setSelectedOption(option);
-    // Khi thay đổi lựa chọn, truyền dữ liệu lên component cha
     onChange({
-      selectedOption: option,
-      branchName: option === 'branch' ? branchName : '', // Nếu chọn chi nhánh thì truyền tên chi nhánh, ngược lại là chuỗi rỗng
+      branchSpecific: option === 'branch' ? branchSpecific : 'system',
     });
   };
 
-  // Hàm xử lý khi nhập tên chi nhánh
   const handleBranchNameChange = (value: string) => {
-    setBranchName(value);
-    // Khi thay đổi tên chi nhánh, truyền lại dữ liệu
+    setBranchSpecific(value);
     onChange({
-      selectedOption,
-      branchName: value,
+      branchSpecific: value,
     });
   };
 
   return (
     <ScrollView>
       <Block className="space-y-4">
-        {/* Radio chọn phạm vi */}
         <Block className="gap-y-4">
-          {/* Toàn hệ thống */}
           <TouchableOpacity
             onPress={() => handleOptionChange('system')}
             className="flex-row items-center"
@@ -46,7 +44,6 @@ const ProductBranchTab = ({ onChange }: { onChange: (data: any) => void }) => {
             <Text type="semiBold16">Toàn hệ thống</Text>
           </TouchableOpacity>
 
-          {/* Chi nhánh */}
           <TouchableOpacity
             onPress={() => handleOptionChange('branch')}
             className="flex-row items-center"
@@ -60,16 +57,15 @@ const ProductBranchTab = ({ onChange }: { onChange: (data: any) => void }) => {
           </TouchableOpacity>
         </Block>
 
-        {/* Nếu chọn chi nhánh thì cho nhập */}
         {selectedOption === 'branch' && (
           <Block>
-            <Text className="mb-1" type="regular14">Chọn chi nhánh áp dụng</Text>
+            <Text className="mb-1" type="regular14">Chọn chi nhánh áp dụng *</Text>
             <TextField
-              placeholder="Nhập tên chi nhánh..."
-              value={branchName}
+              placeholder="Nhập ID chi nhánh..."
+              value={branchSpecific}
               onChangeText={handleBranchNameChange}
-              className="h-12 p-3 rounded-lg"
             />
+            <Text className="text-gray-500 text-xs mt-1">Chi nhánh hiện tại: {branchId}</Text>
           </Block>
         )}
       </Block>

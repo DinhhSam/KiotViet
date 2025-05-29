@@ -32,7 +32,6 @@ const OrderByDateTable = () => {
     setError(null);
     try {
       const data = await OrderPlacementReportService.getOrderReport(filters);
-      console.log('data', data);
       setReports(data);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
@@ -97,7 +96,6 @@ const OrderByDateTable = () => {
         type: 'application/pdf',
       });
     } catch (error) {
-      console.error('Lỗi xuất PDF:', error);
       alert('Xuất PDF thất bại');
     }
   };
@@ -241,7 +239,7 @@ const OrderByDateTable = () => {
                     itemsPerPage={10}
                     containerClassName="min-w-[1200]"
                     headerRowClassName="bg-gray-100 border-b border-gray-300"
-                    headerCellClassName="text-sm font-semibold px-4 py-4 text-center text-gray-700"
+                    headerCellClassName="text-sm font-semibold px-4 py-2 text-center text-gray-700"
                     rowClassName="bg-white border-b border-gray-200"
                     cellClassName="text-sm px-4 py-4 text-center"
                   />

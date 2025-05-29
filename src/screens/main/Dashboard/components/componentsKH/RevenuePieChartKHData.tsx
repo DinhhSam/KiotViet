@@ -95,7 +95,6 @@ const RevenuePieChartKHData: React.FC = () => {
 
   const prepareChartData = (data: { customerName: string; purchaseAmount: number }[] = []) => {
     if (!Array.isArray(data) || data.length === 0) {
-      console.warn('Không có dữ liệu khách hàng');
       return {
         labels: [],
         datasets: [],

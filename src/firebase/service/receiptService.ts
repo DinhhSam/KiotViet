@@ -200,7 +200,7 @@ class ReceiptService {
 
           // Cập nhật số lượng tồn kho
           transaction.update(productRef, {
-            'inventory.current': firestore.FieldValue.increment(returnItem.quantity),
+            'inventory.current': firestore.FieldValue.increment(-returnItem.quantity),
           });
         }
 
@@ -211,16 +211,24 @@ class ReceiptService {
           .collection(COLLECTIONS.RETURNS)
           .doc();
 
+        // Lưu thông tin hóa đơn trả hàng, bao gồm total từ receiptData.paymentInfo.total
         transaction.set(returnRef, {
           id: returnRef.id,
           receiptId: receiptData.receiptId,
           branchId: receiptData.branchId,
           items: receiptData.items,
           status: ReceiptStatus.RETURNED,
+          paymentInfo: {
+            ...receiptData.paymentInfo, // Lưu toàn bộ paymentInfo, bao gồm total
+          },
+          customerId: receiptData.customerId || null,
+          updatedBy: receiptData.updatedBy || null,
           createdAt: firestore.FieldValue.serverTimestamp(),
           updatedAt: firestore.FieldValue.serverTimestamp(),
         });
       });
+
+      // Cập nhật thông tin khách hàng
       await CustomerService.updateCustomerPurchases(
         receiptData.customerId!,
         receiptData.paymentInfo?.total!,
@@ -228,6 +236,7 @@ class ReceiptService {
         receiptData.updatedBy!,
         receiptData.branchId!
       );
+
       return 'Trả đơn hàng thành công';
     } catch (error) {
       console.error('Receipt Service - returnReceipt:', error);

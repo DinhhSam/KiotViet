@@ -25,7 +25,6 @@ const SalesAnalyticsHeader = () => {
         visible={showFilterModal}
         onClose={() => setShowFilterModal(false)}
         onApply={(values) => {
-        console.log('Giá trị lọc:', values);
         setShowFilterModal(false);
          }}
       />

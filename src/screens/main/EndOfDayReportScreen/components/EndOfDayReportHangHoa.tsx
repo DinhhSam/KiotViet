@@ -134,7 +134,7 @@ const EndOfDayReportHangHoa = ({ onDataChange }: EndOfDayReportHangHoaProps) => 
       key: 'saleQuantity',
       title: 'Số lượng bán',
       render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{row.quantity ?? '-'}</Text>
+        <Text className="text-sm text-center">{row.saleQuantity ?? '-'}</Text>
       ),
     },
     {
@@ -148,7 +148,7 @@ const EndOfDayReportHangHoa = ({ onDataChange }: EndOfDayReportHangHoaProps) => 
       key: 'returnValue',
       title: 'Số tiền trả lại',
       render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{formatCurrency(row.returnAmount)}</Text>
+        <Text className="text-sm text-center">{formatCurrency(row.returnValue)}</Text>
       ),
     },
     {
@@ -210,103 +210,107 @@ const EndOfDayReportHangHoa = ({ onDataChange }: EndOfDayReportHangHoaProps) => 
   };
 
   return (
-    <Block className="flex-1 w-full p-4">
-  
+  <Block className="flex-1 w-full p-6 bg-gray-50">
+  {/* Nút chọn ngày */}
+  <Block className="items-start mb-6">
+    <Text className="mb-2 text-sm font-medium text-gray-700">Chọn ngày</Text>
+    <TouchableOpacity
+      onPress={() => setShowPicker(true)}
+      className="px-4 py-3 border border-gray-300 rounded-lg bg-white shadow-sm w-[200px]"
+    >
+      <Text className="text-base text-gray-800">{selectedDate.toLocaleDateString('vi-VN')}</Text>
+    </TouchableOpacity>
+  </Block>
 
-      {/* Nút chọn ngày */}
-      <TouchableOpacity
-        onPress={() => setShowPicker(true)}
-        className="mb-4 p-3 border border-gray-300 rounded-md w-[200px]"
-      >
-        <Text className="text-base">{selectedDate.toLocaleDateString('vi-VN')}</Text>
-      </TouchableOpacity>
+  {showPicker && (
+    <DateTimePicker
+      value={selectedDate}
+      mode="date"
+      display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+      onChange={(event, date) => {
+        setShowPicker(false);
+        if (date) setSelectedDate(date);
+      }}
+    />
+  )}
 
-      {showPicker && (
-        <DateTimePicker
-          value={selectedDate}
-          mode="date"
-          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-          onChange={(event, date) => {
-            setShowPicker(false); // đóng picker
-            if (date) {
-              setSelectedDate(date);
-            }
-          }}
-        />
-      )}
+  {loading && (
+    <View className="items-center justify-center py-10">
+      <ActivityIndicator size="large" color="#2563eb" />
+    </View>
+  )}
 
-      {loading && (
-        <View className="items-center justify-center py-10">
-          <ActivityIndicator size="large" color="#2563eb" />
-        </View>
-      )}
+  {error && (
+    <Text className="text-center text-red-500 font-medium py-4">{error}</Text>
+  )}
 
-      {error && (
-        <Text className="text-center text-red-500 font-medium py-4">{error}</Text>
-      )}
-    <Block className="flex-row flex-wrap gap-2 mb-4">
+  {/* Bộ lọc */}
+  <Block className="flex-row flex-wrap gap-4 mb-6">
     <Block className="w-[200px]">
-
-  <TextInput
-    value={productId}
-    onChangeText={setProductId}
-    placeholder="Nhập mã sản phẩm"
-    className="border border-gray-300 p-2 rounded-md"
-  />
-</Block>
-
-
-  <Block className="w-[150px]">
-    <Text className="mb-1 text-sm">Doanh thu từ</Text>
-    <TextInput
-      value={revenueFrom}
-      onChangeText={setRevenueFrom}
-      placeholder="0"
-      keyboardType="numeric"
-      className="border border-gray-300 p-2 rounded-md"
-    />
-  </Block>
-
-  <Block className="w-[150px]">
-    <Text className="mb-1 text-sm">Doanh thu đến</Text>
-    <TextInput
-      value={revenueTo}
-      onChangeText={setRevenueTo}
-      placeholder="0"
-      keyboardType="numeric"
-      className="border border-gray-300 p-2 rounded-md"
-    />
-  </Block>
-  <TouchableOpacity
-  onPress={handleExportPDF}
-  className="mt-4 bg-blue-600 text-white p-4 rounded-md">
-  <Text className="text-white font-semibold">Xuất PDF</Text>
-</TouchableOpacity>
-</Block>
-
-   {!loading && !error && (
-         <>
-           {transformData.length === 0 ? (
-             <Text className="text-center text-red-500 font-medium py-6">Không có dữ liệu</Text>
-           ) : (
-             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ minWidth: 1800 }}>
-               <Block className="rounded-xl bg-white border border-gray-200 overflow-hidden">
-                 <Table
-                   columns={columns}
-                   data={transformData}
-                   itemsPerPage={10}
-                   containerClassName="min-w-[1800]"
-                   headerRowClassName="bg-gray-100 border-b border-gray-300"
-                   headerCellClassName="text-sm font-semibold px-4 py-4 text-center text-gray-700"
-                   rowClassName="bg-white border-b border-gray-200"
-                   cellClassName="text-sm px-4 py-4 text-center"
-                 />
-               </Block>
-             </ScrollView>
-           )}
-         </>
-       )}
+      <Text className="mb-1 text-sm font-medium text-gray-700">Mã sản phẩm</Text>
+      <TextInput
+        value={productId}
+        onChangeText={setProductId}
+        placeholder="Nhập mã sản phẩm"
+        className="border border-gray-300 p-3 rounded-lg bg-white"
+      />
     </Block>
+
+    <Block className="w-[150px]">
+      <Text className="mb-1 text-sm font-medium text-gray-700">Doanh thu từ</Text>
+      <TextInput
+        value={revenueFrom}
+        onChangeText={setRevenueFrom}
+        placeholder="0"
+        keyboardType="numeric"
+        className="border border-gray-300 p-3 rounded-lg bg-white"
+      />
+    </Block>
+
+    <Block className="w-[150px]">
+      <Text className="mb-1 text-sm font-medium text-gray-700">Doanh thu đến</Text>
+      <TextInput
+        value={revenueTo}
+        onChangeText={setRevenueTo}
+        placeholder="0"
+        keyboardType="numeric"
+        className="border border-gray-300 p-3 rounded-lg bg-white"
+      />
+    </Block>
+
+    <TouchableOpacity
+      onPress={handleExportPDF}
+      className="bg-blue-600 px-6 py-3 rounded-lg items-center justify-center self-end mt-auto"
+    >
+      <Text className="text-white font-semibold">📄 Xuất PDF</Text>
+    </TouchableOpacity>
+  </Block>
+
+  {/* Bảng dữ liệu */}
+  {!loading && !error && (
+    <>
+      {transformData.length === 0 ? (
+        <Text className="text-center text-red-500 font-medium py-6">Không có dữ liệu</Text>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ minWidth: 1800 }}>
+          <Block className="rounded-xl bg-white border border-gray-200 overflow-hidden shadow-sm">
+            <Table
+              columns={columns}
+              data={transformData}
+              itemsPerPage={10}
+              containerClassName="min-w-[1800]"
+              headerRowClassName="bg-gray-100 border-b border-gray-300"
+              headerCellClassName="text-sm font-semibold px-4 py-3 text-center text-gray-700"
+              rowClassName="bg-white border-b border-gray-200"
+              cellClassName="text-sm px-4 py-4 text-center"
+            />
+          </Block>
+        </ScrollView>
+      )}
+    </>
+  )}
+</Block>
+
   );
 };
 

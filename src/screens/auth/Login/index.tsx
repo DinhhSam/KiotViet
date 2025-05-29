@@ -17,6 +17,8 @@ import { ErrorCode } from 'firebase/exceptions/errorCode';
 import React, { useState } from 'react';
 import { AuthToken } from 'firebase/types/authUser';
 import { useNavigation } from '@react-navigation/native';
+import { request } from 'react-native-permissions';
+import { requestReplaceRoute } from '@services/NavigationService';
 
 export const LoginScreen = () => {
   const dispatch = useAppDispatch();
@@ -79,18 +81,18 @@ export const LoginScreen = () => {
           })
         );
         dispatch(setLoginStatus(true));
-        console.log('Đăng nhập thành công, dữ liệu user:', currentUser);
+        // console.log('Đăng nhập thành công, dữ liệu user:', currentUser);
 
         if (mode === 'manager') {
-          navigation.replace('ManagerDashboard');
+          requestReplaceRoute('ManagerDashboard');
         } else {
-          navigation.replace('SellerDashboard');
+          requestReplaceRoute('SellerDashboard');
         }
       } else {
         setErrorMessage('Không thể lấy thông tin người dùng sau khi đăng nhập.');
       }
     } catch (error) {
-      console.error('Lỗi đăng nhập:', error);
+      // console.error('Lỗi đăng nhập:', error);
       setErrorMessage('Đăng nhập thất bại, thử lại sau.');
     }
   };
@@ -114,7 +116,7 @@ export const LoginScreen = () => {
       return;
     }
     setErrorMessage('');
-    console.log('Đổi mật khẩu cho:', username);
+    // console.log('Đổi mật khẩu cho:', username);
     setCurrentScreen('login');
   };
 
@@ -179,8 +181,9 @@ export const LoginScreen = () => {
                       {errorMessage}
                     </Text>
                   ) : null}
-
+                
                   <Block className="mt-2 w-full flex-row overflow-hidden rounded-xl">
+                      {/* Nút quản lý và nút bán hàng 
                     <Block className="w-1/2">
                       <TouchableOpacity
                         onPress={() => handleLogin('manager')}
@@ -198,6 +201,16 @@ export const LoginScreen = () => {
                         <Image source={imgbanhang} className="mr-2 h-5 w-5" />
                         <Text className="text-base font-bold text-white" type="regular16">
                           Bán hàng
+                        </Text>
+                      </TouchableOpacity>
+                    </Block> */}  
+                    <Block className="mt-2 w-full flex-row overflow-hidden rounded-xl">
+                      <TouchableOpacity
+                        onPress={() => handleLogin('manager')}
+                        className="flex-row items-center justify-center w-full rounded-xl bg-blue-600 py-3">
+                        <Image source={imgaquanly} className="mr-2 h-5 w-5" />
+                        <Text className="text-base font-bold text-white" type="regular16">
+                          Quản lý
                         </Text>
                       </TouchableOpacity>
                     </Block>

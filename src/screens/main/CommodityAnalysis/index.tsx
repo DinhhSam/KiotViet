@@ -62,7 +62,7 @@ const EndOfDayReportScreen = () => {
     <Block className="flex-1 bg-white">
       {/* Header */}
       <Block className="flex-row items-center justify-between p-4 border-b border-gray-200">
-        <Text className="text-lg font-bold">Báo cáo Cuối Ngày</Text>
+        <Text className="text-lg font-bold">Báo cáo cuối ngày hàng hoá</Text>
         <Text
           className="text-primary text-sm"
           onPress={() => setShowFilter(true)} 
@@ -77,7 +77,6 @@ const EndOfDayReportScreen = () => {
           visible={showFilter}
           onClose={() => setShowFilter(false)} 
           onSubmit={(values) => {
-            console.log('Filter applied with:', values);
             setSelectedInterest(values.interest);
             setShowFilter(false); 
           }}

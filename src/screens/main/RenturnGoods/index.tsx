@@ -10,13 +10,11 @@ import Header from './componets/Header';
 import ReceiptService from 'firebase/service/receiptService';
 import { useAppSelector } from '@hooks';
 import { Receipt, ReceiptStatus } from 'firebase/types/receipt';
-import { useNavigation } from '@react-navigation/native'; // Thêm import này
+import { useNavigation } from '@react-navigation/native';
 
-// Hàm định dạng tiền tệ
 const formatCurrency = (num: number) =>
   num.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
 
-// Hàm định dạng phương thức thanh toán
 const formatPaymentMethod = (method: string) => {
   switch (method?.toLowerCase()) {
     case 'cash':
@@ -42,7 +40,6 @@ const formatPaymentMethod = (method: string) => {
   }
 };
 
-// Component InfoRow để hiển thị thông tin
 const InfoRow = ({ label, value }: { label: string; value: any }) => {
   const formatValue = (val: any) => {
     if (val === null || val === undefined) return '--';
@@ -89,7 +86,6 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
   );
 };
 
-// Component EditModal để chỉnh sửa đơn trả hàng
 const EditModal = ({
   visible,
   onClose,
@@ -151,7 +147,6 @@ const EditModal = ({
   );
 };
 
-// Định nghĩa kiểu cho các bộ lọc
 interface Filters {
   createdFromDate: Date | null;
   createdToDate: Date | null;
@@ -165,7 +160,7 @@ interface Filters {
 export const ReturnGoods = () => {
   const authState = useAppSelector((state) => state.root?.auth);
   const branchId = authState?.user?.branch;
-  const navigation = useNavigation(); // Thêm navigation để lắng nghe sự kiện focus
+  const navigation = useNavigation();
   const [selected, setSelected] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [sortState, setSortState] = useState({
@@ -182,16 +177,13 @@ export const ReturnGoods = () => {
   const [error, setError] = useState<string | null>(null);
   const [searchCode, setSearchCode] = useState<string>('');
 
-  // State cho modal chỉnh sửa
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [editingReceipt, setEditingReceipt] = useState<Receipt | null>(null);
 
-  // State cho các bộ lọc
   const [filters, setFilters] = useState<Partial<Filters>>({
-    status: 'returned', // Trạng thái mặc định là "returned"
+    status: 'returned',
   });
 
-  // Hàm làm phẳng mảng lồng nhau
   const flattenItems = (items: any[]): any[] => {
     if (!Array.isArray(items)) return [];
     return items.reduce((flat, item) => {
@@ -202,7 +194,6 @@ export const ReturnGoods = () => {
     }, []);
   };
 
-  // Hàm lấy dữ liệu từ Firestore và áp dụng bộ lọc
   const fetchReturnReceipts = async () => {
     if (!branchId) {
       setError('Không tìm thấy branchId trong thông tin người dùng');
@@ -224,25 +215,40 @@ export const ReturnGoods = () => {
         salesChannel: filters.chanelId ? [filters.chanelId] : undefined,
       });
 
-      const mappedReceipts = data.map((receipt) => ({
-        ...receipt,
-        createdAt:
-          receipt.createdAt && 'seconds' in receipt.createdAt && 'nanoseconds' in receipt.createdAt
-            ? new Date(receipt.createdAt.seconds * 1000)
-            : new Date(),
-        updatedAt:
-          receipt.updatedAt && 'seconds' in receipt.updatedAt && 'nanoseconds' in receipt.updatedAt
-            ? new Date(receipt.updatedAt.seconds * 1000)
-            : new Date(),
-        paymentInfo: {
-          ...receipt.paymentInfo,
-          paymentMethod:
-            receipt.paymentInfo?.paymentMethod ||
-            receipt.paymentInfo?.pamentMethod ||
-            'Không xác định',
-        },
-        items: flattenItems(receipt.items),
-      }));
+      const mappedReceipts = data.map((receipt) => {
+        // Tính toán total = Σ (totalPrice) (không nhân quantity, không trừ discount)
+        const calculatedTotal =
+          receipt.items?.reduce((sum: number, item: any) => {
+            return sum + (item.totalPrice || 0);
+          }, 0) || 0;
+
+        return {
+          ...receipt,
+          createdAt:
+            receipt.createdAt &&
+            'seconds' in receipt.createdAt &&
+            'nanoseconds' in receipt.createdAt
+              ? new Date(receipt.createdAt.seconds * 1000)
+              : new Date(),
+          updatedAt:
+            receipt.updatedAt &&
+            'seconds' in receipt.updatedAt &&
+            'nanoseconds' in receipt.updatedAt
+              ? new Date(receipt.updatedAt.seconds * 1000)
+              : new Date(),
+          paymentInfo: {
+            ...receipt.paymentInfo,
+            paymentMethod:
+              receipt.paymentInfo?.paymentMethod ||
+              receipt.paymentInfo?.pamentMethod ||
+              'Không xác định',
+            total: receipt.paymentInfo?.total ?? calculatedTotal,
+          },
+          items: flattenItems(receipt.items),
+        };
+      });
+
+      console.log('Mapped Receipts:', mappedReceipts);
       setOriginalReceipts(mappedReceipts);
       setReceipts(mappedReceipts);
     } catch (err) {
@@ -253,15 +259,13 @@ export const ReturnGoods = () => {
     }
   };
 
-  // Lắng nghe sự kiện focus để làm mới dữ liệu khi màn hình được focus lại
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
-      fetchReturnReceipts(); // Làm mới dữ liệu khi màn hình được focus
+      fetchReturnReceipts();
     });
-    return unsubscribe; // Hủy listener khi component unmount
+    return unsubscribe;
   }, [navigation, branchId, filters]);
 
-  // Gọi fetchReturnReceipts khi branchId hoặc filters thay đổi
   useEffect(() => {
     fetchReturnReceipts();
   }, [branchId, filters]);
@@ -433,6 +437,12 @@ export const ReturnGoods = () => {
     const totalQuantity =
       row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
 
+    // Tính toán total = Σ (totalPrice) (không nhân quantity, không trừ discount)
+    const calculatedTotal =
+      row.items?.reduce((sum: number, item: any) => {
+        return sum + (item.totalPrice || 0);
+      }, 0) || 0;
+
     console.log(`Receipt ${row.id} data:`, row);
 
     return (
@@ -462,7 +472,7 @@ export const ReturnGoods = () => {
               <InfoRow label="Ghi chú" value={row.noted} />
               <InfoRow label="Thời gian cập nhật" value={row.updatedAt} />
               <InfoRow label="Người cập nhật" value={row.updatedBy} />
-              <InfoRow label="Tổng tiền" value={row.paymentInfo?.total} />
+              <InfoRow label="Tổng tiền" value={row.paymentInfo?.total ?? calculatedTotal} />
               <InfoRow label="Giảm giá hóa đơn" value={row.paymentInfo?.discount} />
             </Block>
           </ScrollView>
@@ -478,7 +488,6 @@ export const ReturnGoods = () => {
             className="w-full"
             contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
             <Block className="mx-auto min-w-fit rounded-lg border border-gray-200">
-              {/* Header */}
               <Block className="flex-row items-center border-b border-gray-300 bg-blue-100 py-3">
                 <Text
                   className="w-[200px] px-2 text-center font-bold text-gray-800"
@@ -512,7 +521,6 @@ export const ReturnGoods = () => {
                 </Text>
               </Block>
 
-              {/* Body */}
               {row.items && row.items.length > 0 ? (
                 row.items.map((item: any, index: number) => (
                   <Block
@@ -571,37 +579,37 @@ export const ReturnGoods = () => {
           </Text>
           <InfoRow label="Tổng số lượng" value={totalQuantity} />
           <InfoRow label="Tổng mặt hàng" value={row?.items?.length || 0} />
-          <InfoRow label="Tổng tiền" value={row?.paymentInfo?.total} />
+          <InfoRow label="Tổng tiền" value={row.paymentInfo?.total ?? calculatedTotal} />
         </Block>
 
         <Block className="flex-row justify-between">
           <TouchableOpacity
-            onPress={() => handleEdit(row)}
-            className="w-1/4 flex-row  items-center justify-center rounded bg-blue-500 px-4 py-2">
+            // onPress={() => handleEdit(row)}
+            className="w-1/4 flex-row items-center justify-center rounded bg-blue-500 px-4 py-2">
             <Feather name="edit" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               Sửa
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={handlePrint}
-            className="w-1/4 flex-row  items-center justify-center rounded bg-gray-500 px-4 py-2">
+            // onPress={handlePrint}
+            className="w-1/4 flex-row items-center justify-center rounded bg-gray-500 px-4 py-2">
             <AntDesign name="printer" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               In
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={handleCopy}
-            className="w-1/4 flex-row items-center  justify-center rounded bg-green-500 px-4 py-2">
+            // onPress={handleCopy}
+            className="w-1/4 flex-row items-center justify-center rounded bg-green-500 px-4 py-2">
             <Feather name="copy" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               Sao chép
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => handleDelete(row.id!)}
-            className="w-1/4 flex-row items-center  justify-center rounded bg-red-500 px-4 py-2">
+            // onPress={() => handleDelete(row.id!)}
+            className="w-1/4 flex-row items-center justify-center rounded bg-red-500 px-4 py-2">
             <Feather name="trash-2" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               Xóa

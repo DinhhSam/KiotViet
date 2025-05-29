@@ -40,7 +40,6 @@ const UserHeader: React.FC<UserHeaderProps> = ({
   const userId = user?.username;
 
   useEffect(() => {
-    console.log('👤 User từ Redux:', user);
   }, [user]);
   useEffect(() => {
     if (!searchKeyword.trim()) {
@@ -66,7 +65,6 @@ const UserHeader: React.FC<UserHeaderProps> = ({
   // Hàm để áp dụng bộ lọc và lấy khách hàng có thống kê
   const handleApplyFilter = async (filters: any) => {
     if (!branchId || !userId) {
-      console.warn('❗ Thiếu thông tin branchId hoặc userId');
       return;
     }
 
@@ -76,7 +74,6 @@ const UserHeader: React.FC<UserHeaderProps> = ({
     };
 
     try {
-      console.log('📤 Filters gửi đi getFilteredCustomersWithStats :', fullFilters);
 
       const result = await CustomerService.getFilteredCustomersWithStats(
         branchId,
@@ -86,27 +83,7 @@ const UserHeader: React.FC<UserHeaderProps> = ({
         1,
         100
       );
-
-      console.log('✅ Kết quả trả về từ getFilteredCustomersWithStats:', result.data);
-
-      if (result.data.length === 0) {
-        // fallback: load lại danh sách ban đầu
-        const fallback = await CustomerService.getFilteredCustomersWithStats(
-          branchId,
-          {},
-          new Date('2025-01-01'),
-          new Date('2025-12-31'),
-          1,
-          100
-        );
-        setProducts(fallback.data);
-        setOriginalProducts(fallback.data);
-      } else {
-        setProducts(result.data);
-        setOriginalProducts(result.data);
-      }
     } catch (error) {
-      console.error('❌ Lỗi khi lấy dữ liệu khách hàng:', error);
     }
   };
 
@@ -124,7 +101,6 @@ const UserHeader: React.FC<UserHeaderProps> = ({
         className="mr-3"
         onPress={() => {
           if (!user || !user.branch) {
-            console.warn('⛔ Không thể mở FilterModal vì thiếu user hoặc branch');
             return;
           }
           setShowFilterModal(true);
@@ -172,16 +148,13 @@ const UserHeader: React.FC<UserHeaderProps> = ({
             top: (buttonLayouts.file?.y ?? 0) + (buttonLayouts.file?.height ?? 0) + 4,
           }}>
           <ImportExcel
-            onImport={() => console.log('📥 Đã import thành công')}
             setCustomers={(data: Customer[]) => {
-              console.log('📋 Dữ liệu sau khi import:', data);
               setProducts(data);
               setOriginalProducts(data);
             }}
           />
           <ExportExcel
             customers={products}
-            onExport={() => console.log('📤 Đã export thành công')}
           />
           <ExportExcelMau />
         </Block>
@@ -203,7 +176,6 @@ const UserHeader: React.FC<UserHeaderProps> = ({
         visible={showAddUserModal}
         onClose={() => setShowAddUserModal(false)}
         onAddUser={(newUser) => {
-          console.log('👤 Người dùng mới được thêm:', newUser);
           setProducts((prev) => [...prev, newUser]);
           setOriginalProducts((prev) => [...prev, newUser]);
         }}

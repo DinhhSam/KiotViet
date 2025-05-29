@@ -423,7 +423,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
         ) : (
           <>
             <TouchableOpacity
-              onPress={handleEdit}
+              // onPress={handleEdit}
               className="mb-2 flex-row items-center justify-center rounded bg-blue-500 py-2">
               <AntDesign name="edit" size={16} color="#fff" />
               <Text className="ml-2 text-white" type="bold14">
@@ -439,7 +439,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={handleUpdate}
+              // onPress={handleUpdate}
               className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2">
               <AntDesign name="edit" size={16} color="#fff" />
               <Text className="ml-2 text-white" type="bold14">
@@ -447,7 +447,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={handleSave}
+              // onPress={handleSave}
               className="mb-2 flex-row items-center justify-center rounded bg-blue-500 py-2">
               <AntDesign name="save" size={16} color="#fff" />
               <Text className="ml-2 text-white" type="bold14">
@@ -455,7 +455,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={handleReturn}
+              // onPress={handleReturn}
               className="mb-2 flex-row items-center justify-center rounded bg-orange-500 py-2">
               <AntDesign name="retweet" size={16} color="#fff" />
               <Text className="ml-2 text-white" type="bold14">
@@ -463,7 +463,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={handlePrint}
+              // onPress={handlePrint}
               className="mb-2 flex-row items-center justify-center rounded bg-gray-700 py-2">
               <MaterialCommunityIcons name="printer" size={16} color="#fff" />
               <Text className="ml-2 text-white" type="bold14">
@@ -471,7 +471,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={handleCopy}
+              // onPress={handleCopy}
               className="mb-2 flex-row items-center justify-center rounded bg-purple-500 py-2">
               <FontAwesome6 name="copy" size={16} color="#fff" />
               <Text className="ml-2 text-white" type="bold14">
@@ -479,7 +479,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={handleCancel}
+              // onPress={handleCancel}
               className="flex-row items-center justify-center rounded bg-red-500 py-2">
               <AntDesign name="close" size={16} color="#fff" />
               <Text className="ml-2 text-white" type="bold14">

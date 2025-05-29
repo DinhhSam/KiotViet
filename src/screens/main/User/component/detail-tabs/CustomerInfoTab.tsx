@@ -58,8 +58,7 @@ const CustomerInfoTab = ({ customer, onViewHistory, onCustomerUpdated }: Custome
   const authState = useAppSelector((state) => state.root?.auth);
   const user = authState?.user;
   const branchId = user?.branch || 'defaultBranch'; // Lấy branchId từ user, nếu không có thì dùng 'defaultBranch'
-  console.log("user", user);
-  console.log("branchId", branchId);
+
 
   return (
     <Block className="gap-4">
