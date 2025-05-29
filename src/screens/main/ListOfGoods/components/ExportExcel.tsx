@@ -26,10 +26,9 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
           buttonPositive: 'Đồng ý',
         }
       );
-      console.log('Storage permission granted:', granted);
+
       return granted === PermissionsAndroid.RESULTS.GRANTED;
     } catch (err) {
-      console.error('Lỗi khi yêu cầu quyền:', err);
       return false;
     }
   };
@@ -47,13 +46,10 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
       }
 
       setSelectedDirectory(res.uri);
-    } catch (err) {
-      console.error('Lỗi khi chọn thư mục:', err);
-    }
+    } catch (err) {}
   };
 
   const handleExportWithFileName = async (customFileName: string) => {
-    console.log('handleExportWithFileName called, fileName:', customFileName);
     let tempFilePath = '';
     try {
       if (!products || products.length === 0) {
@@ -114,11 +110,8 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
           type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           filename: finalFileName,
         };
-
         await Share.open(shareOptions);
-        console.log('Đã mở menu chia sẻ trên iOS');
         await RNFS.unlink(tempFilePath);
-        console.log('Đã xóa file tạm trên iOS');
         Alert.alert('Thành công', `File "${finalFileName}" đã được lưu hoặc chia sẻ.`);
       } else {
         const shareOptions = {
@@ -126,20 +119,15 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
           type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           filename: finalFileName,
         };
-
         await Share.open(shareOptions);
-        console.log('Đã mở menu chia sẻ trên Android');
         await RNFS.unlink(tempFilePath);
         Alert.alert('Thành công', `File "${finalFileName}" đã được chia sẻ.`);
       }
 
       onExport();
     } catch (error) {
-      console.error('Lỗi chi tiết khi export file Excel:', error);
       if (tempFilePath) {
-        await RNFS.unlink(tempFilePath).catch((unlinkErr) => {
-          console.error('Lỗi khi xóa file tạm:', unlinkErr);
-        });
+        await RNFS.unlink(tempFilePath).catch((unlinkErr) => {});
       }
       Alert.alert('Lỗi', `Không thể export dữ liệu ra Excel: ${error.message || 'Không xác định'}`);
     }

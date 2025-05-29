@@ -248,7 +248,6 @@ export const ReturnGoods = () => {
         };
       });
 
-      console.log('Mapped Receipts:', mappedReceipts);
       setOriginalReceipts(mappedReceipts);
       setReceipts(mappedReceipts);
     } catch (err) {
@@ -426,14 +425,6 @@ export const ReturnGoods = () => {
       );
     }
 
-    const handlePrint = () => {
-      console.log(`In hóa đơn trả hàng: ${row.id}`);
-    };
-
-    const handleCopy = () => {
-      console.log(`Sao chép hóa đơn trả hàng: ${row.id}`);
-    };
-
     const totalQuantity =
       row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
 
@@ -442,8 +433,6 @@ export const ReturnGoods = () => {
       row.items?.reduce((sum: number, item: any) => {
         return sum + (item.totalPrice || 0);
       }, 0) || 0;
-
-    console.log(`Receipt ${row.id} data:`, row);
 
     return (
       <Block className="bg-gray-50">
@@ -582,7 +571,7 @@ export const ReturnGoods = () => {
           <InfoRow label="Tổng tiền" value={row.paymentInfo?.total ?? calculatedTotal} />
         </Block>
 
-        <Block className="flex-row justify-between">
+        {/* <Block className="flex-row justify-between">
           <TouchableOpacity
             // onPress={() => handleEdit(row)}
             className="w-1/4 flex-row items-center justify-center rounded bg-blue-500 px-4 py-2">
@@ -615,7 +604,7 @@ export const ReturnGoods = () => {
               Xóa
             </Text>
           </TouchableOpacity>
-        </Block>
+        </Block> */}
       </Block>
     );
   };

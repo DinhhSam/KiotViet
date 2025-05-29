@@ -44,20 +44,16 @@ const InfoRow = ({ label, value }: InfoRowProps) => {
 };
 
 const formatDate = (date?: Timestamp | Date | string | number) => {
-  console.log('Đang định dạng ngày:', date);
   if (!date || date === '') {
-    console.warn('Ngày không tồn tại:', date);
     return '--';
   }
   try {
     let dateObj: Date;
     if (date && typeof date === 'object' && 'seconds' in date && 'nanoseconds' in date) {
-      console.log('Xử lý như Timestamp:', date);
       dateObj = new Date(date.seconds * 1000 + Math.floor(date.nanoseconds / 1000000));
     } else if (date instanceof Date) {
       dateObj = date;
     } else if (typeof date === 'string' || typeof date === 'number') {
-      console.log('Chuyển chuỗi/số thành Date:', date);
       dateObj = new Date(date);
     } else {
       console.warn('Định dạng ngày không hỗ trợ:', date);
@@ -68,7 +64,6 @@ const formatDate = (date?: Timestamp | Date | string | number) => {
       return '--';
     }
     const formattedDate = dateObj.toLocaleString();
-    console.log('Ngày đã định dạng:', formattedDate);
     return formattedDate;
   } catch (error) {
     console.error('Lỗi định dạng ngày:', error, 'Giá trị:', date);
@@ -163,8 +158,6 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
     setIsActive(row.isActive ? 'Hoạt động' : 'Không hoạt động');
     setIsEditing(false);
   };
-
-  console.log('Dữ liệu sản phẩm row:', row);
 
   return (
     <ScrollView className="bg-white">
@@ -401,7 +394,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
         )}
       </Block>
       <Block className="px-4 pb-4">
-        {isEditing ? (
+        {/* {isEditing ? (
           <>
             <TouchableOpacity
               onPress={handleSaveEdit}
@@ -429,24 +422,24 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               <Text className="ml-2 text-white" type="bold14">
                 Sửa
               </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={onDelete}
-              className="mb-2 flex-row items-center justify-center rounded bg-red-500 py-2">
-              <AntDesign name="delete" size={16} color="#fff" />
-              <Text className="ml-2 text-white" type="bold14">
-                Xóa
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </TouchableOpacity> */}
+        <TouchableOpacity
+          onPress={onDelete}
+          className="mb-2 flex-row items-center justify-center rounded bg-red-500 py-2">
+          <AntDesign name="delete" size={16} color="#fff" />
+          <Text className="ml-2 text-white" type="bold14">
+            Xóa
+          </Text>
+        </TouchableOpacity>
+        {/* <TouchableOpacity
               // onPress={handleUpdate}
               className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2">
               <AntDesign name="edit" size={16} color="#fff" />
               <Text className="ml-2 text-white" type="bold14">
                 Cập nhật
               </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </TouchableOpacity> */}
+        {/* <TouchableOpacity
               // onPress={handleSave}
               className="mb-2 flex-row items-center justify-center rounded bg-blue-500 py-2">
               <AntDesign name="save" size={16} color="#fff" />
@@ -485,9 +478,9 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               <Text className="ml-2 text-white" type="bold14">
                 Hủy bỏ
               </Text>
-            </TouchableOpacity>
-          </>
-        )}
+            </TouchableOpacity> */}
+        {/* </>
+        )} */}
       </Block>
     </ScrollView>
   );

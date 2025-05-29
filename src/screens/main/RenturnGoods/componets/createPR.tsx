@@ -25,7 +25,6 @@ export const CreatePRScreen = () => {
       requestCloseDrawer();
       requestNavigate(route);
     } else {
-      console.log('Item without route clicked or section header');
     }
   };
 
@@ -43,7 +42,6 @@ export const CreatePRScreen = () => {
       });
 
       if (result.canceled) {
-        console.log('User cancelled the picker');
         return;
       }
 

@@ -34,7 +34,6 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
 
   // 📝 **Xử lý export Excel**
   const handleExportWithFileName = async (customFileName: string) => {
-    console.log('handleExportWithFileName called, fileName:', customFileName);
     let tempFilePath = '';
     try {
       if (!products || products.length === 0) {
@@ -132,7 +131,7 @@ const ExportExcel = ({ products, onExport, renderAsDropdownItem = false }: any) 
         };
 
         await Share.open(shareOptions);
-        console.log('Đã mở menu chia sẻ trên iOS');
+
         await RNFS.unlink(tempFilePath);
         Alert.alert('Thành công', `File "${finalFileName}" đã được lưu hoặc chia sẻ.`);
       } else {

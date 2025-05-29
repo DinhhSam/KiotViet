@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Pressable, TextInput, TouchableOpacity } from 'react-native';
+import { Alert, Pressable, TextInput, TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Block, CheckBox, Text } from '@components';
 import FilterModal from './Filter';
@@ -36,10 +36,10 @@ const Header = ({
       if (onNavigate) {
         onNavigate(route, params);
       } else {
-        console.log('No onNavigate provided, falling back to default navigation');
+        Alert.alert('No onNavigate provided, falling back to default navigation');
       }
     } else {
-      console.log('Item without route clicked or section header');
+      Alert.alert('Item without route clicked or section header');
     }
   };
 
@@ -67,10 +67,8 @@ const Header = ({
   }) => {
     setIsFilterModalVisible(false);
     if (result && result.filters && result.filters.length > 0) {
-      console.log('Dữ liệu từ FilterModal:', result.filters);
       onApplyFilters(result.filters);
     } else {
-      console.log('Không có bộ lọc từ FilterModal, trả về dữ liệu gốc:', inventories);
       onApplyFilters(inventories);
     }
   };
@@ -82,18 +80,16 @@ const Header = ({
 
     timeoutRef.current = setTimeout(() => {
       if (!value.trim()) {
-        console.log('Ô tìm kiếm rỗng, trả về dữ liệu ban đầu:', inventories);
         onApplyFilters(inventories);
         return;
       }
       const filteredData = inventories.filter((item) =>
         item.id?.toLowerCase().includes(value.toLowerCase())
       );
-      console.log('Dữ liệu sau khi tìm kiếm:', filteredData);
+
       if (filteredData.length > 0) {
         onApplyFilters(filteredData);
       } else {
-        console.log('Không tìm thấy kết quả, hiển thị bảng trắng');
         onApplyFilters([]);
       }
     }, 300);
@@ -131,15 +127,15 @@ const Header = ({
             <AntDesign name="plus" size={20} color="#fff" />
           </TouchableOpacity>
 
-          <TouchableOpacity
+          {/* <TouchableOpacity
             onPress={() => setIsMenuVisible(!isMenuVisible)}
             className="flex-row items-center justify-center rounded-md bg-green-500 p-2">
             <AntDesign className="mr-2" name="bars" size={20} color="#fff" />
             <FontAwesome name="caret-down" size={20} color="#fff" />
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </Block>
 
-        {isMenuVisible && (
+        {/* {isMenuVisible && (
           <Block className="absolute right-3 top-12 w-96 rounded-lg border border-gray-300 bg-white p-3 shadow-lg">
             <Block className="flex-row">
               <Block className="flex-1">
@@ -177,7 +173,7 @@ const Header = ({
               </Block>
             </Block>
           </Block>
-        )}
+        )} */}
       </Block>
       <FilterModal
         visible={isFilterModalVisible}

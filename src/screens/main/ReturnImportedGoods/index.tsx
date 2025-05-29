@@ -185,7 +185,6 @@ export const ReturnImportedGoods = ({ navigation }: { navigation: any }) => {
         } else {
           returnOrders = await SupplierService.getAllReturn(branchId);
         }
-        console.log('trả nhập hàng: ', returnOrders);
 
         let mappedOrders = returnOrders.map((order) => ({
           ...order,
@@ -375,21 +374,21 @@ export const ReturnImportedGoods = ({ navigation }: { navigation: any }) => {
       );
     }
 
-    const handleSave = () => {
-      console.log(`Lưu đơn trả hàng nhập: ${row.id}`);
-    };
+    // const handleSave = () => {
+    //   console.log(`Lưu đơn trả hàng nhập: ${row.id}`);
+    // };
 
-    const handlePrint = () => {
-      console.log(`In đơn trả hàng nhập: ${row.id}`);
-    };
+    // const handlePrint = () => {
+    //   console.log(`In đơn trả hàng nhập: ${row.id}`);
+    // };
 
-    const handleCopy = () => {
-      console.log(`Sao chép đơn trả hàng nhập: ${row.id}`);
-    };
+    // const handleCopy = () => {
+    //   console.log(`Sao chép đơn trả hàng nhập: ${row.id}`);
+    // };
 
-    const handleCancel = () => {
-      console.log(`Hủy bỏ đơn trả hàng nhập: ${row.id}`);
-    };
+    // const handleCancel = () => {
+    //   console.log(`Hủy bỏ đơn trả hàng nhập: ${row.id}`);
+    // };
 
     return (
       <Block className="bg-white p-4">
@@ -511,7 +510,7 @@ export const ReturnImportedGoods = ({ navigation }: { navigation: any }) => {
         </Block>
 
         {/* Phần Nút điều khiển */}
-        <Block className="flex-row justify-between">
+        {/* <Block className="flex-row justify-between">
           <TouchableOpacity
             onPress={handleSave}
             className="w-1/4 flex-row items-center justify-center rounded bg-green-500 px-4 py-2">
@@ -544,7 +543,7 @@ export const ReturnImportedGoods = ({ navigation }: { navigation: any }) => {
               Hủy bỏ
             </Text>
           </TouchableOpacity>
-        </Block>
+        </Block> */}
       </Block>
     );
   };

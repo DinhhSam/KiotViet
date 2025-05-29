@@ -195,10 +195,6 @@ const UserHeader: React.FC<UserHeaderProps> = ({
         originalProducts={originalProducts} // Truyền originalProducts
       />
 
-      <TouchableOpacity className="rounded bg-green-500 px-3 py-2">
-        <Image source={list} className="h-5 w-5" />
-      </TouchableOpacity>
-
       <AddUserModal
         visible={showAddUserModal}
         onClose={() => setShowAddUserModal(false)}

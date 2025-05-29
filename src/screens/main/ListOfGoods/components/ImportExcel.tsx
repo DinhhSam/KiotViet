@@ -37,7 +37,6 @@ const ImportExcel = ({ branchId, onImportSuccess, updateProductList, existingPro
 
       const file = result.assets[0];
       const fileUri = file.uri;
-      console.log('File URI:', fileUri);
 
       // 🟢 Đọc file Excel
       const fileContent = await RNFS.readFile(fileUri, 'base64');
@@ -45,8 +44,6 @@ const ImportExcel = ({ branchId, onImportSuccess, updateProductList, existingPro
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
       const jsonData = XLSX.utils.sheet_to_json(worksheet);
-
-      console.log('Dữ liệu từ file Excel:', jsonData);
 
       // 🟠 **Kiểm tra trùng mã sản phẩm**
       const existingIds = existingProducts.map((product: any) => product.id);

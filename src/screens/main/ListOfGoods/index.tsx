@@ -158,8 +158,6 @@ export const ListOfGoods = () => {
         limit: options.limit,
       };
 
-      console.log('ListOfGoods - Applied Filter Options:', JSON.stringify(filterOptions, null, 2));
-
       const filteredProducts = await productService.filterProductsByUIOptions(
         branchId,
         filterOptions
@@ -176,7 +174,7 @@ export const ListOfGoods = () => {
           ? product.updatedAt.toDate().toISOString()
           : product.updatedAt,
       }));
-      console.log('Filtered Products:', validProducts);
+
       if (validProducts.length === 0) {
         Alert.alert(
           'Không tìm thấy sản phẩm',
@@ -281,7 +279,7 @@ export const ListOfGoods = () => {
       updatedProducts.sort(
         (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
       );
-    console.log('Sorted Products:', updatedProducts);
+
     return updatedProducts;
   }, [sortState, favorites, products]);
 
