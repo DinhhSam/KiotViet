@@ -128,7 +128,7 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
       Keyboard.dismiss();
       onClose();
     } catch (error) {
-      console.error('Lỗi khi lưu PersonSendOrReceive:', error);
+      //console.error('Lỗi khi lưu PersonSendOrReceive:', error);
       setErrorMessage(`Đã xảy ra lỗi khi lưu: ${error.message || 'Không rõ'}`);
     }
   };
@@ -147,7 +147,7 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
     >
       <Block
         className="bg-white rounded-lg shadow-lg"
-        style={{ width: screenWidth * 0.9, maxWidth: 600 }} // Đặt chiều rộng 90% màn hình, tối đa 600px
+        style={{ width: screenWidth * 0.9, maxWidth: 600 }}
       >
         {/* Header */}
         <Block className="flex-row items-center justify-between p-4 border-b border-gray-200">

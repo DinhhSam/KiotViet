@@ -75,7 +75,7 @@ const createDefaultFilters = (): CashBookFilters => ({
     endDate: null,
     voucherTypes: [],
     categorySearchTerm: '',
-    statuses: [], // Không lọc status mặc định
+    statuses: [], 
     businessResultAccounting: null,
     creatorSearchTerm: '',
     employeeSearchTerm: '',
@@ -203,7 +203,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
             ...filters,
             itemsPerPage: filters.itemsPerPage || DEFAULT_ITEMS_PER_PAGE,
         };
-        console.log('FilterModal: Applying filters:', finalFilters);
+        //console.log('FilterModal: Applying filters:', finalFilters);
         onApply(finalFilters);
     }, [filters, onApply]);
 

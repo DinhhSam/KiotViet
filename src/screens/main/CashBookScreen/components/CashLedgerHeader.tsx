@@ -81,17 +81,17 @@ export const CashLedgerHeader: React.FC<CashLedgerHeaderProps> = ({
   };
 
   const openFilterModal = () => {
-    console.log('Opening FilterModal');
+    //console.log('Opening FilterModal');
     setIsFilterModalVisible(true);
   };
 
   const closeFilterModal = () => {
-    console.log('Closing FilterModal');
+    //console.log('Closing FilterModal');
     setIsFilterModalVisible(false);
   };
 
   const handleApplyFilters = (appliedFilters: CashBookFilters) => {
-    console.log('Applied Filters in Header:', appliedFilters);
+    //console.log('Applied Filters in Header:', appliedFilters);
     setCurrentAppliedFilters(appliedFilters);
     handleSearch(''); 
     if (onFiltersApplied) {

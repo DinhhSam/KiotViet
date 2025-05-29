@@ -15,10 +15,10 @@ interface AddTransactionModalProps {
   isVisible: boolean;
   onClose: () => void;
   onTransactionCreated?: () => void;
-  onTransactionUpdated?: () => void; 
+  onTransactionUpdated?: () => void;
   type: 'receipt' | 'payment';
-  mode?: 'create' | 'edit'; 
-  transaction?: TransactionDTO; 
+  mode?: 'create' | 'edit';
+  transaction?: TransactionDTO;
 }
 
 // Hàm helper để parse chuỗi dd/MM/yyyy HH:mm thành Date
@@ -32,13 +32,14 @@ const parseDateTimeString = (dateTimeString: string): Date => {
     const day = parseInt(dateParts[0], 10);
     const hours = parseInt(timeParts[0], 10);
     const minutes = parseInt(timeParts[1], 10);
-    const date = new Date(year, month, day, hours, minutes);
+    const seconds = timeParts.length > 2 ? parseInt(timeParts[2], 10) : 0;
+    const date = new Date(year, month, day, hours, minutes, seconds);
     if (isNaN(date.getTime())) {
       throw new Error('Invalid Date');
     }
     return date;
   } catch (e) {
-    console.warn('Lỗi parse ngày giờ, dùng ngày giờ hiện tại:', dateTimeString, e);
+    //console.warn('Lỗi parse ngày giờ, dùng ngày giờ hiện tại:', dateTimeString, e);
     return new Date();
   }
 };
@@ -110,13 +111,15 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const [showTimePicker, setShowTimePicker] = useState(false);
 
   const formattedDateTime = useMemo(() => {
-    const day = String(selectedDate.getDate()).padStart(2, '0');
-    const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
-    const year = selectedDate.getFullYear();
-    const hours = String(selectedDate.getHours()).padStart(2, '0');
-    const minutes = String(selectedDate.getMinutes()).padStart(2, '0');
-    return `${day}/${month}/${year} ${hours}:${minutes}`;
-  }, [selectedDate]);
+  const day = String(selectedDate.getDate()).padStart(2, '0');
+  const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
+  const year = selectedDate.getFullYear();
+  const hours = String(selectedDate.getHours()).padStart(2, '0');
+  const minutes = String(selectedDate.getMinutes()).padStart(2, '0');
+  const seconds = String(selectedDate.getSeconds()).padStart(2, '0'); 
+  return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;  
+}, [selectedDate]);
+
 
   // Hàm xử lý lưu
   const handleSave = async () => {
@@ -145,7 +148,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           recipient: partner,
           note: notes || undefined,
           isAccounted: isAccountingChecked,
-          status: TransactionStatus.PENDING, // Hoặc giữ nguyên status cũ nếu cần
+          status: TransactionStatus.PENDING, 
           date: formattedDateTime.split(' ')[0],
           time: formattedDateTime.split(' ')[1],
         };
@@ -202,7 +205,10 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             `Tạo phiếu ${isReceipt ? 'thu' : 'chi'} thành công! Mã: ${result.transactionId}`
           );
           setErrorMessage('');
-          onTransactionCreated?.();
+          onTransactionCreated?.({
+            ...newTransaction,
+            id: result.transactionId,
+          });
           onClose();
         } else {
           setErrorMessage(`Lỗi: ${result.code}`);
@@ -223,7 +229,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
     description: string,
     isAccounting: boolean
   ) => {
-    console.log('New Category Saved:', { categoryName, description, isAccounting });
+    //console.log('New Category Saved:', { categoryName, description, isAccounting });
     setTransactionType(categoryName);
     setAddCategoryModalVisible(false);
   };
@@ -297,7 +303,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           const autoCode = await TransactionService.generateTransactionCode(type, branchId);
           setCode(autoCode);
         } catch (error) {
-          console.error('Lỗi khi tạo mã phiếu:', error);
+          //console.error('Lỗi khi tạo mã phiếu:', error);
         }
       }
     };
@@ -344,7 +350,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
               onChangeText={setCode}
               className="text-black"
               containerClassName="border-b border-green-500 h-10"
-              editable={mode === 'create'} 
+              editable={mode === 'create'}
             />
           </Block>
 
@@ -491,7 +497,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             <Text type="regular14" className="text-black ml-2 mr-1">
               Hạch toán vào kết quả hoạt động kinh doanh
             </Text>
-            <TouchableOpacity onPress={() => console.log('Hiển thị thông tin hạch toán')}>
+            <TouchableOpacity>
               <AntDesign name="infocirlceo" size={16} color="#9CA3AF" />
             </TouchableOpacity>
           </Block>

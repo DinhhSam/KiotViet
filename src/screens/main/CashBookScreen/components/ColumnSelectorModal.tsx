@@ -51,7 +51,7 @@ export const ColumnSelectorModal: React.FC<ColumnSelectorModalProps> = ({
                 <CheckBox
                   value={currentVisibleKeys.includes(col.key)}
                   onValueChange={(newValue) => {
-                      console.log(`Checkbox ${col.key} changed to:`, newValue); 
+                      //console.log(`Checkbox ${col.key} changed to:`, newValue); 
                       onVisibilityChange(col.key, newValue);
                   }}
                   color={currentVisibleKeys.includes(col.key) ? colors.primary : undefined}

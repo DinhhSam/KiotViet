@@ -1,9 +1,8 @@
-// src/components/AddTransactionCategoryModal.tsx
 import React, { useState, useEffect } from 'react';
 import { TouchableOpacity, StyleSheet, Keyboard } from 'react-native';
-import { Ionicons, AntDesign, MaterialCommunityIcons } from '@expo/vector-icons'; // Added MaterialCommunityIcons
-import { Modal, Block, Text, CheckBox, Button, TextField } from '@components'; // Adjust import paths
-import { colors, spacing } from '@themes'; // Adjust import paths
+import { Ionicons, AntDesign, MaterialCommunityIcons } from '@expo/vector-icons'; 
+import { Modal, Block, Text, CheckBox, Button, TextField } from '@components'; 
+import { colors, spacing } from '@themes'; 
 
 interface AddTransactionCategoryModalProps {
   isVisible: boolean;
@@ -29,7 +28,6 @@ export const AddTransactionCategoryModal: React.FC<AddTransactionCategoryModalPr
   const [isAccountingChecked, setIsAccountingChecked] = useState(true);
 
   useEffect(() => {
-    // Reset fields when modal becomes visible or type changes, but not on every render
     if (isVisible) {
       setCategoryName('');
       setDescription('');
@@ -40,17 +38,15 @@ export const AddTransactionCategoryModal: React.FC<AddTransactionCategoryModalPr
 
   const handleSaveCategory = () => {
     if (categoryName.trim() === '') {
-      // Basic validation, you might want to show an alert or better feedback
       alert(`${categoryLabel} không được để trống.`);
       return;
     }
-    Keyboard.dismiss(); // Dismiss keyboard before closing
+    Keyboard.dismiss(); 
     onSave(categoryName.trim(), description.trim(), isAccountingChecked);
-    // onClose(); // onSave should handle closing if needed, or call onClose from parent
   };
 
   const handleClose = () => {
-    Keyboard.dismiss(); // Dismiss keyboard before closing
+    Keyboard.dismiss(); 
     onClose();
   }
 
@@ -94,7 +90,7 @@ export const AddTransactionCategoryModal: React.FC<AddTransactionCategoryModalPr
               onChangeText={setDescription}
               multiline
               numberOfLines={3}
-              containerClassName="border border-gray-300 rounded-md p-2 items-start" // items-start for multiline
+              containerClassName="border border-gray-300 rounded-md p-2 items-start" 
               className="text-black h-20"
               style={{ textAlignVertical: 'top' }}
             />
@@ -110,7 +106,7 @@ export const AddTransactionCategoryModal: React.FC<AddTransactionCategoryModalPr
             <Text type="regular14" className="text-black ml-2 mr-1">
               Hạch toán vào kết quả hoạt động kinh doanh
             </Text>
-            <TouchableOpacity onPress={() => console.log('Show accounting info for category')}>
+            <TouchableOpacity >
               <AntDesign name="infocirlceo" size={16} color="#9CA3AF" />
             </TouchableOpacity>
           </Block>
