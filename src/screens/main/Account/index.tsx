@@ -116,13 +116,13 @@ export const Account = () => {
   
     try {
       // Log ra để kiểm tra
-      console.log('========== DỮ LIỆU GỬI LÊN ==========');
-      console.log('Username:', form.username);
-      console.log('Payload:', JSON.stringify(updatePayload, null, 2));
-      console.log('currentPassword:', form.currentPassword);
-      console.log('newPassword:', form.newPassword);
-      console.log('confirmPassword:', form.confirmPassword);
-      console.log('======================================');
+      // console.log('========== DỮ LIỆU GỬI LÊN ==========');
+      // console.log('Username:', form.username);
+      // console.log('Payload:', JSON.stringify(updatePayload, null, 2));
+      // console.log('currentPassword:', form.currentPassword);
+      // console.log('newPassword:', form.newPassword);
+      // console.log('confirmPassword:', form.confirmPassword);
+      // console.log('======================================');
   
       // Gửi dữ liệu lên server
       const response = await updateUser(form.username, updatePayload);
@@ -131,7 +131,7 @@ export const Account = () => {
       if ('success' in response && response.success) {
         Alert.alert('Thành công', 'Cập nhật thông tin thành công!');
       } else {
-        console.log('Lỗi cập nhật:', response);
+        // console.log('Lỗi cập nhật:', response);
   
         // Hiển thị thông báo lỗi nếu mật khẩu không đúng
         if (response.code === 'INVALID_CURRENT_PASSWORD') {
@@ -142,7 +142,7 @@ export const Account = () => {
       }
     } catch (err) {
       // Bắt lỗi khi có vấn đề xảy ra trong quá trình gọi API
-      console.error('Lỗi trong handleSave:', err);
+      // console.error('Lỗi trong handleSave:', err);
       Alert.alert('Lỗi', `Đã xảy ra lỗi khi cập nhật tài khoản: ${err.message || 'Không xác định'}`);
     }
   };

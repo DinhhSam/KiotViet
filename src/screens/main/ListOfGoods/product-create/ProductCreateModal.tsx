@@ -139,7 +139,6 @@ const ProductCreateModal = ({
       Alert.alert('Thành công', 'Đã thêm sản phẩm mới!');
       onClose();
     } catch (error: any) {
-      console.error('Lỗi khi tạo sản phẩm:', error);
       Alert.alert('Lỗi', error.message || 'Không thể tạo sản phẩm.');
     }
   };

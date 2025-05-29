@@ -134,7 +134,7 @@ const EndOfDayReportHangHoa = ({ onDataChange }: EndOfDayReportHangHoaProps) => 
       key: 'saleQuantity',
       title: 'Số lượng bán',
       render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{row.quantity ?? '-'}</Text>
+        <Text className="text-sm text-center">{row.saleQuantity ?? '-'}</Text>
       ),
     },
     {
@@ -148,7 +148,7 @@ const EndOfDayReportHangHoa = ({ onDataChange }: EndOfDayReportHangHoaProps) => 
       key: 'returnValue',
       title: 'Số tiền trả lại',
       render: (_: any, row: any) => (
-        <Text className="text-sm text-center">{formatCurrency(row.returnAmount)}</Text>
+        <Text className="text-sm text-center">{formatCurrency(row.returnValue)}</Text>
       ),
     },
     {

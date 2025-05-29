@@ -126,7 +126,6 @@ const SalesByDateTable = () => {
       });
     } catch (error) {
       Alert.alert('Lỗi', 'Không thể tạo hoặc chia sẻ PDF.');
-      console.error(error);
     }
   };
   

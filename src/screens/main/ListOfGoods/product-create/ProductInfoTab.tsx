@@ -53,7 +53,6 @@ const ProductInfoTab = ({ onChange, initialType, branchId, initialData }: Produc
         setCategories(categoriesData);
         setBrands(brandsData);
       } catch (error) {
-        console.error('Lỗi khi lấy danh mục/thương hiệu:', error);
       }
     };
     fetchData();
@@ -159,7 +158,6 @@ const ProductInfoTab = ({ onChange, initialType, branchId, initialData }: Produc
         alert('Tạo danh mục thành công!');
       }
     } catch (error) {
-      console.error('Lỗi khi tạo danh mục:', error);
       alert('Không thể tạo danh mục!');
     }
   };

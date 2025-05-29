@@ -67,7 +67,6 @@ const TopSellingProductsChartSL: React.FC = () => {
       const { startDate, endDate } = calculateDateRange(timeFilter);
       const result = await KiotVietService.getTopProductsByQuantity(startDate, endDate, branchId);
       setData(result);
-      console.log('san phẩm số lượng data:', result);
     } catch (err: any) {
       setError(err.message || 'Đã xảy ra lỗi khi gọi API');
       Alert.alert('Lỗi', err.message || 'Đã xảy ra lỗi khi gọi API');

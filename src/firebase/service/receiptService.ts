@@ -200,7 +200,7 @@ class ReceiptService {
 
           // Cập nhật số lượng tồn kho
           transaction.update(productRef, {
-            'inventory.current': firestore.FieldValue.increment(returnItem.quantity),
+            'inventory.current': firestore.FieldValue.increment(-returnItem.quantity),
           });
         }
 

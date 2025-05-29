@@ -29,11 +29,9 @@ const FinancialReportScreen = () => {
 
     try {
       const report = await FinancialReportService.getFinancialReport(filters);
-      console.log('Dữ liệu báo cáo tài chính:', report);
       setReportData(report);
     } catch (err) {
       setError('Không thể tải báo cáo tài chính');
-      console.error('Error:', err);
     } finally {
       setLoading(false);
     }

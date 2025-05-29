@@ -127,7 +127,6 @@ const SalesByDateGiamGiaHD = () => {
         failOnCancel: false,
       });
     } catch (error) {
-      console.error('PDF Export Error:', error);
       Alert.alert('Lỗi', 'Không thể tạo hoặc chia sẻ PDF.');
     }
   };

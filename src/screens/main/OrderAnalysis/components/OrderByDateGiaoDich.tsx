@@ -32,7 +32,6 @@ const OrderByDateTable = () => {
     setError(null);
     try {
       const data = await OrderPlacementReportService.getOrderReport(filters);
-      console.log('data', data);
       setReports(data);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
@@ -100,7 +99,6 @@ const OrderByDateTable = () => {
         type: 'application/pdf',
       });
     } catch (error) {
-      console.error('Lỗi xuất PDF:', error);
       alert('Xuất PDF thất bại');
     }
   };

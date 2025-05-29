@@ -65,7 +65,6 @@ const SalesByDateGiamGiaHD = () => {
     try {
       const result = await SalesReportService.getSalesReport(defaultFilters);
       setReports(result);
-      console.log('Nhân viên result', result);
     } catch (err) {
       setError('Lỗi khi lấy báo cáo');
     } finally {
@@ -126,7 +125,6 @@ const SalesByDateGiamGiaHD = () => {
         });
       }
     } catch (error) {
-      console.error('Lỗi xuất PDF:', error);
     }
   };
   const columns = [

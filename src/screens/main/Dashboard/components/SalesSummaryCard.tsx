@@ -58,7 +58,6 @@ const SalesSummaryCard = () => {
       setLoading(true);
       try {
         const result = await KiotVietService.getDailySalesSummary(new Date(), branchId);
-        console.log('Kết quả bán hàng hôm nay:', result);
         setSummary(result);
       } catch (error: any) {
         Alert.alert('Lỗi', error?.message || 'Không lấy được dữ liệu');

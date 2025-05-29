@@ -65,7 +65,6 @@ const CommodityByDateLoiNhuan = () => {
     try {
       const result = await SalesReportService.getSalesReport(defaultFilters);
       setReports(result);
-      console.log('Báo cáo:', result);
     } catch (err) {
       setError('Lỗi khi lấy báo cáo');
     } finally {
@@ -129,7 +128,6 @@ const CommodityByDateLoiNhuan = () => {
       });
     } catch (error) {
       Alert.alert('Lỗi', 'Không thể tạo hoặc chia sẻ file PDF');
-      console.error(error);
     }
   };
   const columns = [
