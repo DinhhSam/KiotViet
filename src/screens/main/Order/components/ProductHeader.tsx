@@ -68,7 +68,6 @@ const ProductHeader = ({
       requestCloseDrawer();
       requestNavigate(route);
     } else {
-      console.log('Item without route clicked or section header');
     }
   };
 
@@ -84,7 +83,6 @@ const ProductHeader = ({
   };
 
   const handleImportSuccess = async () => {
-    console.log('Import thành công, đang cập nhật danh sách hóa đơn...');
     await new Promise((resolve) => setTimeout(resolve, 1000));
   };
 
@@ -133,7 +131,6 @@ const ProductHeader = ({
         <TouchableOpacity
           className="rounded bg-green-500 px-4 py-3"
           onPress={() => {
-            console.log('Import/Export button clicked, showFile:', !showFile);
             setShowFile(!showFile);
             setShowMenu(false);
           }}>
@@ -150,7 +147,6 @@ const ProductHeader = ({
               renderAsDropdownItem={true}
               products={products}
               onExport={() => {
-                console.log('Export triggered');
                 setShowFile(false);
               }}
             />
@@ -159,7 +155,7 @@ const ProductHeader = ({
       </Block>
 
       {/* Nút menu mở rộng */}
-      <TouchableOpacity
+      {/* <TouchableOpacity
         className="flex-row items-center justify-center rounded bg-green-500 px-4 py-3"
         onPress={() => {
           setIsMenuVisible(!isMenuVisible);
@@ -168,10 +164,10 @@ const ProductHeader = ({
         }}>
         <Feather name="menu" size={24} color="#fff" style={{ marginRight: 8 }} />
         <AntDesign name="caretdown" size={16} color="#fff" />
-      </TouchableOpacity>
+      </TouchableOpacity> */}
 
       {/* Thanh menu xổ xuống */}
-      {isMenuVisible && (
+      {/* {isMenuVisible && (
         <Block className="absolute right-6 top-16 mt-3 w-[600px] rounded-lg border border-gray-300 bg-white p-4 shadow-lg">
           <Block className="flex-row">
             <Block className="flex-1">
@@ -196,7 +192,7 @@ const ProductHeader = ({
             </Block>
           </Block>
         </Block>
-      )}
+      )} */}
 
       <FilterModal
         visible={showFilterModal}

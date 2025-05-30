@@ -41,7 +41,6 @@ const Header = ({ onSearch, onApplyFilters, currentFilters, onRefresh }: HeaderP
       // Truyền callback onRefresh vào ReturnReceiptGoods
       requestNavigate(route, { onRefresh });
     } else {
-      console.log('Item without route clicked or section header');
     }
   };
 
@@ -114,14 +113,14 @@ const Header = ({ onSearch, onApplyFilters, currentFilters, onRefresh }: HeaderP
               </Block>
             )}
           </Block>
-          <TouchableOpacity
+          {/* <TouchableOpacity
             onPress={() => setIsMenuVisible(!isMenuVisible)}
             className="flex-row items-center justify-center rounded-md bg-green-500 p-2">
             <AntDesign className="mr-2" name="bars" size={20} color="#fff" />
             <FontAwesome name="caret-down" size={20} color="#fff" />
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </Block>
-        {isMenuVisible && (
+        {/* {isMenuVisible && (
           <Block className="absolute right-3 top-12 w-96 rounded-lg border border-gray-300 bg-white p-3 shadow-lg">
             <Block className="flex-row">
               <Block className="flex-1">
@@ -158,7 +157,7 @@ const Header = ({ onSearch, onApplyFilters, currentFilters, onRefresh }: HeaderP
               </Block>
             </Block>
           </Block>
-        )}
+        )} */}
       </Block>
       <FilterModal
         visible={isFilterModalVisible}

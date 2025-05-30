@@ -91,7 +91,7 @@ export const CheckInventory = () => {
     setLoading(true);
     try {
       const { data } = await InventoryService.getStockCheckTransactions(branchId);
-      console.log('Dữ liệu từ getStockCheckTransactions:', data);
+
       if (!data || !Array.isArray(data)) {
         throw new Error('Dữ liệu trả về không hợp lệ');
       }
@@ -114,7 +114,6 @@ export const CheckInventory = () => {
   }, [branchId]);
 
   const handleApplyFilters = (filteredData: InventoryTransaction[]) => {
-    console.log('Dữ liệu áp dụng vào bảng:', filteredData);
     setFilteredInventories([...filteredData]);
   };
 
@@ -155,7 +154,6 @@ export const CheckInventory = () => {
   };
 
   const sortedInventories = useMemo(() => {
-    console.log('filteredInventories trước khi sắp xếp:', filteredInventories);
     let updatedInventories = [...filteredInventories];
 
     if (sortState.star === 'asc') {
@@ -232,7 +230,6 @@ export const CheckInventory = () => {
       updatedInventories.sort((a, b) => (b.totalActual || 0) - (a.totalActual || 0));
     }
 
-    console.log('Dữ liệu cuối cùng hiển thị trên bảng:', updatedInventories);
     return updatedInventories;
   }, [sortState, filteredInventories, favorites]);
 
@@ -257,10 +254,10 @@ export const CheckInventory = () => {
       );
     }
 
-    const handleSave = () => console.log(`Lưu phiếu kiểm kho: ${row.id}`);
-    const handlePrint = () => console.log(`In phiếu kiểm kho: ${row.id}`);
-    const handleCopy = () => console.log(`Sao chép phiếu kiểm kho: ${row.id}`);
-    const handleCancel = () => console.log(`Hủy bỏ phiếu kiểm kho: ${row.id}`);
+    // const handleSave = () => console.log(`Lưu phiếu kiểm kho: ${row.id}`);
+    // const handlePrint = () => console.log(`In phiếu kiểm kho: ${row.id}`);
+    // const handleCopy = () => console.log(`Sao chép phiếu kiểm kho: ${row.id}`);
+    // const handleCancel = () => console.log(`Hủy bỏ phiếu kiểm kho: ${row.id}`);
 
     return (
       <Block className="bg-white">
@@ -299,7 +296,7 @@ export const CheckInventory = () => {
           <InfoRow label="Nhân viên" value={row.staffId} />
         </Block>
 
-        <Block className="flex-row justify-between">
+        {/* <Block className="flex-row justify-between">
           <TouchableOpacity
             onPress={handleSave}
             className="w-1/4 flex-row items-center justify-center rounded bg-green-500 px-4 py-2">
@@ -325,14 +322,14 @@ export const CheckInventory = () => {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={handleCancel}
+            // onPress={handleCancel}
             className="w-1/4 flex-row items-center justify-center rounded bg-red-500 px-4 py-2">
             <Feather name="trash-2" size={20} color="white" style={{ marginRight: 8 }} />
             <Text type="medium14" className="text-sm text-white">
               Hủy bỏ
             </Text>
           </TouchableOpacity>
-        </Block>
+        </Block> */}
       </Block>
     );
   };

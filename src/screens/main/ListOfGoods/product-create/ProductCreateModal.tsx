@@ -72,7 +72,10 @@ const ProductCreateModal = ({
     if (productData.isActive === undefined) return 'Vui lòng chọn trạng thái kích hoạt';
     if (productData.inventory && productData.inventory.current === undefined)
       return 'Vui lòng nhập tồn kho hiện tại';
-    if (productData.commission && (!productData.commission.type || productData.commission.value === undefined))
+    if (
+      productData.commission &&
+      (!productData.commission.type || productData.commission.value === undefined)
+    )
       return 'Vui lòng nhập đầy đủ thông tin hoa hồng';
     return null;
   };
@@ -123,11 +126,11 @@ const ProductCreateModal = ({
         isActive: productData.isActive ?? true,
         createdAt: new Date(),
         updatedAt: new Date(),
-        imgs: productData.imgs && productData.imgs.length > 0 
-          ? await uploadMultipleFilesToCloudinary(productData.imgs) 
-          : [],
+        imgs:
+          productData.imgs && productData.imgs.length > 0
+            ? await uploadMultipleFilesToCloudinary(productData.imgs)
+            : [],
       };
-
 
       const newId = await productService.createProduct(payload, payload.imgs);
 
@@ -144,17 +147,20 @@ const ProductCreateModal = ({
     <Modal visible={visible} transparent animationType="fade">
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
+        style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <Block
             className="absolute left-0 right-0 z-50 mx-4 h-[85%] rounded-xl bg-white p-4 shadow-lg"
-            style={{ top: keyboardVisible ? '2%' : '10%', paddingBottom: keyboardVisible ? 60 : 20 }}
-          >
+            style={{
+              top: keyboardVisible ? '2%' : '10%',
+              paddingBottom: keyboardVisible ? 60 : 20,
+            }}>
             <Block className="mb-4 flex-row items-center justify-between">
               <Text type="semiBold16">Tạo sản phẩm mới</Text>
               <TouchableOpacity onPress={onClose}>
-                <Text className="text-red-500" type="regular12">Đóng</Text>
+                <Text className="text-red-500" type="regular12">
+                  Đóng
+                </Text>
               </TouchableOpacity>
             </Block>
 
@@ -165,12 +171,10 @@ const ProductCreateModal = ({
                   className={`flex-1 items-center justify-center rounded-xl py-3 ${
                     activeTab === tab.key ? 'bg-green-500' : 'bg-gray-200'
                   }`}
-                  onPress={() => setActiveTab(tab.key)}
-                >
+                  onPress={() => setActiveTab(tab.key)}>
                   <Text
                     className={`${activeTab === tab.key ? 'text-white' : 'text-gray-700'} text-sm`}
-                    type="regular12"
-                  >
+                    type="regular12">
                     {tab.label}
                   </Text>
                 </TouchableOpacity>
@@ -182,9 +186,10 @@ const ProductCreateModal = ({
             <Block className="mt-2">
               <TouchableOpacity
                 onPress={handleSave}
-                className="items-center justify-center rounded-xl bg-green-600 py-4"
-              >
-                <Text className="text-lg text-white" type="semiBold16">Lưu</Text>
+                className="items-center justify-center rounded-xl bg-green-600 py-4">
+                <Text className="text-lg text-white" type="semiBold16">
+                  Lưu
+                </Text>
               </TouchableOpacity>
             </Block>
           </Block>

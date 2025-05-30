@@ -101,9 +101,6 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
 
   const handleApplyFilter = async () => {
     try {
-      console.log('Bắt đầu áp dụng bộ lọc...');
-      console.log('Tham số đầu vào:', { branchId, transactionType });
-
       let startDate: Date = new Date(0);
       let endDate: Date = new Date();
 
@@ -112,14 +109,12 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
         const { startDate: presetStart, endDate: presetEnd } = calculateDateRange(timeFilter);
         startDate = presetStart;
         endDate = presetEnd;
-        console.log('Thời gian từ preset:', { startDate, endDate });
       } else if (selectedCreatedTime === 'Lựa chọn khác') {
         if (createdFromDate && createdToDate) {
           startDate = new Date(createdFromDate.setHours(0, 0, 0, 0));
           endDate = new Date(createdToDate.setHours(23, 59, 59, 999));
-          console.log('Thời gian tùy chỉnh:', { startDate, endDate });
         } else {
-          console.log('Không có ngày tùy chỉnh, sử dụng mặc định');
+          Alert.alert('Không có ngày tùy chỉnh, sử dụng mặc định');
         }
       }
 
@@ -138,7 +133,7 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
         statusesToFilter.push(InventoryTransactionStatus.COMPLETED);
       if (statusFilters[InventoryTransactionStatus.CANCELLED])
         statusesToFilter.push(InventoryTransactionStatus.CANCELLED);
-      console.log('Trạng thái được chọn:', statusesToFilter);
+
       if (statusesToFilter.length > 0) {
         filterParams.statuses = statusesToFilter;
       }
@@ -169,15 +164,13 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
 
       if (creatorFilter.trim()) {
         const normalizedCreatorFilter = normalizeString(creatorFilter.trim());
-        console.log('Người tạo (sau chuẩn hóa):', normalizedCreatorFilter);
+
         filteredInventories = filteredInventories.filter((item) =>
           item.staffId ? normalizeString(item.staffId).includes(normalizedCreatorFilter) : false
         );
-        console.log('Dữ liệu sau khi lọc theo người tạo:', filteredInventories);
       }
 
       if (filteredInventories.length === 0) {
-        console.log('Không có giao dịch nào khớp với bộ lọc');
         Alert.alert(
           'Không tìm thấy kết quả',
           'Không có giao dịch nào khớp với bộ lọc bạn đã chọn.',
@@ -186,11 +179,10 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
         return;
       }
 
-      console.log('Dữ liệu đã lọc cục bộ:', filteredInventories);
       onClose({ branchId, type: transactionType, filters: filteredInventories });
     } catch (error) {
       console.error('Lỗi trong handleApplyFilter:', error);
-      console.log('Dữ liệu gốc khi lỗi:', originalInventories);
+
       Alert.alert('Lỗi', 'Đã có lỗi xảy ra khi lọc dữ liệu: ' + (error as Error).message, [
         {
           text: 'OK',
@@ -201,7 +193,6 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
   };
 
   const handleResetFilters = () => {
-    console.log('Đặt lại bộ lọc...');
     setSelectedCreatedTime('Toàn thời gian');
     setSelectedPresetTime('Toàn thời gian');
     setCreatedFromDate(null);
@@ -213,7 +204,7 @@ const FilterModal = ({ visible, onClose, branchId, transactionType, inventories 
       [InventoryTransactionStatus.CANCELLED]: false,
     });
     setCreatorFilter('');
-    console.log('Dữ liệu trả về khi đặt lại:', originalInventories);
+
     onClose({
       branchId,
       type: transactionType,

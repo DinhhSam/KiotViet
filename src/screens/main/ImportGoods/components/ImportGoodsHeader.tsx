@@ -6,6 +6,7 @@ import { filter, magnify, plus, list } from '@config/images';
 import { useNavigation } from '@react-navigation/native';
 import FilterModal from './Filter'; // Cập nhật import
 import { Text } from '@components';
+import AntDesign from '@expo/vector-icons/AntDesign';
 
 type Props = {
   onSearch: (code: string) => void;
@@ -45,20 +46,11 @@ const ImportGoodsHeader = ({ onSearch, onFilter }: Props) => {
 
       <TouchableOpacity
         onPress={() => navigation.navigate('ImportGoodsCreate')}
-        className="bg-green-500 px-3 py-2 rounded flex-row items-center mr-2"
-      >
-        <Image source={plus} className="w-5 h-5 tint-white" />
+        className="mr-2 flex-row items-center rounded bg-green-500 px-3 py-2">
+        <AntDesign name="plus" size={20} color="#fff" />
       </TouchableOpacity>
 
-      <TouchableOpacity className="flex-row items-center rounded bg-green-500 px-3 py-2">
-        <Image source={list} className="tint-white mr-1 h-5 w-5" />
-      </TouchableOpacity>
-
-      <FilterModal
-        visible={isFilterModalVisible}
-        onClose={toggleFilterModal}
-        onFilter={onFilter}
-      />
+      <FilterModal visible={isFilterModalVisible} onClose={toggleFilterModal} onFilter={onFilter} />
     </Block>
   );
 };

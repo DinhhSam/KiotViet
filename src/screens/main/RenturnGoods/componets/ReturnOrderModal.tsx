@@ -78,7 +78,6 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
       requestCloseDrawer();
       requestNavigate(route);
     } else {
-      console.log('Item without route clicked or section header');
     }
   };
 
@@ -206,8 +205,6 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
           items: receipt.items || [],
         };
       });
-
-      console.log('Mapped Receipts:', mappedReceipts);
 
       setOriginalReceipts(mappedReceipts);
 
@@ -415,8 +412,6 @@ export const ReturnReceiptGoods: React.FC<ReturnOrderScreenProps> = ({ route }) 
             },
             updatedBy: authState?.user?.id || 'unknown',
           };
-
-          console.log('Return Data:', returnData);
 
           await ReceiptService.returnReceipt(returnData);
           successfulCount++;

@@ -157,7 +157,6 @@ export const ListOfGoods = () => {
         limit: options.limit,
       };
 
-
       const filteredProducts = await productService.filterProductsByUIOptions(
         branchId,
         filterOptions
@@ -174,6 +173,7 @@ export const ListOfGoods = () => {
           ? product.updatedAt.toDate().toISOString()
           : product.updatedAt,
       }));
+
       if (validProducts.length === 0) {
         Alert.alert(
           'Không tìm thấy sản phẩm',
@@ -275,6 +275,7 @@ export const ListOfGoods = () => {
       updatedProducts.sort(
         (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
       );
+
     return updatedProducts;
   }, [sortState, favorites, products]);
 

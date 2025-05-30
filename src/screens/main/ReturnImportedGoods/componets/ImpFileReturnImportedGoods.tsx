@@ -41,7 +41,6 @@ export const ImpFileReturnImportedGoods = ({ route }: { route: any }) => {
       requestCloseDrawer();
       requestNavigate(route);
     } else {
-      console.log('Item without route clicked or section header');
     }
   };
 
@@ -64,7 +63,6 @@ export const ImpFileReturnImportedGoods = ({ route }: { route: any }) => {
       });
 
       if (result.canceled) {
-        console.log('User cancelled the picker');
         return;
       }
 
@@ -88,8 +86,6 @@ export const ImpFileReturnImportedGoods = ({ route }: { route: any }) => {
           return;
         }
       }
-
-      console.log('Excel Data:', jsonData);
 
       setExcelData(jsonData);
       setIsFileSelected(true);
@@ -248,21 +244,21 @@ export const ImpFileReturnImportedGoods = ({ route }: { route: any }) => {
       );
     }
 
-    const handleSave = () => {
-      console.log(`Lưu đơn trả hàng nhập: ${row.id}`);
-    };
+    // const handleSave = () => {
+    //   console.log(`Lưu đơn trả hàng nhập: ${row.id}`);
+    // };
 
-    const handlePrint = () => {
-      console.log(`In đơn trả hàng nhập: ${row.id}`);
-    };
+    // const handlePrint = () => {
+    //   console.log(`In đơn trả hàng nhập: ${row.id}`);
+    // };
 
-    const handleCopy = () => {
-      console.log(`Sao chép đơn trả hàng nhập: ${row.id}`);
-    };
+    // const handleCopy = () => {
+    //   console.log(`Sao chép đơn trả hàng nhập: ${row.id}`);
+    // };
 
-    const handleCancel = () => {
-      console.log(`Hủy bỏ đơn trả hàng nhập: ${row.id}`);
-    };
+    // const handleCancel = () => {
+    //   console.log(`Hủy bỏ đơn trả hàng nhập: ${row.id}`);
+    // };
 
     return (
       <Block className="bg-white p-4">
@@ -483,7 +479,7 @@ export const ImpFileReturnImportedGoods = ({ route }: { route: any }) => {
           </Block>
         </Block>
 
-        <Block className="flex-row justify-between">
+        {/* <Block className="flex-row justify-between">
           <TouchableOpacity
             onPress={handleSave}
             className="flex-row items-center rounded bg-green-500 px-4 py-2">
@@ -516,7 +512,7 @@ export const ImpFileReturnImportedGoods = ({ route }: { route: any }) => {
               Hủy bỏ
             </Text>
           </TouchableOpacity>
-        </Block>
+        </Block> */}
       </Block>
     );
   };

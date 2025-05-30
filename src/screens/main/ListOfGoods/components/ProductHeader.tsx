@@ -79,11 +79,6 @@ const ProductHeader = forwardRef(
           name: value.trim() || undefined,
         };
 
-        console.log(
-          'ProductHeader - Filter options for search:',
-          JSON.stringify(updatedFilters, null, 2)
-        );
-
         try {
           const filteredProducts = await productService.filterProductsByUIOptions(
             branchId,
@@ -227,9 +222,9 @@ const ProductHeader = forwardRef(
             </Block>
           )}
         </Block>
-        <TouchableOpacity className="rounded bg-green-500 px-3 py-2">
+        {/* <TouchableOpacity className="rounded bg-green-500 px-3 py-2">
           <Image source={list} className="h-5 w-5" />
-        </TouchableOpacity>
+        </TouchableOpacity> */}
         <ProductCreateModal
           visible={showCreateModal}
           initialType={createType}

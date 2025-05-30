@@ -21,24 +21,19 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
 }) => {
   return (
     <Block className="mb-4">
-    
       <Block className="flex-row justify-between">
         <TouchableOpacity
           onPress={onOpenProductsModal}
-          className="rounded-lg bg-blue-500 px-4 py-2"
-          
-        >
+          className="rounded-lg bg-blue-500 px-4 py-2">
           <Text style={{ fontWeight: 'bold', fontSize: 14, color: 'white' }}>
             Danh sách sản phẩm
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => {
-            console.log('Opening customers modal from button');
             onOpenCustomersModal();
           }}
-          className="rounded-lg bg-blue-500 px-4 py-2"
-        >
+          className="rounded-lg bg-blue-500 px-4 py-2">
           <Text style={{ fontWeight: 'bold', fontSize: 14, color: 'white' }}>
             Danh sách khách hàng
           </Text>

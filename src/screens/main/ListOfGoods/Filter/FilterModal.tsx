@@ -159,7 +159,6 @@ const FilterModal = forwardRef(
     // Đặt lại selectedType thành "Tất cả" nếu không hợp lệ khi modal mở
     useEffect(() => {
       if (visible) {
-        console.log('FilterModal - selectedType when modal opens:', selectedType);
         const validTypes = [
           ProductType.ALL,
           ProductType.GOODS,
@@ -357,8 +356,6 @@ const FilterModal = forwardRef(
         limit: limit ? parseInt(limit) : undefined,
         name: searchName || undefined,
       };
-
-      console.log('FilterModal - Filter options:', JSON.stringify(inventoryFilterOptions, null, 2));
 
       onApplyFilters(inventoryFilterOptions);
       onClose();

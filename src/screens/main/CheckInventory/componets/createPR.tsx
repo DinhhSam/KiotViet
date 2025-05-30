@@ -33,7 +33,6 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
       requestCloseDrawer();
       requestNavigate(route, params);
     } else {
-      console.log('Item without route clicked or section header');
     }
   };
 
@@ -63,7 +62,6 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
       });
 
       if (result.canceled) {
-        console.log('User cancelled the picker');
         return;
       }
 
@@ -220,12 +218,10 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
       setFileUri(null);
       // Gọi callback làm mới nếu có
       if (refreshCallback && typeof refreshCallback === 'function') {
-        console.log('Calling refreshCallback');
         refreshCallback();
       }
       navigateTo(routes.CHECK_INVENTORY);
     } catch (error) {
-      console.error('Error importing from Excel:', error);
       Alert.alert('Lỗi', `Không thể import dữ liệu: ${(error as Error).message}`);
     }
   };
@@ -241,10 +237,10 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
       );
     }
 
-    const handleSave = () => console.log(`Lưu phiếu kiểm kho: ${row.id}`);
-    const handlePrint = () => console.log(`In phiếu kiểm kho: ${row.id}`);
-    const handleCopy = () => console.log(`Sao chép phiếu kiểm kho: ${row.id}`);
-    const handleCancel = () => console.log(`Hủy bỏ phiếu kiểm kho: ${row.id}`);
+    // const handleSave = () => console.log(`Lưu phiếu kiểm kho: ${row.id}`);
+    // const handlePrint = () => console.log(`In phiếu kiểm kho: ${row.id}`);
+    // const handleCopy = () => console.log(`Sao chép phiếu kiểm kho: ${row.id}`);
+    // const handleCancel = () => console.log(`Hủy bỏ phiếu kiểm kho: ${row.id}`);
 
     return (
       <Block className="bg-white">
@@ -353,7 +349,7 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
           </Block>
         </Block>
 
-        <Block className="flex-row justify-between">
+        {/* <Block className="flex-row justify-between">
           <TouchableOpacity
             onPress={handleSave}
             className="flex-row items-center rounded bg-green-500 px-4 py-2">
@@ -386,7 +382,7 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
               Hủy bỏ
             </Text>
           </TouchableOpacity>
-        </Block>
+        </Block> */}
       </Block>
     );
   };
