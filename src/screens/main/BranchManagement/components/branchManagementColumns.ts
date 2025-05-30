@@ -15,7 +15,7 @@ export const allBranchColumns: ColumnDefinition[] = [
     title: 'Địa chỉ'
   },
   {
-    key: 'phone',
+    key: 'phone1',      
     title: 'Điện thoại'
   },
   {
@@ -28,4 +28,4 @@ export const allBranchColumns: ColumnDefinition[] = [
   },
 ];
 
-export const defaultVisibleColumns = ['branchName', 'address', 'phone'];
+export const defaultVisibleColumns = ['branchName', 'address', 'phone1'];

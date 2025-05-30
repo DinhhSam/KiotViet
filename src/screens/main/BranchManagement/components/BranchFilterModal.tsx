@@ -58,7 +58,7 @@ export const BranchFilterModal: React.FC<BranchFilterModalProps> = ({
       alert('Số bản ghi phải là một số dương.');
       return;
     }
-    console.log('Applying filters - Status:', selectedStatus, 'Page Size:', newPageSize);
+    //console.log('Applying filters - Status:', selectedStatus, 'Page Size:', newPageSize);
     onApply(selectedStatus, newPageSize);
     onClose();
   };

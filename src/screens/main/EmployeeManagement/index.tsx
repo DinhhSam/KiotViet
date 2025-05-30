@@ -31,7 +31,7 @@ export const EmployeeManagementScreen = () => {
   const [lastDoc, setLastDoc] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [hasMore, setHasMore] = useState(true); // Thêm trạng thái để kiểm tra có trang tiếp theo không
+  const [hasMore, setHasMore] = useState(true); 
 
   const [visibleColumnsMap, setVisibleColumnsMap] = useState<Record<string, boolean>>(() => {
     const initialMap: Record<string, boolean> = {};
@@ -207,37 +207,41 @@ export const EmployeeManagementScreen = () => {
 
   // Xử lý lưu nhân viên
   const handleSaveEmployee = async (employee: Employee & { id: string }) => {
-    setIsUploading(true);
-    try {
-      console.log('Saved employee:', employee);
-      setEmployeeData(prev => [employee, ...prev]); 
-      await fetchEmployees(1, true); // Tải lại từ trang 1 sau khi thêm
-      Alert.alert('Thành công', `Đã thêm nhân viên ${employee.name}`);
-    } catch (error: any) {
-      console.error('Error saving employee:', error);
-      let errorMessage = 'Không thể thêm nhân viên. Vui lòng thử lại.';
-      if (error?.code) {
-        switch (error.code) {
-          case ErrorCode.MISSING_REQUIRED_FIELD:
-            errorMessage = 'Thiếu các trường bắt buộc (tên, chi nhánh trả lương, chi nhánh làm việc).';
-            break;
-          case ErrorCode.BRANCH_NOT_EXIST:
-            errorMessage = 'Chi nhánh không tồn tại.';
-            break;
-          case ErrorCode.ID_EXISTED:
-            errorMessage = 'Mã nhân viên đã tồn tại.';
-            break;
-          case ErrorCode.UNKNOWN_ERROR:
-            errorMessage = 'Lỗi không xác định. Vui lòng thử lại.';
-            break;
-        }
+  setIsUploading(true);
+  try {
+    // Thêm nhân viên mới lên đầu danh sách
+    setEmployeeData(prev => [employee, ...prev]);
+
+    // Nếu muốn đồng bộ lại từ server thì gọi fetchEmployees, không thì có thể bỏ
+    // await fetchEmployees(1, true);
+
+    Alert.alert('Thành công', `Đã thêm nhân viên ${employee.name}`);
+  } catch (error: any) {
+    console.error('Error saving employee:', error);
+    let errorMessage = 'Không thể thêm nhân viên. Vui lòng thử lại.';
+    if (error?.code) {
+      switch (error.code) {
+        case ErrorCode.MISSING_REQUIRED_FIELD:
+          errorMessage = 'Thiếu các trường bắt buộc (tên, chi nhánh trả lương, chi nhánh làm việc).';
+          break;
+        case ErrorCode.BRANCH_NOT_EXIST:
+          errorMessage = 'Chi nhánh không tồn tại.';
+          break;
+        case ErrorCode.ID_EXISTED:
+          errorMessage = 'Mã nhân viên đã tồn tại.';
+          break;
+        case ErrorCode.UNKNOWN_ERROR:
+          errorMessage = 'Lỗi không xác định. Vui lòng thử lại.';
+          break;
       }
-      Alert.alert('Lỗi', errorMessage);
-    } finally {
-      setIsUploading(false);
-      setIsAddModalVisible(false);
     }
-  };
+    Alert.alert('Lỗi', errorMessage);
+  } finally {
+    setIsUploading(false);
+    setIsAddModalVisible(false);
+  }
+};
+
 
   // Xử lý xóa nhân viên
   const handleDeleteSelected = async () => {

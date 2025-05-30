@@ -58,21 +58,16 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
   useEffect(() => {
     if (isVisible) {
-      console.log('Modal opened, resetting formData');
       if (!initialData) {
-        console.log('No initialData, resetting to defaultFormData');
         setFormData(defaultFormData);
-        // Tạo mã nhân viên tự động khi mở modal cho nhân viên mới
         if (branchId) {
           EmployeeService.generateEmployeeCode(branchId).then((code) => {
             setFormData((prev) => ({ ...prev, employeeCode: code }));
-          }).catch((error) => {
-            console.error('Error generating employee code:', error);
+          }).catch(() => {
             Alert.alert('Lỗi', 'Không thể tạo mã nhân viên tự động.');
           });
         }
       } else {
-        console.log('Using initialData:', initialData);
         setFormData({ ...initialData, avatarUri: initialData.avatarUri || null });
       }
     }
@@ -80,13 +75,11 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
   useEffect(() => {
     if (initialData && JSON.stringify(initialData) !== JSON.stringify(formData)) {
-      console.log('Updating formData with initialData:', initialData);
       setFormData({ ...initialData, avatarUri: initialData.avatarUri || null });
     }
   }, [initialData]);
 
   const handleInputChange = (field: keyof EmployeeFormData, value: any) => {
-    console.log(`Changing ${field} to:`, value);
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -110,42 +103,31 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     });
     if (!pickerResult.canceled && pickerResult.assets && pickerResult.assets.length > 0) {
       const newUri = pickerResult.assets[0].uri;
-      console.log('Selected image URI:', newUri);
       setFormData((prev) => ({ ...prev, avatarUri: newUri }));
     }
   };
 
   const uploadAvatar = async (avatarUri: string): Promise<string> => {
     if (!avatarUri) {
-      console.log('No avatarUri provided');
       return '';
     }
     if (!avatarUri.startsWith('file://') && !avatarUri.startsWith('content://')) {
-      console.log('Non-local URI, returning as-is:', avatarUri);
       return avatarUri;
     }
 
     try {
-      console.log('Uploading avatar to Cloudinary:', avatarUri);
       const avatarUrl = await EmployeeService.uploadFileToCloudinary(avatarUri);
       if (!avatarUrl || !avatarUrl.startsWith('http')) {
         throw new Error('Invalid avatar URL returned from Cloudinary');
       }
-      console.log('Avatar uploaded successfully:', avatarUrl);
       return avatarUrl;
     } catch (error: any) {
-      console.error('Failed to upload avatar:', {
-        message: error.message,
-        stack: error.stack,
-        response: error.response?.data ? JSON.stringify(error.response.data) : 'No response',
-      });
       Alert.alert('Lỗi Upload Ảnh', 'Không thể tải lên ảnh đại diện, nhưng thông tin nhân viên vẫn sẽ được lưu.');
       return '';
     }
   };
 
   const handleSavePress = async () => {
-    console.log('Save button pressed, formData:', formData);
     try {
       if (!formData.fullName?.trim()) {
         Alert.alert('Thiếu thông tin', 'Vui lòng nhập Tên nhân viên.');
@@ -169,13 +151,10 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       }
 
       const isNew = !initialData?.employeeCode;
-      console.log('Is new employee:', isNew, 'Employee code:', initialData?.employeeCode);
 
       let employeeCode = formData.employeeCode;
       if (isNew && !employeeCode) {
-        // Tạo mã nhân viên tự động nếu chưa có
         employeeCode = await EmployeeService.generateEmployeeCode(branchId);
-        console.log('Generated employee code:', employeeCode);
         setFormData((prev) => ({ ...prev, employeeCode }));
       }
 
@@ -203,18 +182,13 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
       let finalAvatarUrl = employeeData.avatarUrl;
       if (formData.avatarUri && formData.avatarUri !== initialData?.avatarUrl) {
-        console.log('Processing avatar upload for URI:', formData.avatarUri);
         finalAvatarUrl = await uploadAvatar(formData.avatarUri);
-        console.log('Final avatar URL:', finalAvatarUrl);
-      } else {
-        console.log('No new avatar to upload, using default:', finalAvatarUrl);
       }
       employeeData.avatarUrl = finalAvatarUrl;
 
       let savedEmployeeId = employeeCode;
 
       if (isNew) {
-        console.log('Creating new employee:', employeeData);
         const result = await EmployeeService.createEmployeeOnFirestore(employeeData, formData.avatarUri);
         if (result && 'success' in result && result.success) {
           savedEmployeeId = result.employeeId;
@@ -244,7 +218,6 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
           Alert.alert('Lỗi', 'Không tìm thấy mã nhân viên để cập nhật.');
           return;
         }
-        console.log('Updating employee:', employeeData);
         await EmployeeService.updateEmployeeOnFirestore(
           employeeCode,
           employeeData,
@@ -259,15 +232,11 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
         createdAt: isNew ? new Date().toISOString() : initialData?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      console.log('Saved employee result for onSuccess:', savedEmployeeResult);
+
       onSuccess?.(savedEmployeeResult);
       Alert.alert('Thành công', `Đã ${isNew ? 'thêm' : 'cập nhật'} nhân viên ${formData.fullName}`);
       onClose();
     } catch (error: any) {
-      console.error('Unhandled Error in handleSavePress:', {
-        message: error.message,
-        stack: error.stack,
-      });
       Alert.alert('Lỗi Hệ Thống', 'Đã xảy ra lỗi không mong muốn khi lưu nhân viên.');
     }
   };
@@ -302,7 +271,6 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
           <TouchableOpacity
             className={`px-5 py-2.5 border border-gray-300 rounded min-h-[40px] justify-center items-center z-20 ${isUploading ? 'opacity-50' : ''}`}
             onPress={() => {
-              console.log('Cancel button clicked, isUploading:', isUploading);
               onClose();
             }}
             disabled={isUploading}
@@ -312,7 +280,6 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
           <TouchableOpacity
             className={`px-5 py-2.5 rounded min-h-[40px] justify-center items-center z-10 ${isUploading ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
             onPress={() => {
-              console.log('Save button clicked, isUploading:', isUploading);
               handleSavePress();
             }}
             disabled={isUploading}

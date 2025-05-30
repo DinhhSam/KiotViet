@@ -87,14 +87,14 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
         }));
         setProductGroups(groups);
       } catch (error) {
-        console.error('Lỗi khi lấy nhóm hàng:', error);
+        // console.error('Lỗi khi lấy nhóm hàng:', error);  
       }
     };
 
     fetchProductGroups();
   }, [branchId]);
 
-  // Lấy tất cả bảng giá khi branchId thay đổi
+  // Lấy bảng giá khi branchId thay đổi
   useEffect(() => {
     if (!branchId) return;
 
@@ -103,7 +103,7 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
         const sheets = await ProductService.getAllPriceSheets(branchId);
         setPriceSheets(sheets);
       } catch (error) {
-        console.error('Lỗi khi lấy bảng giá:', error);
+        // console.error('Lỗi khi lấy bảng giá:', error);
         setPriceSheets([]);
       }
     };
@@ -117,11 +117,6 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
     try {
       let result: any[] = [];
 
-      // Debug: In ra bộ lọc đang áp dụng
-      console.log('Applied filters:', appliedFilters);
-      console.log('Search text:', { maHang: searchTextMaHang, tenHang: searchTextTenHang });
-
-      // Chuẩn bị bộ lọc cho Firebase
       const filterData = {
         priceSheet: appliedFilters.selectedPriceLists.length > 0 ? appliedFilters.selectedPriceLists : undefined,
         categories: appliedFilters.selectedProductGroupId ? [appliedFilters.selectedProductGroupId] : undefined,
@@ -151,16 +146,10 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
         compareType: appliedFilters.salePriceCompareType,
       };
 
-      console.log('appliedFilters.selectedPriceLists:', appliedFilters.selectedPriceLists);
-      console.log('Filter data:', filterData);
-      console.log('filterData.priceSheet:', filterData.priceSheet);
-
       const hasPriceSheetFilter = filterData.priceSheet && filterData.priceSheet.length > 0;
 
       if (hasPriceSheetFilter) {
-        // Gọi filterPriceSheet nếu có priceSheet hợp lệ
         const filteredFromFirestore = await ProductService.filterPriceSheet(branchId, filterData);
-        console.log('Data from filterPriceSheet:', filteredFromFirestore);
         result = filteredFromFirestore.map((item) => ({
           id: item.id || '',
           maHang: item.id || '',
@@ -188,12 +177,11 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
           bangGiaIds: sheet.bangGiaIds || ['chung'],
         }));
 
-        // Áp dụng các bộ lọc khác cục bộ nếu có
+        // Áp dụng các bộ lọc cục bộ nếu có
         if (filterData.categories && filterData.categories.length > 0) {
           result = result.filter(
             (item) => item.nhomHangId && filterData.categories!.includes(item.nhomHangId)
           );
-          console.log('After categories filter:', result);
         }
 
         if (filterData.inventory) {
@@ -214,7 +202,6 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
                 return true;
             }
           });
-          console.log('After inventory filter:', result);
         }
 
         if (filterData.price && filterData.compareType && filterData.comparePrice !== undefined) {
@@ -250,7 +237,6 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
                 return true;
             }
           });
-          console.log('After price filter:', result);
         }
       }
 
@@ -261,19 +247,16 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
         result = result.filter((item) =>
           (item.maHang ?? '').toLowerCase().includes(searchMa)
         );
-        console.log('After maHang filter:', result);
       }
       if (searchTen) {
         result = result.filter((item) =>
           (item.tenHang ?? '').toLowerCase().includes(searchTen)
         );
-        console.log('After tenHang filter:', result);
       }
 
-      console.log('Final result:', result);
       setData(result);
     } catch (error: any) {
-      console.error('Lỗi khi lấy và lọc dữ liệu:', error.message);
+      // console.error('Lỗi khi lấy và lọc dữ liệu:', error.message);
       setData([]);
     } finally {
       setLoading(false);
@@ -310,7 +293,7 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
     (newFilters: AppliedFilters) => {
       const validRecordsPerPage = Math.max(1, newFilters.recordsPerPage || ITEMS_PER_PAGE);
       setAppliedFilters({ ...newFilters, recordsPerPage: validRecordsPerPage });
-      setCurrentPage(1); // Reset về trang 1 khi áp dụng bộ lọc mới
+      setCurrentPage(1);
     },
     []
   );
@@ -530,6 +513,11 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
     );
   }, [searchTextMaHang, searchTextTenHang, styles, columnWidths, activeColumns]);
 
+  const addNewPriceSheet = useCallback((newSheet: any) => {
+    setPriceSheets(prev => [newSheet, ...prev]);
+    setCurrentPage(1); 
+  }, []);
+
   return {
     loading,
     paginatedData,
@@ -549,5 +537,6 @@ export const usePricebook = (columnWidths: Record<ColumnKey, number>) => {
     applyFilters,
     refreshPriceSheets: fetchAndFilterData,
     productGroups,
+    addNewPriceSheet, // export hàm mới cho component gọi
   };
 };

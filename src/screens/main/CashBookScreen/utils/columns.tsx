@@ -37,7 +37,7 @@ export const getAllPossibleColumns = ({
     },
     {
       key: 'star',
-      title: <TouchableOpacity onPress={() => console.log('Sort fav')}><AntDesign name="staro" size={18} color={colors.black} /></TouchableOpacity>,
+      title: <TouchableOpacity><AntDesign name="staro" size={18} color={colors.black} /></TouchableOpacity>,
       render: (_, row) => {
         if (!row) return null;
         return (

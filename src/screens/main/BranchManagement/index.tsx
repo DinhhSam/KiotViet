@@ -58,13 +58,14 @@ export const BranchManagementScreen = () => {
     id: branch.id,
     branchName: branch.name || '',
     address: branch.address || '',
-    phone1: branch.phone1 || '',
+    phone1: branch.phone1 || 'Chưa có số điện thoại',  
     email: branch.email || '',
     area: branch.area || '',
     ward: branch.ward || '',
     users: branch.users || [],
     status: branch.status || 'ACTIVE',
   });
+
 
   // Ánh xạ BranchData sang Branch, lọc undefined
   const mapBranchDataToBranch = (data: BranchData): Branch => {
@@ -99,7 +100,7 @@ export const BranchManagementScreen = () => {
             branchList = await BranchService.getAllBranches();
             break;
         }
-        console.log('Fetched branches:', branchList.length);
+        //console.log('Fetched branches:', branchList.length);
         const branchDataList = branchList.map(mapBranchToBranchData);
         setBranches(branchDataList);
         setError(null);
@@ -119,7 +120,7 @@ export const BranchManagementScreen = () => {
     if (!searchText) return branches;
     const lower = searchText.toLowerCase();
     return branches.filter((b) =>
-      (b.branchName?.toLowerCase()?.includes(lower) ||
+    (b.branchName?.toLowerCase()?.includes(lower) ||
       b.address?.toLowerCase()?.includes(lower) ||
       b.phone1?.includes(lower) ||
       false)
@@ -153,12 +154,12 @@ export const BranchManagementScreen = () => {
   // --- Handlers ---
   const handleFilterPress = () => {
     Keyboard.dismiss();
-    console.log('Filter button pressed - Opening filter modal');
+    //console.log('Filter button pressed - Opening filter modal');
     setIsFilterModalVisible(true);
   };
 
   const handleApplyFilter = (status: BranchStatusFilter, pageSize: number) => {
-    console.log('Filter Applied - Status:', status, 'Page Size Setting:', pageSize);
+    //console.log('Filter Applied - Status:', status, 'Page Size Setting:', pageSize);
     setCurrentFilterStatus(status);
     setCurrentPageSizeSetting(pageSize);
     setCurrentPage(1);
@@ -178,28 +179,18 @@ export const BranchManagementScreen = () => {
   const handleSaveBranch = async (data: BranchData) => {
     try {
       const branchToSave = mapBranchDataToBranch(data);
-      console.log('Branch to save:', JSON.stringify(branchToSave, null, 2));
+
       if (data.id) {
         await BranchService.updateBranch(data.id, branchToSave);
-        console.log('Updated branch:', data.id);
+        // Cập nhật chi nhánh cũ thì có thể lấy lại danh sách hoặc update trực tiếp nếu cần
+        let updatedBranches = branches.map((b) => (b.id === data.id ? data : b));
+        setBranches(updatedBranches);
       } else {
         await BranchService.createBranch(branchToSave);
-        console.log('Created branch:', branchToSave.id);
+        // Tạo mới thì thêm trực tiếp vào đầu danh sách
+        setBranches((prev) => [data, ...prev]);
       }
-      let branchList: Branch[] = [];
-      switch (currentFilterStatus) {
-        case 'active':
-          branchList = await BranchService.getActiveBranches();
-          break;
-        case 'inactive':
-          branchList = await BranchService.getInactiveBranches();
-          break;
-        case 'all':
-          branchList = await BranchService.getAllBranches();
-          break;
-      }
-      console.log('Refreshed branches after save:', branchList.length);
-      setBranches(branchList.map(mapBranchToBranchData));
+
       setIsAddEditModalVisible(false);
       Alert.alert('Thành công', `Chi nhánh "${data.branchName}" đã được ${data.id ? 'cập nhật' : 'thêm mới'}`);
     } catch (err) {
@@ -208,9 +199,10 @@ export const BranchManagementScreen = () => {
     }
   };
 
+
   const handleDeletePress = async (branchId: string, branchName: string) => {
     if (isDeleting) {
-      console.log('Delete operation already in progress for branch:', branchId);
+      //console.log('Delete operation already in progress for branch:', branchId);
       return;
     }
 
@@ -224,9 +216,9 @@ export const BranchManagementScreen = () => {
           onPress: async () => {
             setIsDeleting(true);
             try {
-              console.log('Attempting to delete branch:', branchId);
+              //console.log('Attempting to delete branch:', branchId);
               await BranchService.deleteBranch(branchId);
-              console.log('Marked branch as INACTIVE:', branchId);
+              //console.log('Marked branch as INACTIVE:', branchId);
               let branchList: Branch[] = [];
               switch (currentFilterStatus) {
                 case 'active':
@@ -239,7 +231,7 @@ export const BranchManagementScreen = () => {
                   branchList = await BranchService.getAllBranches();
                   break;
               }
-              console.log('Refreshed branches:', branchList.length);
+              //console.log('Refreshed branches:', branchList.length);
               setBranches(branchList.map(mapBranchToBranchData));
               setExpandedRowIndex(null);
               Alert.alert('Thành công', `Chi nhánh "${branchName}" đã được xóa`);

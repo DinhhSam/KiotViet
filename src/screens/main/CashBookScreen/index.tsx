@@ -83,7 +83,7 @@ const mapCashBookFiltersToTransactionFilter = (filters: CashBookFilters, branchI
     transactionFilter.toDate = filters.endDate;
   }
 
-  console.log('Mapped TransactionFilter:', transactionFilter);
+  //console.log('Mapped TransactionFilter:', transactionFilter);
   return transactionFilter;
 };
 
@@ -135,7 +135,7 @@ export const CashBookScreen = () => {
 
   const applyFilters = useCallback(
     (newFilters: CashBookFilters) => {
-      console.log('Applying filters:', newFilters);
+      //console.log('Applying filters:', newFilters);
       setActiveFilters(newFilters);
       setTransactions([]);
       setPage(1);
@@ -160,13 +160,18 @@ export const CashBookScreen = () => {
     exportExcelRef.current?.exportDataToExcel();
   };
 
-  const handleTransactionCreated = useCallback(() => {
+  const handleTransactionCreated = useCallback(
+  (newTransactionData: TransactionDTO & { id: string }) => {
+    const newTransaction = mapTransactionToTableData(newTransactionData);
+    setTransactions((prev) => [newTransaction, ...prev]);
     setPage(1);
     setLastDoc(null);
     setHasMore(true);
-    fetchData(activeFilters, true);
     fetchFundData();
-  }, [activeFilters]);
+  },
+  [fetchFundData, mapTransactionToTableData]
+);
+
 
   const toggleSelectAll = () => {
     if (selected.length === transactions.length && transactions.length > 0) {
@@ -200,7 +205,7 @@ export const CashBookScreen = () => {
       );
       setFundSummary(summary);
     } catch (error) {
-      console.error('Lỗi khi lấy dữ liệu quỹ:', error);
+      //console.error('Lỗi khi lấy dữ liệu quỹ:', error);
       Alert.alert('Lỗi', 'Không thể tải dữ liệu quỹ. Vui lòng thử lại.');
     }
   }, [branchId, activeFilters.startDate, activeFilters.endDate]);
@@ -237,7 +242,7 @@ export const CashBookScreen = () => {
     return {
       id: tx.id || '',
       voucherCode: tx.id || '',
-      time: createdAt.toLocaleTimeString('vi-VN'),
+      time: createdAt.toLocaleTimeString('vi-VN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       createdTime: createdAt.toLocaleString('vi-VN'),
       transactionType,
       amount: tx.amount || 0,
@@ -287,7 +292,7 @@ export const CashBookScreen = () => {
           );
 
           if (!data || !Array.isArray(data)) {
-            console.warn('Dữ liệu trả về từ Firestore không hợp lệ:', data);
+            //console.warn('Dữ liệu trả về từ Firestore không hợp lệ:', data);
             allTransactions = [];
           } else {
             // Lọc client-side theo searchTerm trên nhiều trường
@@ -310,7 +315,7 @@ export const CashBookScreen = () => {
         } else {
           // Logic hiện tại khi không có searchTerm
           const transactionFilter = mapCashBookFiltersToTransactionFilter(filters, branchId);
-          console.log('Fetching with TransactionFilter:', transactionFilter);
+          //console.log('Fetching with TransactionFilter:', transactionFilter);
           const { data, lastDoc: fetchedLastDoc } = await TransactionService.filterTransactionsFromFirestore(
             branchId,
             transactionFilter,
@@ -320,7 +325,7 @@ export const CashBookScreen = () => {
           );
 
           if (!data || !Array.isArray(data)) {
-            console.warn('Dữ liệu trả về từ Firestore không hợp lệ:', data);
+            //console.warn('Dữ liệu trả về từ Firestore không hợp lệ:', data);
             allTransactions = [];
           } else {
             const mappedData = data.map(mapTransactionToTableData);
@@ -330,14 +335,14 @@ export const CashBookScreen = () => {
           }
         }
 
-        console.log('Setting transactions:', allTransactions);
+        //console.log('Setting transactions:', allTransactions);
         setTransactions(allTransactions);
         setLastDoc(newLastDoc);
         if (!reset && allTransactions.length > 0) {
           setPage(currentPage + 1);
         }
       } catch (error) {
-        console.error('Lỗi khi lấy dữ liệu sổ quỹ:', error);
+        //console.error('Lỗi khi lấy dữ liệu sổ quỹ:', error);
         Alert.alert('Lỗi', `Không thể tải dữ liệu. Vui lòng thử lại. Chi tiết: ${error.message || 'Không rõ'}`);
         setTransactions([]);
       } finally {
@@ -411,7 +416,7 @@ export const CashBookScreen = () => {
   const renderTransactionDetail = (transaction: Transaction) => (
     <TransactionDetailView
       transaction={transaction}
-      onTransactionUpdated={handleTransactionCreated} // Truyền callback
+      onTransactionUpdated={handleTransactionCreated} 
     />
   );
 

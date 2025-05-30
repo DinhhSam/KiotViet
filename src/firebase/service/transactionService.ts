@@ -153,7 +153,7 @@ class TransactionService {
       },
     ];
   
-    console.log('Fund summary query params:', queryParams);
+    //console.log('Fund summary query params:', queryParams);
   
     try {
       const snapshot = await queryCollection<TransactionDTO>(
@@ -161,7 +161,7 @@ class TransactionService {
         queryParams
       );
   
-      console.log('Fetched transactions for fund summary:', snapshot);
+      //console.log('Fetched transactions for fund summary:', snapshot);
   
       const totalRevenue = snapshot
         .filter((tx) => tx.type === TransactionType.REVENUE)
@@ -202,7 +202,7 @@ class TransactionService {
       },
     ];
   
-    console.log('Beginning fund query params:', queryParams);
+    //console.log('Beginning fund query params:', queryParams);
   
     try {
       const snapshot = await queryCollection<TransactionDTO>(
@@ -210,7 +210,7 @@ class TransactionService {
         queryParams
       );
   
-      console.log('Fetched transactions for beginning fund:', snapshot);
+      //console.log('Fetched transactions for beginning fund:', snapshot);
   
       return snapshot.reduce((sum, tx) => {
         if (tx.type === TransactionType.REVENUE) return sum + tx.amount;

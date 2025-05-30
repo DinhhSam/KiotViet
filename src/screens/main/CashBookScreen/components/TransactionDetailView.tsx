@@ -49,7 +49,6 @@ export const TransactionDetailView: React.FC<TransactionDetailViewProps> = ({
     setModalVisible(true);
   };
 
-  const handlePrintVoucher = () => Alert.alert('Thông báo', `Tính năng in đang phát triển: ${transaction.voucherCode}`);
   const handleRelatedInvoicePress = () => Alert.alert('Thông báo', `Mở hóa đơn: ${transaction.relatedInvoiceId}`);
 
   const handleTransactionUpdatedLocal = () => {

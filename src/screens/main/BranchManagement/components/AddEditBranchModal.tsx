@@ -92,7 +92,7 @@ export const AddEditBranchModal: React.FC<AddEditBranchModalProps> = ({
       area: area.trim() || '',
       ward: ward.trim() || '',
     };
-    console.log('Data to save:', JSON.stringify(dataToSave, null, 2));
+    //console.log('Data to save:', JSON.stringify(dataToSave, null, 2));
     onSave(dataToSave);
     onClose();
   };
