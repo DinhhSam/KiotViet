@@ -423,14 +423,14 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
                 Sửa
               </Text>
             </TouchableOpacity> */}
-        <TouchableOpacity
+        {/* <TouchableOpacity
           onPress={onDelete}
           className="mb-2 flex-row items-center justify-center rounded bg-red-500 py-2">
           <AntDesign name="delete" size={16} color="#fff" />
           <Text className="ml-2 text-white" type="bold14">
             Xóa
           </Text>
-        </TouchableOpacity>
+        </TouchableOpacity> */}
         {/* <TouchableOpacity
               // onPress={handleUpdate}
               className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2">
