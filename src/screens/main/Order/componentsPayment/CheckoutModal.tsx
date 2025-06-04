@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, TouchableOpacity, TextInput, View, FlatList } from 'react-native';
+import { Modal, TouchableOpacity, TextInput, View, ScrollView, Dimensions, ActivityIndicator } from 'react-native';
 import { Block, Text } from '@components';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { PaymentMethod, DiscountType } from 'firebase/types/receipt';
@@ -28,7 +28,7 @@ interface CheckoutModalProps {
   selectedProducts: Product[];
   paymentMethod: PaymentMethod;
   setPaymentMethod: (method: PaymentMethod) => void;
-  onConfirm: () => void;
+  onConfirm: () => Promise<void> | void;
 }
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
@@ -48,6 +48,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onConfirm,
 }) => {
   const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
 
   const formatCurrency = (amount: number) => amount.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
 
@@ -58,7 +59,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     { label: 'Ví điện tử', value: PaymentMethod.E_WALLET },
   ];
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (amountDue < 0) {
       setError('Số tiền phải trả không hợp lệ.');
       return;
@@ -68,13 +69,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
     setError(null);
-    onConfirm();
+    setIsLoading(true);
+    try {
+      await onConfirm();
+    } catch (err) {
+      setError('Đã xảy ra lỗi khi xử lý thanh toán.');
+    } finally {
+      setIsLoading(false);
+    }
   };
+
+  // Get screen height for dynamic maxHeight calculation
+  const { height } = Dimensions.get('window');
 
   return (
     <Modal animationType="slide" transparent={true} visible={visible} onRequestClose={onClose}>
       <View className="flex-1 items-center justify-center bg-black/50">
         <Block className="w-11/12 rounded-lg bg-white p-6">
+          {/* Header */}
           <Block className="mb-4 flex-row items-center justify-between">
             <Text type="bold18" className="text-gray-800">
               {customerName}
@@ -88,110 +100,128 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             Công nợ: {formatCurrency(customerDebt)}
           </Text>
 
-          <Block className="mb-4">
-            <Text type="bold16" className="text-gray-800 mb-2">Danh sách sản phẩm</Text>
-            <FlatList
-              data={selectedProducts}
-              keyExtractor={(item) => item.id}
-              renderItem={({ item }) => (
-                <Block className="flex-row justify-between py-2 border-b border-gray-200">
-                  <View className="flex-1">
-                    <Text type="regular14" className="text-gray-800">{item.name}</Text>
-                    <Text type="regular12" className="text-gray-600">
-                      Số lượng: {item.quantity} | Giá: {formatCurrency(item.price)}
-                    </Text>
-                    {item.notes && (
-                      <Text type="regular12" className="text-gray-600">Ghi chú: {item.notes}</Text>
-                    )}
-                    {item.discount?.value ? (
+          {/* Scrollable Content */}
+          <ScrollView
+            style={{ maxHeight: height * 0.6 }} // Fixed height (60% of screen height, adjust as needed)
+            showsVerticalScrollIndicator={true}
+            contentContainerStyle={{ paddingBottom: 16 }}
+          >
+            {/* Product List */}
+            <Block className="mb-4">
+              <Text type="bold16" className="text-gray-800 mb-2">Danh sách sản phẩm</Text>
+              {selectedProducts.length > 0 ? (
+                selectedProducts.map((item) => (
+                  <Block key={item.id} className="flex-row justify-between py-2 border-b border-gray-200">
+                    <View className="flex-1">
+                      <Text type="regular14" className="text-gray-800">{item.name}</Text>
                       <Text type="regular12" className="text-gray-600">
-                        Giảm giá: {item.discount.value.toString()}{item.discount.type === DiscountType.PERCENTAGE ? '%' : ' VND'}
+                        Số lượng: {item.quantity} | Giá: {formatCurrency(item.price)}
                       </Text>
-                    ) : null}
-                  </View>
-                  <Text type="regular14" className="text-gray-800">{formatCurrency(item.total)}</Text>
-                </Block>
+                      {item.notes && (
+                        <Text type="regular12" className="text-gray-600">Ghi chú: {item.notes}</Text>
+                      )}
+                      {item.discount?.value ? (
+                        <Text type="regular12" className="text-gray-600">
+                          Giảm giá: {item.discount.value.toString()}{item.discount.type === DiscountType.PERCENTAGE ? '%' : ' VND'}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text type="regular14" className="text-gray-800">{formatCurrency(item.total)}</Text>
+                  </Block>
+                ))
+              ) : (
+                <Text type="regular14" className="text-gray-600">Không có sản phẩm</Text>
               )}
-              ListEmptyComponent={<Text type="regular14" className="text-gray-600">Không có sản phẩm</Text>}
-            />
-          </Block>
-
-          <Block className="mb-4">
-            <Block className="flex-row justify-between mb-2">
-              <Text type="regular14" className="text-gray-800">Tổng tiền hàng:</Text>
-              <Text type="regular14" className="text-gray-800">{formatCurrency(totalAmount)}</Text>
             </Block>
-            <Block className="flex-row justify-between mb-2">
-              <Text type="regular14" className="text-gray-800">Giảm giá hóa đơn:</Text>
+
+            {/* Amount Details */}
+            <Block className="mb-4">
+              <Block className="flex-row justify-between mb-2">
+                <Text type="regular14" className="text-gray-800">Tổng tiền hàng:</Text>
+                <Text type="regular14" className="text-gray-800">{formatCurrency(totalAmount)}</Text>
+              </Block>
+              <Block className="flex-row justify-between mb-2">
+                <Text type="regular14" className="text-gray-800">Giảm giá hóa đơn:</Text>
+                <TextInput
+                  className="border border-gray-300 rounded-md p-2 text-gray-800 w-32 text-right"
+                  keyboardType="numeric"
+                  value={discount.toString()}
+                  onChangeText={(text) => {
+                    const value = parseFloat(text) || 0;
+                    if (value >= 0 && value <= totalAmount) {
+                      setDiscount(value);
+                      setError(null);
+                    } else {
+                      setError('Giảm giá không hợp lệ.');
+                    }
+                  }}
+                  placeholder="0"
+                  placeholderTextColor="#9CA3AF"
+                />
+              </Block>
+              <Block className="flex-row justify-between mb-2">
+                <Text type="bold16" className="text-gray-800">Khách cần trả:</Text>
+                <Text type="bold16" className="text-gray-800">{formatCurrency(amountDue)}</Text>
+              </Block>
+            </Block>
+
+            {/* Notes */}
+            <Block className="mb-4">
+              <Text type="regular14" className="text-gray-600 mb-1">Ghi chú hóa đơn</Text>
               <TextInput
-                className="border border-gray-300 rounded-md p-2 text-gray-800 w-32 text-right"
-                keyboardType="numeric"
-                value={discount.toString()}
-                onChangeText={(text) => {
-                  const value = parseFloat(text) || 0;
-                  if (value >= 0 && value <= totalAmount) {
-                    setDiscount(value);
-                    setError(null);
-                  } else {
-                    setError('Giảm giá không hợp lệ.');
-                  }
-                }}
-                placeholder="0"
+                className="border border-gray-300 rounded-md p-2 text-gray-800"
+                placeholder="Nhập ghi chú hóa đơn (nếu có)"
+                value={noted}
+                onChangeText={setNoted}
                 placeholderTextColor="#9CA3AF"
               />
             </Block>
-            <Block className="flex-row justify-between mb-2">
-              <Text type="bold16" className="text-gray-800">Khách cần trả:</Text>
-              <Text type="bold16" className="text-gray-800">{formatCurrency(amountDue)}</Text>
-            </Block>
-          </Block>
 
-          <Block className="mb-4">
-            <Text type="regular14" className="text-gray-600 mb-1">Ghi chú hóa đơn</Text>
-            <TextInput
-              className="border border-gray-300 rounded-md p-2 text-gray-800"
-              placeholder="Nhập ghi chú hóa đơn (nếu có)"
-              value={noted}
-              onChangeText={setNoted}
-              placeholderTextColor="#9CA3AF"
-            />
-          </Block>
-
-          <Text type="bold16" className="text-gray-800 mb-2">Phương thức thanh toán</Text>
-          <Block className="mb-4 flex-row flex-wrap">
-            {paymentMethods.map((method) => (
-              <TouchableOpacity
-                key={method.value}
-                onPress={() => setPaymentMethod(method.value)}
-                className={`mb-2 mr-2 rounded-full border px-4 py-2 ${
-                  paymentMethod === method.value ? 'border-blue-500 bg-blue-100' : 'border-gray-300 bg-white'
-                }`}
-              >
-                <Text
-                  type="regular14"
-                  className={`text-gray-800 ${paymentMethod === method.value ? 'text-blue-500' : ''}`}
+            {/* Payment Methods */}
+            <Text type="bold16" className="text-gray-800 mb-2">Phương thức thanh toán</Text>
+            <Block className="mb-4 flex-row flex-wrap">
+              {paymentMethods.map((method) => (
+                <TouchableOpacity
+                  key={method.value}
+                  onPress={() => setPaymentMethod(method.value)}
+                  className={`mb-2 mr-2 rounded-full border px-4 py-2 ${
+                    paymentMethod === method.value ? 'border-blue-500 bg-blue-100' : 'border-gray-300 bg-white'
+                  }`}
                 >
-                  {method.label}
+                  <Text
+                    type="regular14"
+                    className={`text-gray-800 ${paymentMethod === method.value ? 'text-blue-500' : ''}`}
+                  >
+                    {method.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </Block>
+
+            {/* Error Message */}
+            {error && (
+              <Text type="regular14" className="text-red-500 mb-4">
+                {error}
+              </Text>
+            )}
+          </ScrollView>
+
+          {/* Fixed Payment Button */}
+          <Block style={{ flexShrink: 0, marginTop: 16 }}>
+            <TouchableOpacity
+              onPress={handleConfirm}
+              className="rounded-lg bg-blue-500 px-4 py-3"
+              disabled={amountDue < 0 || !!error || isLoading}
+            >
+              {isLoading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text type="bold16" className="text-center text-white">
+                  THANH TOÁN
                 </Text>
-              </TouchableOpacity>
-            ))}
+              )}
+            </TouchableOpacity>
           </Block>
-
-          {error && (
-            <Text type="regular14" className="text-red-500 mb-4">
-              {error}
-            </Text>
-          )}
-
-          <TouchableOpacity
-            onPress={handleConfirm}
-            className="rounded-lg bg-blue-500 px-4 py-3"
-            disabled={amountDue < 0 || !!error}
-          >
-            <Text type="bold16" className="text-center text-white">
-              THANH TOÁN
-            </Text>
-          </TouchableOpacity>
         </Block>
       </View>
     </Modal>
