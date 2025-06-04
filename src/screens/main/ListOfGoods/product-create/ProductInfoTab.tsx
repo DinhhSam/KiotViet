@@ -235,7 +235,7 @@ const ProductInfoTab = ({ onChange, initialType, branchId, initialData }: Produc
           </Block>
 
           <Block className="mb-4">
-            <Text type="regular14" className="mb-1 text-gray-600">Thương hiệu</Text>
+            <Text type="regular14" className="mb-1 text-gray-600">Thương hiệu *</Text>
             <Block className="border border-gray-300 rounded-lg bg-gray-50">
               <Picker
                 selectedValue={productInfo.brand}
