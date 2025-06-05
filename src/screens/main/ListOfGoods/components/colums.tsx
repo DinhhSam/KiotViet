@@ -83,6 +83,8 @@ export const TableColumns = ({
     else if (sortState.createdAt === 'desc') handleSort('createdAt', 'none');
   };
 
+  const formatCurrency = (num: number) =>
+    num.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
   return [
     {
       key: 'checkbox',
@@ -124,7 +126,7 @@ export const TableColumns = ({
     {
       key: 'id',
       title: (
-        <TouchableOpacity onPress={handleIdSort} className="flex-row items-center">
+        <TouchableOpacity onPress={handleIdSort} className="flex-row items-center ">
           <Text type="medium14" className="text-xs font-bold text-gray-700">
             Mã hàng
           </Text>
@@ -164,6 +166,29 @@ export const TableColumns = ({
       render: (_: any, row: Product) => (
         <Text type="medium14" className="text-xs text-gray-800">
           {row.name}
+        </Text>
+      ),
+    },
+    {
+      key: 'sellingPrice',
+      title: (
+        <TouchableOpacity onPress={handleSellingPriceSort} className="flex-row items-center">
+          <Text type="medium14" className="text-xs font-bold text-gray-700">
+            Giá bán
+          </Text>
+          {sortState.sellingPrice !== 'none' && (
+            <AntDesign
+              name={sortState.sellingPrice === 'asc' ? 'arrowup' : 'arrowdown'}
+              size={16}
+              color="#000"
+              style={{ marginLeft: 4 }}
+            />
+          )}
+        </TouchableOpacity>
+      ),
+      render: (_: any, row: Product) => (
+        <Text type="medium14" className="text-xs text-gray-800">
+          {row.sellingPrice ? formatCurrency(row.sellingPrice) : 'N/A'}
         </Text>
       ),
     },
