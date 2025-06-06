@@ -59,16 +59,17 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
 
 const ProductDetail = ({ row }: any) => {
   const handleUpdate = async () => {
-    try {
-      await ReceiptService.updateReceipt({
-        id: row.id,
-        branchId: row.branchId,
-        noted: 'Cập nhật ghi chú từ giao diện',
-      });
-      Alert.alert('Thành công', `Cập nhật đơn hàng ${row.id} thành công`);
-    } catch (error) {
-      Alert.alert('Lỗi', `Cập nhật đơn hàng ${row.id} thất bại: ${(error as Error).message}`);
-    }
+     Alert.alert('Tính năng đang phát triển');
+    // try {
+    //   await ReceiptService.updateReceipt({
+    //     id: row.id,
+    //     branchId: row.branchId,
+    //     noted: 'Cập nhật ghi chú từ giao diện',
+    //   });
+    //   Alert.alert('Thành công', `Cập nhật đơn hàng ${row.id} thành công`);
+    // } catch (error) {
+    //   Alert.alert('Lỗi', `Cập nhật đơn hàng ${row.id} thất bại: ${(error as Error).message}`);
+    // }
   };
 
   const handleReturn = async () => {
