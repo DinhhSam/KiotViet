@@ -469,35 +469,45 @@ class ProductService {
     }
   }
 
-  async importExcel(branchId: string, fileUri: string): Promise<string> {
+  async importExcel(branchId: string, jsonData: any[]): Promise<string> {
     try {
       if (!branchId) throw new Error('branchId không được để trống');
-      if (!fileUri) throw new Error('File Excel không được để trống');
+      if (!jsonData || !Array.isArray(jsonData) || jsonData.length === 0) {
+        throw new Error('Dữ liệu JSON không hợp lệ hoặc trống');
+      }
 
-      const base64Data = await FileSystem.readAsStringAsync(fileUri, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
+      // 🟠 **Validate và ánh xạ dữ liệu**
+      const validatedProducts: any[] = [];
+      const invalidRows: { row: number; errors: string[] }[] = [];
 
-      const workbook = XLSX.read(base64Data, { type: 'base64' });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      const products = XLSX.utils.sheet_to_json(firstSheet);
+      jsonData.forEach((product: any, index: number) => {
+        const errors: string[] = [];
 
-      const validatedProducts = products.map((product: any) => {
-        if (!product['Mã hàng'] || !product['Tên hàng'] || !product['Giá bán']) {
-          throw new Error('Dữ liệu sản phẩm không hợp lệ: Mã hàng, Tên và Giá bán là bắt buộc');
+        // Kiểm tra các cột bắt buộc
+        if (!product['Mã hàng']) errors.push('Mã hàng không được để trống');
+        if (!product['Tên hàng']) errors.push('Tên hàng không được để trống');
+        if (product['Giá bán'] === undefined || product['Giá bán'] === null) {
+          errors.push('Giá bán không được để trống');
         }
 
-        const imageUrls = product['Hình ảnh']
-          ? product['Hình ảnh'].split(',').map((url: string) => url.trim())
+        // Nếu có lỗi, ghi nhận dòng lỗi và bỏ qua sản phẩm này
+        if (errors.length > 0) {
+          invalidRows.push({ row: index + 2, errors }); // +2 vì có header và index bắt đầu từ 0
+          return;
+        }
+
+        // Ánh xạ dữ liệu từ Excel sang Product
+        const imageUrls = product['Hình ảnh (url1,url2...)']
+          ? product['Hình ảnh (url1,url2...)'].split(',').map((url: string) => url.trim())
           : [];
 
         const categoryHierarchy = product['Nhóm hàng']
           ? product['Nhóm hàng'].split('>').map((cat: string) => cat.trim())
           : [];
 
-        return {
-          id: product['Mã hàng'] || null,
-          name: product['Tên hàng'] || null,
+        const mappedProduct = {
+          id: product['Mã hàng'],
+          name: product['Tên hàng'],
           category:
             categoryHierarchy.length > 0
               ? { name: categoryHierarchy[categoryHierarchy.length - 1] }
@@ -512,21 +522,24 @@ class ProductService {
                   : ProductType.GOODS
             : ProductType.GOODS,
           brand: product['Thương hiệu'] ? { name: product['Thương hiệu'] } : null,
-          costPrice: Number(product['Giá vốn']) || null,
-          sellingPrice: Number(product['Giá bán']) || null,
+          costPrice: Number(product['Giá vốn']) || 0,
+          sellingPrice: Number(product['Giá bán']) || 0,
           imgs: imageUrls.length > 0 ? imageUrls : null,
           inventory: {
-            current: Number(product['Tồn kho']) || null,
-            minStock: Number(product['Tồn nhỏ nhất']) || null,
-            maxStock: Number(product['Tồn lớn nhất']) || null,
+            current: Number(product['Tồn kho']) || 0,
+            minStock: Number(product['Tồn nhỏ nhất']) || 0,
+            maxStock: Number(product['Tồn lớn nhất']) || 0,
           },
+          customerOrders: Number(product['KH đặt']) || 0, // Ánh xạ KH đặt
+          expectedOutOfStock: product['Dự kiến hết hàng'] || '--', // Ánh xạ Dự kiến hết hàng
+          unit: product['ĐVT'] || null,
           itemDetails: product['Hàng thành phần']
             ? product['Hàng thành phần']
                 .split(',')
                 .map((comp: string) => ({ id: comp.trim(), quantity: 1 }))
             : null,
-          weight: product['Trọng lượng'] || null,
-          branchSpecific: branchId || null,
+          weight: Number(product['Trọng lượng']) || 0,
+          branchSpecific: branchId,
           locate: product['Vị trí'] || null,
           createdAt: firestore.FieldValue.serverTimestamp(),
           updatedAt: firestore.FieldValue.serverTimestamp(),
@@ -537,23 +550,55 @@ class ProductService {
           isDirectSales: Number(product['Được bán trực tiếp']) === 1,
           isActive: Number(product['Đang kinh doanh']) === 1,
         };
+
+        validatedProducts.push(mappedProduct);
       });
 
-      const batch = firestore().batch();
-      validatedProducts.forEach((product) => {
-        const productRef = firestore()
-          .collection(COLLECTIONS.PRODUCTS)
-          .doc(branchId)
-          .collection(COLLECTIONS.PRODUCTS)
-          .doc(product.id);
-        batch.set(productRef, product);
-      });
+      // 🟠 **Báo cáo các dòng không hợp lệ**
+      if (invalidRows.length > 0) {
+        const errorMessage = invalidRows
+          .map((row) => `Dòng ${row.row}: ${row.errors.join(', ')}`)
+          .join('\n');
+        console.warn(`Các dòng không hợp lệ:\n${errorMessage}`);
+        // Có thể thông báo cho người dùng nếu muốn
+        // Alert.alert('Cảnh báo', `Các dòng không hợp lệ:\n${errorMessage}`);
+      }
 
-      await batch.commit();
+      if (validatedProducts.length === 0) {
+        throw new Error('Không có sản phẩm hợp lệ để import');
+      }
 
-      return `Đã import thành công ${validatedProducts.length} sản phẩm`;
+      // 🟢 **Lưu vào Firebase theo từng chunk**
+      const BATCH_SIZE = 500; // Giới hạn batch của Firestore
+      for (let i = 0; i < validatedProducts.length; i += BATCH_SIZE) {
+        const batch = firestore().batch();
+        const chunk = validatedProducts.slice(i, i + BATCH_SIZE);
+
+        chunk.forEach((product) => {
+          const productRef = firestore()
+            .collection(COLLECTIONS.PRODUCTS)
+            .doc(branchId)
+            .collection(COLLECTIONS.PRODUCTS)
+            .doc(product.id);
+          batch.set(productRef, product);
+        });
+
+        await batch.commit();
+      }
+
+      return `Đã import thành công ${validatedProducts.length} sản phẩm${
+        invalidRows.length > 0 ? ` (${invalidRows.length} dòng không hợp lệ)` : ''
+      }`;
     } catch (error: any) {
-      throw new Error('Lỗi khi import file Excel: ' + error.message);
+      if (error.message.includes('branchId')) {
+        throw new Error('branchId không được để trống');
+      } else if (error.message.includes('JSON')) {
+        throw new Error('Dữ liệu đầu vào không hợp lệ');
+      } else if (error.message.includes('sản phẩm hợp lệ')) {
+        throw new Error('Không có dữ liệu hợp lệ để import');
+      } else {
+        throw new Error('Lỗi khi lưu dữ liệu vào Firebase: ' + error.message);
+      }
     }
   }
 
