@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import { Modal, TouchableOpacity, FlatList, View, TextInput } from 'react-native';
 import { Block, Text } from '@components';
 import AntDesign from '@expo/vector-icons/AntDesign';
-
 import { ProductItem } from './ProductItem';
 
 interface Product {
@@ -15,18 +14,18 @@ interface Product {
 interface ProductListModalProps {
   visible: boolean;
   onClose: () => void;
-  onSelectProduct: (product: Product) => void;
+  onSelectProducts: (selectedProducts: Product[]) => void; // Thay đổi để nhận danh sách
   products: Product[];
 }
 
 export const ProductListModal: React.FC<ProductListModalProps> = ({
   visible,
   onClose,
-  onSelectProduct,
+  onSelectProducts,
   products,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]); // Lưu các id đã chọn
 
   const filteredProducts = useMemo(() => {
     if (!searchQuery.trim()) return products;
@@ -35,9 +34,25 @@ export const ProductListModal: React.FC<ProductListModalProps> = ({
     );
   }, [products, searchQuery]);
 
-
   const clearSearch = () => {
     setSearchQuery('');
+  };
+
+  const toggleProductSelection = (product: Product) => {
+    setSelectedProductIds((prevIds) => {
+      if (prevIds.includes(product.id)) {
+        return prevIds.filter((id) => id !== product.id);
+      } else {
+        return [...prevIds, product.id];
+      }
+    });
+  };
+
+  const handleConfirm = () => {
+    const selectedProducts = products.filter((product) => selectedProductIds.includes(product.id));
+    onSelectProducts(selectedProducts); // Truyền danh sách sản phẩm đã chọn
+    setSelectedProductIds([]); // Reset selectedProductIds sau khi chọn
+    onClose(); // Đóng modal
   };
 
   return (
@@ -48,7 +63,6 @@ export const ProductListModal: React.FC<ProductListModalProps> = ({
             Chọn sản phẩm
           </Text>
 
-         
           <Block className="mb-4 flex-row items-center rounded-lg border border-gray-300 p-2">
             <TextInput
               value={searchQuery}
@@ -66,27 +80,36 @@ export const ProductListModal: React.FC<ProductListModalProps> = ({
 
           <FlatList
             data={filteredProducts}
-            showsVerticalScrollIndicator={false} 
+            showsVerticalScrollIndicator={false}
             keyExtractor={(item) => item.id}
             numColumns={3}
-            renderItem={({ item }) => <ProductItem product={item} onPress={onSelectProduct} />}
+            renderItem={({ item }) => (
+              <ProductItem
+                product={item}
+                onPress={() => toggleProductSelection(item)} // Chọn/Bỏ chọn sản phẩm
+                isSelected={selectedProductIds.includes(item.id)} // Truyền trạng thái chọn
+              />
+            )}
             ListEmptyComponent={() => (
               <Block className="items-center py-4">
                 <AntDesign name="inbox" size={40} color="gray" />
                 <Text type="bold14" className="mt-2 text-gray-500">
-                  {searchQuery
-                    ? 'Không tìm thấy sản phẩm phù hợp'
-                    : 'Không có sản phẩm nào'}
+                  {searchQuery ? 'Không tìm thấy sản phẩm phù hợp' : 'Không có sản phẩm nào'}
                 </Text>
               </Block>
             )}
           />
           <TouchableOpacity
-            onPress={onClose}
+            onPress={handleConfirm}
             className="mt-4 rounded-lg bg-blue-500 px-4 py-2"
+            disabled={selectedProductIds.length === 0} // Vô hiệu hóa nếu không chọn sản phẩm
           >
-            <Text type="bold14" className="text-center text-sm font-medium text-white">
-              Hoàn thành
+            <Text
+              type="bold14"
+              className={`text-center text-sm font-medium ${
+                selectedProductIds.length === 0 ? 'text-gray-400' : 'text-white'
+              }`}>
+              Hoàn thành ({selectedProductIds.length})
             </Text>
           </TouchableOpacity>
         </Block>

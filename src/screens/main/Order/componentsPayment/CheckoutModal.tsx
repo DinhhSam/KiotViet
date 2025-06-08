@@ -1,8 +1,17 @@
-import React, { useState } from 'react';
-import { Modal, TouchableOpacity, TextInput, View, ScrollView, Dimensions, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import {
+  Modal,
+  TouchableOpacity,
+  TextInput,
+  View,
+  ScrollView,
+  Dimensions,
+  ActivityIndicator,
+} from 'react-native';
 import { Block, Text } from '@components';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { PaymentMethod, DiscountType } from 'firebase/types/receipt';
+import { Picker } from '@react-native-picker/picker';
 
 interface Product {
   id: string;
@@ -49,8 +58,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 }) => {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [invoiceDiscountType, setInvoiceDiscountType] = useState<DiscountType>(DiscountType.VND);
 
-  const formatCurrency = (amount: number) => amount.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
+  const formatCurrency = (amount: number) =>
+    amount.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
 
   const paymentMethods = [
     { label: 'Tiền mặt', value: PaymentMethod.CASH },
@@ -96,7 +107,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </TouchableOpacity>
           </Block>
 
-          <Text type="regular14" className="text-gray-600 mb-2">
+          <Text type="regular14" className="mb-2 text-gray-600">
             Công nợ: {formatCurrency(customerDebt)}
           </Text>
 
@@ -104,72 +115,112 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           <ScrollView
             style={{ maxHeight: height * 0.6 }} // Fixed height (60% of screen height, adjust as needed)
             showsVerticalScrollIndicator={true}
-            contentContainerStyle={{ paddingBottom: 16 }}
-          >
+            contentContainerStyle={{ paddingBottom: 16 }}>
             {/* Product List */}
             <Block className="mb-4">
-              <Text type="bold16" className="text-gray-800 mb-2">Danh sách sản phẩm</Text>
+              <Text type="bold16" className="mb-2 text-gray-800">
+                Danh sách sản phẩm
+              </Text>
               {selectedProducts.length > 0 ? (
                 selectedProducts.map((item) => (
-                  <Block key={item.id} className="flex-row justify-between py-2 border-b border-gray-200">
+                  <Block
+                    key={item.id}
+                    className="flex-row justify-between border-b border-gray-200 py-2">
                     <View className="flex-1">
-                      <Text type="regular14" className="text-gray-800">{item.name}</Text>
+                      <Text type="regular14" className="text-gray-800">
+                        {item.name}
+                      </Text>
                       <Text type="regular12" className="text-gray-600">
                         Số lượng: {item.quantity} | Giá: {formatCurrency(item.price)}
                       </Text>
                       {item.notes && (
-                        <Text type="regular12" className="text-gray-600">Ghi chú: {item.notes}</Text>
+                        <Text type="regular12" className="text-gray-600">
+                          Ghi chú: {item.notes}
+                        </Text>
                       )}
                       {item.discount?.value ? (
                         <Text type="regular12" className="text-gray-600">
-                          Giảm giá: {item.discount.value.toString()}{item.discount.type === DiscountType.PERCENTAGE ? '%' : ' VND'}
+                          Giảm giá: {item.discount.value.toString()}
+                          {item.discount.type === DiscountType.PERCENTANCE ? '%' : ' VND'}
                         </Text>
                       ) : null}
                     </View>
-                    <Text type="regular14" className="text-gray-800">{formatCurrency(item.total)}</Text>
+                    <Text type="regular14" className="text-gray-800">
+                      {formatCurrency(item.total)}
+                    </Text>
                   </Block>
                 ))
               ) : (
-                <Text type="regular14" className="text-gray-600">Không có sản phẩm</Text>
+                <Text type="regular14" className="text-gray-600">
+                  Không có sản phẩm
+                </Text>
               )}
             </Block>
 
             {/* Amount Details */}
             <Block className="mb-4">
-              <Block className="flex-row justify-between mb-2">
-                <Text type="regular14" className="text-gray-800">Tổng tiền hàng:</Text>
-                <Text type="regular14" className="text-gray-800">{formatCurrency(totalAmount)}</Text>
+              <Block className="mb-2 flex-row justify-between">
+                <Text type="regular14" className="text-gray-800">
+                  Tổng tiền hàng:
+                </Text>
+                <Text type="regular14" className="text-gray-800">
+                  {formatCurrency(totalAmount)}
+                </Text>
               </Block>
-              <Block className="flex-row justify-between mb-2">
-                <Text type="regular14" className="text-gray-800">Giảm giá hóa đơn:</Text>
-                <TextInput
-                  className="border border-gray-300 rounded-md p-2 text-gray-800 w-32 text-right"
-                  keyboardType="numeric"
-                  value={discount.toString()}
-                  onChangeText={(text) => {
-                    const value = parseFloat(text) || 0;
-                    if (value >= 0 && value <= totalAmount) {
-                      setDiscount(value);
-                      setError(null);
-                    } else {
-                      setError('Giảm giá không hợp lệ.');
-                    }
-                  }}
-                  placeholder="0"
-                  placeholderTextColor="#9CA3AF"
-                />
+              <Block className="mb-2 flex-row justify-between">
+                <Text type="regular14" className="text-gray-800">
+                  Giảm giá hóa đơn:
+                </Text>
+                <View className="flex-row items-center">
+                  <TextInput
+                    className="w-32 rounded-md border border-gray-300 p-2 text-right text-gray-800"
+                    keyboardType="numeric"
+                    value={discount.toString()}
+                    onChangeText={(text) => {
+                      const value = parseFloat(text) || 0;
+                      if (value >= 0 && value <= totalAmount) {
+                        setDiscount(value);
+                        setError(null);
+                      } else {
+                        setError('Giảm giá không hợp lệ.');
+                      }
+                    }}
+                    placeholder="0"
+                    placeholderTextColor="#9CA3AF"
+                  />
+                  <Text type="regular14" className="ml-2">
+                    {invoiceDiscountType === DiscountType.PERCENTANCE ? '%' : 'VND'}
+                  </Text>
+                  <Picker
+                    selectedValue={invoiceDiscountType}
+                    onValueChange={(value) => setInvoiceDiscountType(value)}
+                    style={{ width: 80 }}>
+                    <Picker.Item label="VND" value={DiscountType.VND} />
+                    <Picker.Item label="%" value={DiscountType.PERCENTANCE} />
+                  </Picker>
+                </View>
               </Block>
-              <Block className="flex-row justify-between mb-2">
-                <Text type="bold16" className="text-gray-800">Khách cần trả:</Text>
-                <Text type="bold16" className="text-gray-800">{formatCurrency(amountDue)}</Text>
+              <Block className="mb-2 flex-row justify-between">
+                <Text type="bold16" className="text-gray-800">
+                  Khách cần trả:
+                </Text>
+                <Text type="bold16" className="text-gray-800">
+                  {formatCurrency(
+                    invoiceDiscountType === DiscountType.PERCENTANCE
+                      ? totalAmount - totalAmount * (discount / 100)
+                      : totalAmount - discount
+                  )}
+                </Text>
               </Block>
             </Block>
 
             {/* Notes */}
             <Block className="mb-4">
-              <Text type="regular14" className="text-gray-600 mb-1">Ghi chú hóa đơn</Text>
+              <Text type="regular14" className="mb-1 text-gray-600">
+                Ghi chú hóa đơn
+              </Text>
               <TextInput
-                className="border border-gray-300 rounded-md p-2 text-gray-800"
+                className="rounded-md border border-gray-300 p-2 text-gray-800"
                 placeholder="Nhập ghi chú hóa đơn (nếu có)"
                 value={noted}
                 onChangeText={setNoted}
@@ -178,20 +229,22 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </Block>
 
             {/* Payment Methods */}
-            <Text type="bold16" className="text-gray-800 mb-2">Phương thức thanh toán</Text>
+            <Text type="bold16" className="mb-2 text-gray-800">
+              Phương thức thanh toán
+            </Text>
             <Block className="mb-4 flex-row flex-wrap">
               {paymentMethods.map((method) => (
                 <TouchableOpacity
                   key={method.value}
                   onPress={() => setPaymentMethod(method.value)}
                   className={`mb-2 mr-2 rounded-full border px-4 py-2 ${
-                    paymentMethod === method.value ? 'border-blue-500 bg-blue-100' : 'border-gray-300 bg-white'
-                  }`}
-                >
+                    paymentMethod === method.value
+                      ? 'border-blue-500 bg-blue-100'
+                      : 'border-gray-300 bg-white'
+                  }`}>
                   <Text
                     type="regular14"
-                    className={`text-gray-800 ${paymentMethod === method.value ? 'text-blue-500' : ''}`}
-                  >
+                    className={`text-gray-800 ${paymentMethod === method.value ? 'text-blue-500' : ''}`}>
                     {method.label}
                   </Text>
                 </TouchableOpacity>
@@ -200,7 +253,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
             {/* Error Message */}
             {error && (
-              <Text type="regular14" className="text-red-500 mb-4">
+              <Text type="regular14" className="mb-4 text-red-500">
                 {error}
               </Text>
             )}
@@ -211,8 +264,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <TouchableOpacity
               onPress={handleConfirm}
               className="rounded-lg bg-blue-500 px-4 py-3"
-              disabled={amountDue < 0 || !!error || isLoading}
-            >
+              disabled={amountDue < 0 || !!error || isLoading}>
               {isLoading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
