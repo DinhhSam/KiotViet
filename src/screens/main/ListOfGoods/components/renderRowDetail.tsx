@@ -16,9 +16,17 @@ interface InfoRowProps {
 const InfoRow = ({ label, value }: InfoRowProps) => {
   const formatValue = (val: any) => {
     if (val === null || val === undefined) return '--';
+    if (Array.isArray(val)) {
+      return val.length > 0 ? val.join(', ') : '--';
+    }
     if (typeof val === 'object') {
-      if ('current' in val) return JSON.stringify(val);
+      if ('current' in val && 'minStock' in val && 'maxStock' in val) {
+        return `Hiện tại: ${val.current}, Tối thiểu: ${val.minStock}, Tối đa: ${val.maxStock}`;
+      }
       if ('name' in val) return val.name || '--';
+      if ('id' in val && 'quantity' in val) {
+        return val.map((item: any) => `${item.id} (Số lượng: ${item.quantity})`).join(', ');
+      }
       return JSON.stringify(val);
     }
     if (typeof val === 'string' && val === '') return '--';
@@ -27,13 +35,11 @@ const InfoRow = ({ label, value }: InfoRowProps) => {
 
   return (
     <Block className="mb-2 w-full flex-row">
-      {/* Label bên trái */}
       <Block className="w-1/3">
         <Text type="bold14" className="text-gray-600">
           {label}
         </Text>
       </Block>
-      {/* Value bên phải */}
       <Block className="w-2/3 pl-2">
         <Text type="regular14" className="text-gray-800" style={{ flexWrap: 'wrap' }}>
           {formatValue(value)}
@@ -63,7 +69,7 @@ const formatDate = (date?: Timestamp | Date | string | number) => {
       console.warn('Ngày không hợp lệ sau chuyển đổi:', dateObj);
       return '--';
     }
-    const formattedDate = dateObj.toLocaleString();
+    const formattedDate = dateObj.toLocaleString('vi-VN');
     return formattedDate;
   } catch (error) {
     console.error('Lỗi định dạng ngày:', error, 'Giá trị:', date);
@@ -91,9 +97,17 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
   const [currentStock, setCurrentStock] = useState(row.inventory?.current?.toString() || '');
   const [minStock, setMinStock] = useState(row.inventory?.minStock?.toString() || '');
   const [maxStock, setMaxStock] = useState(row.inventory?.maxStock?.toString() || '');
+  const [customerOrders, setCustomerOrders] = useState(row.customerOrders?.toString() || '');
+  const [expectedOutOfStock, setExpectedOutOfStock] = useState(row.expectedOutOfStock || '');
+  const [unit, setUnit] = useState(row.unit || '');
+  const [imgs, setImgs] = useState(row.imgs?.join(', ') || '');
   const [weight, setWeight] = useState(row.weight?.toString() || '');
   const [description, setDescription] = useState(row.notes?.description || '');
   const [invoiceNote, setInvoiceNote] = useState(row.notes?.invoiceNote || '');
+  const [itemDetails, setItemDetails] = useState(
+    row.itemDetails?.map((item: any) => `${item.id} (Số lượng: ${item.quantity})`).join(', ') || ''
+  );
+  const [branchSpecific, setBranchSpecific] = useState(row.branchSpecific || '');
   const [isDirectSales, setIsDirectSales] = useState(row.isDirectSales ? 'Có' : 'Không');
   const [isActive, setIsActive] = useState(row.isActive ? 'Hoạt động' : 'Không hoạt động');
 
@@ -126,11 +140,22 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
         minStock: parseInt(minStock) || 0,
         maxStock: parseInt(maxStock) || 0,
       },
+      customerOrders: parseFloat(customerOrders) || 0,
+      expectedOutOfStock: expectedOutOfStock || '--',
+      unit,
+      imgs: imgs ? imgs.split(',').map((url) => url.trim()) : [],
       weight: parseFloat(weight) || 0,
       notes: {
         description,
         invoiceNote,
       },
+      itemDetails: itemDetails
+        ? itemDetails.split(',').map((item) => {
+            const [id, quantity] = item.split('(Số lượng:').map((s) => s.trim());
+            return { id, quantity: parseInt(quantity?.replace(')', '') || '1') };
+          })
+        : [],
+      branchSpecific,
       isDirectSales: isDirectSales === 'Có',
       isActive: isActive === 'Hoạt động',
     };
@@ -151,9 +176,18 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
     setCurrentStock(row.inventory?.current?.toString() || '');
     setMinStock(row.inventory?.minStock?.toString() || '');
     setMaxStock(row.inventory?.maxStock?.toString() || '');
+    setCustomerOrders(row.customerOrders?.toString() || '');
+    setExpectedOutOfStock(row.expectedOutOfStock || '');
+    setUnit(row.unit || '');
+    setImgs(row.imgs?.join(', ') || '');
     setWeight(row.weight?.toString() || '');
     setDescription(row.notes?.description || '');
     setInvoiceNote(row.notes?.invoiceNote || '');
+    setItemDetails(
+      row.itemDetails?.map((item: any) => `${item.id} (Số lượng: ${item.quantity})`).join(', ') ||
+        ''
+    );
+    setBranchSpecific(row.branchSpecific || '');
     setIsDirectSales(row.isDirectSales ? 'Có' : 'Không');
     setIsActive(row.isActive ? 'Hoạt động' : 'Không hoạt động');
     setIsEditing(false);
@@ -307,6 +341,51 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
             </Block>
             <Block className="mb-3">
               <Text type="regular14" className="mb-1 text-gray-600">
+                KH đặt
+              </Text>
+              <TextInput
+                value={customerOrders}
+                onChangeText={setCustomerOrders}
+                placeholder="Nhập số lượng KH đặt"
+                keyboardType="numeric"
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
+              />
+            </Block>
+            <Block className="mb-3">
+              <Text type="regular14" className="mb-1 text-gray-600">
+                Dự kiến hết hàng
+              </Text>
+              <TextInput
+                value={expectedOutOfStock}
+                onChangeText={setExpectedOutOfStock}
+                placeholder="Nhập dự kiến hết hàng"
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
+              />
+            </Block>
+            <Block className="mb-3">
+              <Text type="regular14" className="mb-1 text-gray-600">
+                ĐVT
+              </Text>
+              <TextInput
+                value={unit}
+                onChangeText={setUnit}
+                placeholder="Nhập đơn vị tính"
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
+              />
+            </Block>
+            <Block className="mb-3">
+              <Text type="regular14" className="mb-1 text-gray-600">
+                Hình ảnh (url1, url2, ...)
+              </Text>
+              <TextInput
+                value={imgs}
+                onChangeText={setImgs}
+                placeholder="Nhập danh sách URL hình ảnh, cách nhau bằng dấu phẩy"
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
+              />
+            </Block>
+            <Block className="mb-3">
+              <Text type="regular14" className="mb-1 text-gray-600">
                 Trọng lượng
               </Text>
               <TextInput
@@ -336,6 +415,28 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
                 value={invoiceNote}
                 onChangeText={setInvoiceNote}
                 placeholder="Nhập ghi chú hóa đơn"
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
+              />
+            </Block>
+            <Block className="mb-3">
+              <Text type="regular14" className="mb-1 text-gray-600">
+                Hàng thành phần
+              </Text>
+              <TextInput
+                value={itemDetails}
+                onChangeText={setItemDetails}
+                placeholder="Nhập danh sách thành phần (id (Số lượng: x), ...)"
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
+              />
+            </Block>
+            <Block className="mb-3">
+              <Text type="regular14" className="mb-1 text-gray-600">
+                Chi nhánh
+              </Text>
+              <TextInput
+                value={branchSpecific}
+                onChangeText={setBranchSpecific}
+                placeholder="Nhập chi nhánh"
                 className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
               />
             </Block>
@@ -380,107 +481,22 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
                   : '--'
               }
             />
-            <InfoRow label="Tồn kho hiện tại" value={row.inventory?.current} />
-            <InfoRow label="Tồn kho tối thiểu" value={row.inventory?.minStock} />
-            <InfoRow label="Tồn kho tối đa" value={row.inventory?.maxStock} />
+            <InfoRow label="Tồn kho" value={row.inventory} />
+            <InfoRow label="KH đặt" value={row.customerOrders} />
+            <InfoRow label="Dự kiến hết hàng" value={row.expectedOutOfStock} />
+            <InfoRow label="ĐVT" value={row.unit} />
+            <InfoRow label="Hình ảnh" value={row.imgs} />
             <InfoRow label="Trọng lượng" value={row.weight} />
-            <InfoRow label="Mô tả: " value={row.notes?.description} />
-            <InfoRow label="Ghi chú hóa đơn: " value={row.notes?.invoiceNote} />
+            <InfoRow label="Mô tả" value={row.notes?.description} />
+            <InfoRow label="Ghi chú hóa đơn" value={row.notes?.invoiceNote} />
+            <InfoRow label="Hàng thành phần" value={row.itemDetails} />
+            <InfoRow label="Chi nhánh" value={row.branchSpecific} />
             <InfoRow label="Bán trực tiếp" value={row.isDirectSales ? 'Có' : 'Không'} />
             <InfoRow label="Trạng thái" value={row.isActive ? 'Hoạt động' : 'Không hoạt động'} />
             <InfoRow label="Ngày tạo" value={formatDate(row.createdAt)} />
             <InfoRow label="Ngày cập nhật" value={formatDate(row.updatedAt)} />
           </>
         )}
-      </Block>
-      <Block className="px-4 pb-4">
-        {/* {isEditing ? (
-          <>
-            <TouchableOpacity
-              onPress={handleSaveEdit}
-              className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2">
-              <AntDesign name="save" size={16} color="#fff" />
-              <Text className="ml-2 text-white" type="bold14">
-                Lưu
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={handleCancelEdit}
-              className="mb-2 flex-row items-center justify-center rounded bg-red-500 py-2">
-              <AntDesign name="close" size={16} color="#fff" />
-              <Text className="ml-2 text-white" type="bold14">
-                Hủy
-              </Text>
-            </TouchableOpacity>
-          </>
-        ) : (
-          <>
-            <TouchableOpacity
-              // onPress={handleEdit}
-              className="mb-2 flex-row items-center justify-center rounded bg-blue-500 py-2">
-              <AntDesign name="edit" size={16} color="#fff" />
-              <Text className="ml-2 text-white" type="bold14">
-                Sửa
-              </Text>
-            </TouchableOpacity> */}
-        {/* <TouchableOpacity
-          onPress={onDelete}
-          className="mb-2 flex-row items-center justify-center rounded bg-red-500 py-2">
-          <AntDesign name="delete" size={16} color="#fff" />
-          <Text className="ml-2 text-white" type="bold14">
-            Xóa
-          </Text>
-        </TouchableOpacity> */}
-        {/* <TouchableOpacity
-              // onPress={handleUpdate}
-              className="mb-2 flex-row items-center justify-center rounded bg-green-500 py-2">
-              <AntDesign name="edit" size={16} color="#fff" />
-              <Text className="ml-2 text-white" type="bold14">
-                Cập nhật
-              </Text>
-            </TouchableOpacity> */}
-        {/* <TouchableOpacity
-              // onPress={handleSave}
-              className="mb-2 flex-row items-center justify-center rounded bg-blue-500 py-2">
-              <AntDesign name="save" size={16} color="#fff" />
-              <Text className="ml-2 text-white" type="bold14">
-                Lưu
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              // onPress={handleReturn}
-              className="mb-2 flex-row items-center justify-center rounded bg-orange-500 py-2">
-              <AntDesign name="retweet" size={16} color="#fff" />
-              <Text className="ml-2 text-white" type="bold14">
-                Trả hàng
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              // onPress={handlePrint}
-              className="mb-2 flex-row items-center justify-center rounded bg-gray-700 py-2">
-              <MaterialCommunityIcons name="printer" size={16} color="#fff" />
-              <Text className="ml-2 text-white" type="bold14">
-                In
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              // onPress={handleCopy}
-              className="mb-2 flex-row items-center justify-center rounded bg-purple-500 py-2">
-              <FontAwesome6 name="copy" size={16} color="#fff" />
-              <Text className="ml-2 text-white" type="bold14">
-                Sao chép
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              // onPress={handleCancel}
-              className="flex-row items-center justify-center rounded bg-red-500 py-2">
-              <AntDesign name="close" size={16} color="#fff" />
-              <Text className="ml-2 text-white" type="bold14">
-                Hủy bỏ
-              </Text>
-            </TouchableOpacity> */}
-        {/* </>
-        )} */}
       </Block>
     </ScrollView>
   );

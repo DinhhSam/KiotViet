@@ -12,7 +12,13 @@ import { FooterSummary } from '../componentsPayment/FooterSummary';
 import { Block } from '@components';
 import { Customer } from '../../../../firebase/types/customer/index';
 import { CustomerListModal } from '../componentsPayment/CustomerListModal';
-import { ReceiptItem, PaymentMethod, Discount, DiscountType, ReceiptStatus } from 'firebase/types/receipt';
+import {
+  ReceiptItem,
+  PaymentMethod,
+  Discount,
+  DiscountType,
+  ReceiptStatus,
+} from 'firebase/types/receipt';
 import receiptService from '../../../../firebase/service/receiptService';
 
 interface Product {
@@ -106,14 +112,24 @@ export const Payment = () => {
     fetchCustomers();
   }, [branchId]);
 
-  const totalAmount = selectedProducts.reduce((sum, product) => {
-    const productTotal = (product.quantity || 1) * product.price;
-    const discountValue = product.discount?.type === DiscountType.PERCENTAGE
-      ? (product.discount.value / 100) * productTotal
-      : product.discount?.value || 0;
-    return sum + (productTotal - discountValue);
-  }, 0);
+  const calculateTotalAmount = () => {
+    return selectedProducts.reduce((sum, product) => {
+      const productTotal = (product.quantity || 1) * product.price;
+      const discountValue =
+        product.discount?.type === DiscountType.PERCENTANCE
+          ? (product.discount.value / 100) * productTotal
+          : product.discount?.value || 0;
+
+      return sum + (productTotal - discountValue);
+    }, 0);
+  };
+
+  const [totalAmount, setTotalAmount] = useState(calculateTotalAmount());
   const amountDue = totalAmount - discount;
+
+  useEffect(() => {
+    setTotalAmount(calculateTotalAmount());
+  }, [selectedProducts]);
 
   const addProduct = (product: Product) => {
     const existingProduct = selectedProducts.find((item) => item.id === product.id);
@@ -126,7 +142,7 @@ export const Payment = () => {
                 quantity: item.quantity! + 1,
                 total:
                   (item.quantity! + 1) * item.price -
-                  (item.discount?.type === DiscountType.PERCENTAGE
+                  (item.discount?.type === DiscountType.PERCENTANCE
                     ? ((item.discount.value || 0) / 100) * (item.quantity! + 1) * item.price
                     : item.discount?.value || 0),
               }
@@ -136,9 +152,49 @@ export const Payment = () => {
     } else {
       setSelectedProducts((prevProducts) => [
         ...prevProducts,
-        { ...product, quantity: 1, total: product.price, notes: '', discount: { type: DiscountType.VND, value: 0 } },
+        {
+          ...product,
+          quantity: 1,
+          total: product.price,
+          notes: '',
+          discount: { type: DiscountType.VND, value: 0 },
+        },
       ]);
     }
+  };
+
+  const addSelectedProducts = (selectedProductsList: Product[]) => {
+    selectedProductsList.forEach((product) => {
+      const existingProduct = selectedProducts.find((item) => item.id === product.id);
+      if (existingProduct) {
+        setSelectedProducts((prevProducts) =>
+          prevProducts.map((item) =>
+            item.id === product.id
+              ? {
+                  ...item,
+                  quantity: item.quantity! + 1,
+                  total:
+                    (item.quantity! + 1) * item.price -
+                    (item.discount?.type === DiscountType.PERCENTANCE
+                      ? ((item.discount.value || 0) / 100) * (item.quantity! + 1) * item.price
+                      : item.discount?.value || 0),
+                }
+              : item
+          )
+        );
+      } else {
+        setSelectedProducts((prevProducts) => [
+          ...prevProducts,
+          {
+            ...product,
+            quantity: 1,
+            total: product.price,
+            notes: '',
+            discount: { type: DiscountType.VND, value: 0 },
+          },
+        ]);
+      }
+    });
   };
 
   const selectCustomer = (customer: Customer & { currentDebt: number }) => {
@@ -159,7 +215,7 @@ export const Payment = () => {
               quantity: product.quantity! + 1,
               total:
                 (product.quantity! + 1) * product.price -
-                (product.discount?.type === DiscountType.PERCENTAGE
+                (product.discount?.type === DiscountType.PERCENTANCE
                   ? ((product.discount.value || 0) / 100) * (product.quantity! + 1) * product.price
                   : product.discount?.value || 0),
             }
@@ -177,7 +233,7 @@ export const Payment = () => {
               quantity: product.quantity! - 1,
               total:
                 (product.quantity! - 1) * product.price -
-                (product.discount?.type === DiscountType.PERCENTAGE
+                (product.discount?.type === DiscountType.PERCENTANCE
                   ? ((product.discount.value || 0) / 100) * (product.quantity! - 1) * product.price
                   : product.discount?.value || 0),
             }
@@ -192,9 +248,7 @@ export const Payment = () => {
 
   const updateNotes = (id: string, notes: string) => {
     setSelectedProducts((prevProducts) =>
-      prevProducts.map((product) =>
-        product.id === id ? { ...product, notes } : product
-      )
+      prevProducts.map((product) => (product.id === id ? { ...product, notes } : product))
     );
   };
 
@@ -206,13 +260,32 @@ export const Payment = () => {
               ...product,
               discount: {
                 ...discount,
-                value: Math.max(0, discount.type === DiscountType.PERCENTAGE ? Math.min(discount.value, 100) : discount.value),
+                value: Math.max(
+                  0,
+                  discount.type === DiscountType.PERCENTANCE
+                    ? Math.min(discount.value, 100)
+                    : discount.value
+                ),
               },
               total:
                 (product.quantity || 1) * product.price -
-                (discount.type === DiscountType.PERCENTAGE
+                (discount.type === DiscountType.PERCENTANCE
                   ? (Math.min(discount.value, 100) / 100) * (product.quantity || 1) * product.price
                   : discount.value),
+            }
+          : product
+      )
+    );
+  };
+
+  const onUpdatePrice = (id: string, newPrice: number, newTotal: number) => {
+    setSelectedProducts((prevProducts) =>
+      prevProducts.map((product) =>
+        product.id === id
+          ? {
+              ...product,
+              price: newPrice,
+              total: newTotal,
             }
           : product
       )
@@ -248,9 +321,10 @@ export const Payment = () => {
 
       const items: ReceiptItem[] = selectedProducts.map((product) => {
         const productTotal = (product.quantity || 1) * product.price;
-        const discountValue = product.discount?.type === DiscountType.PERCENTAGE
-          ? (product.discount.value / 100) * productTotal
-          : product.discount?.value || 0;
+        const discountValue =
+          product.discount?.type === DiscountType.PERCENTANCE
+            ? (product.discount.value / 100) * productTotal
+            : product.discount?.value || 0;
         return {
           productId: product.id,
           productName: product.name,
@@ -325,7 +399,9 @@ export const Payment = () => {
   if (loading) {
     return (
       <Block className="flex-1 items-center justify-center bg-gray-100 p-4">
-        <Text type="bold16" className="text-gray-800">Đang tải...</Text>
+        <Text type="bold16" className="text-gray-800">
+          Đang tải...
+        </Text>
       </Block>
     );
   }
@@ -333,7 +409,9 @@ export const Payment = () => {
   if (error) {
     return (
       <Block className="flex-1 items-center justify-center bg-gray-100 p-4">
-        <Text type="bold16" className="text-red-500">{error}</Text>
+        <Text type="bold16" className="text-red-500">
+          {error}
+        </Text>
         <TouchableOpacity
           onPress={() => {
             setLoading(true);
@@ -341,9 +419,10 @@ export const Payment = () => {
             fetchProducts();
             fetchCustomers();
           }}
-          className="mt-4 rounded-lg bg-blue-500 px-4 py-2"
-        >
-          <Text type="bold14" className="text-white">Thử lại</Text>
+          className="mt-4 rounded-lg bg-blue-500 px-4 py-2">
+          <Text type="bold14" className="text-white">
+            Thử lại
+          </Text>
         </TouchableOpacity>
       </Block>
     );
@@ -362,7 +441,7 @@ export const Payment = () => {
       <ProductListModal
         visible={productsModalVisible}
         onClose={() => setProductsModalVisible(false)}
-        onSelectProduct={addProduct}
+        onSelectProducts={addSelectedProducts}
         products={products}
       />
       <CustomerListModal
@@ -378,6 +457,7 @@ export const Payment = () => {
         onRemove={removeProduct}
         onUpdateNotes={updateNotes}
         onUpdateDiscount={updateDiscount}
+        onUpdatePrice={onUpdatePrice}
       />
       <CheckoutModal
         visible={checkoutModalVisible}

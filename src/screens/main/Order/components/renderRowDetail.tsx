@@ -5,6 +5,7 @@ import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import ReceiptService from 'firebase/service/receiptService';
+import { DiscountType } from 'firebase/types/receipt'; // Import DiscountType để sử dụng
 
 const InfoRow = ({ label, value }: { label: string; value: any }) => {
   const formatDate = (date: any) => {
@@ -37,7 +38,7 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
     if (val instanceof Date || typeof val.toDate === 'function') return formatDate(val);
     if (typeof val === 'object') {
       if ('type' in val && 'value' in val) {
-        return `${val.value}${val.type === 'percent' ? '%' : ' VND'}`;
+        return `${val.value}${val.type === DiscountType.PERCENTANCE ? '%' : ' VND'}`; // Sử dụng PERCENTANCE thay vì percent
       }
       return JSON.stringify(val);
     }
@@ -59,7 +60,7 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
 
 const ProductDetail = ({ row }: any) => {
   const handleUpdate = async () => {
-     Alert.alert('Tính năng đang phát triển');
+    Alert.alert('Tính năng đang phát triển');
     // try {
     //   await ReceiptService.updateReceipt({
     //     id: row.id,
@@ -219,7 +220,7 @@ const ProductDetail = ({ row }: any) => {
                   </Text>
                   <Text className="w-[200px] text-center text-sm text-gray-600" type="regular12">
                     {item.discount
-                      ? `${item.discount.value}${item.discount.type === 'percent' ? '%' : ' VND'}`
+                      ? `${item.discount.value}${item.discount.type === DiscountType.PERCENTANCE ? '%' : ' VND'}`
                       : '--'}
                   </Text>
                   <Text className="w-[200px] text-center text-sm text-gray-600" type="regular12">
@@ -263,7 +264,7 @@ const ProductDetail = ({ row }: any) => {
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleReturn}
-          className="h-12 w-1/3 flex-row  items-center justify-center rounded bg-yellow-500">
+          className="h-12 w-1/3 flex-row items-center justify-center rounded bg-yellow-500">
           <AntDesign name="retweet" size={20} color="white" style={{ marginRight: 8 }} />
           <Text type="medium14" className="text-sm text-white">
             Trả hàng
@@ -271,7 +272,7 @@ const ProductDetail = ({ row }: any) => {
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleCancel}
-          className="h-12 w-1/3 flex-row  items-center justify-center rounded bg-red-500">
+          className="h-12 w-1/3 flex-row items-center justify-center rounded bg-red-500">
           <MaterialIcons name="cancel" size={20} color="white" style={{ marginRight: 8 }} />
           <Text type="medium14" className="text-sm text-white">
             Hủy

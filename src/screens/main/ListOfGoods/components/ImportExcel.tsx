@@ -45,6 +45,17 @@ const ImportExcel = ({ branchId, onImportSuccess, updateProductList, existingPro
       const worksheet = workbook.Sheets[sheetName];
       const jsonData = XLSX.utils.sheet_to_json(worksheet);
 
+      // 🟠 **Validate required fields**
+      const invalidRows = jsonData.filter((item: any) => !item['Mã hàng'] || !item['Tên hàng']);
+      if (invalidRows.length > 0) {
+        Alert.alert(
+          'Lỗi Import',
+          'Một số dòng trong file Excel thiếu "Mã hàng" hoặc "Tên hàng". Vui lòng kiểm tra lại.'
+        );
+        setLoading(false);
+        return;
+      }
+
       // 🟠 **Kiểm tra trùng mã sản phẩm**
       const existingIds = existingProducts.map((product: any) => product.id);
       const duplicatedIds = jsonData.filter((item: any) => existingIds.includes(item['Mã hàng']));
@@ -60,7 +71,7 @@ const ImportExcel = ({ branchId, onImportSuccess, updateProductList, existingPro
       }
 
       // 🟢 Nếu không trùng, tiến hành import
-      await productService.importExcel(branchId, fileUri);
+      await productService.importExcel(branchId, jsonData); // Pass jsonData instead of fileUri
 
       Alert.alert('Thành công', `Đã import sản phẩm từ file Excel.`);
 
