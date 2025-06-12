@@ -236,7 +236,7 @@ class ProductService {
       const products: Product[] = [];
 
       // Lấy danh sách tất cả các subcollections
-      const snapshot = await productsRef.collection('products').get();
+      const snapshot = await productsRef.collection('products').where('isActive', '==', true).get();
 
       // Duyệt qua từng document trong collection
       snapshot.forEach((doc) => {
@@ -252,7 +252,7 @@ class ProductService {
     }
   }
 
-  async getProductById(branchId: string, productId: string): Promise<Product | null> {
+  async getProductById(branchId: string, productId: string): Promise<Product> {
     try {
       const doc = await firestore()
         .collection(COLLECTIONS.PRODUCTS)
@@ -260,10 +260,7 @@ class ProductService {
         .collection(COLLECTIONS.PRODUCTS)
         .doc(productId)
         .get();
-      if (doc.exists) {
-        return doc.data() as Product;
-      }
-      return null;
+      return doc.data() as Product;
     } catch (error) {
       console.error('Lỗi khi lấy sản phẩm:', error);
       throw error;
@@ -342,14 +339,17 @@ class ProductService {
     }
   }
 
-  async deleteProduct(branchId: string, productId: string): Promise<void> {
+  async deleteProduct(branchId: string, productId: string): Promise<string> {
     try {
       await firestore()
         .collection(COLLECTIONS.PRODUCTS)
         .doc(branchId)
         .collection(COLLECTIONS.PRODUCTS)
         .doc(productId)
-        .delete();
+        .update('isActive', false);
+      const res = await this.getProductById(branchId, productId);
+      return res.id ?? 'Lỗi';
+      // return 'Success';
     } catch (error) {
       console.error('Lỗi khi xóa sản phẩm:', error);
       throw error;
