@@ -25,6 +25,7 @@ export enum ReceiptStatus { // trạng thái hoá đơn
   PENDING = 'pending',
   PAID = 'paid',
   RETURNED = 'returned',
+  CANCELLED = 'cancelled',
 }
 
 export interface ReceiptItem {

@@ -4,7 +4,6 @@ import { Product } from 'firebase/types';
 import { ChannelSales } from 'firebase/types/channelSales';
 import { Receipt, ReturnReceipt, ReceiptStatus, ReceiptItem } from 'firebase/types/receipt';
 import * as XLSX from 'xlsx';
-
 import CustomerService from './customerService';
 import COLLECTIONS from '../collectionNames';
 
@@ -97,13 +96,10 @@ class ReceiptService {
 
       const receiptRef = firestore().collection(COLLECTIONS.RECEIPTS).doc(branchId);
 
-      // Lấy tất cả subcollections bằng cách sử dụng collection() thay vì getCollections()
       const products: Receipt[] = [];
 
-      // Lấy danh sách tất cả các subcollections
       const snapshot = await receiptRef.collection(COLLECTIONS.RECEIPTS).get();
 
-      // Duyệt qua từng document trong collection
       snapshot.forEach((doc) => {
         if (doc.exists) {
           products.push(doc.data() as Receipt);
@@ -138,21 +134,56 @@ class ReceiptService {
     }
   }
 
-  async updateReceipt(receiptData: Partial<Receipt>): Promise<string> {
+  async updateReceipt(receiptData: Partial<Receipt> & { updatedBy?: string }): Promise<string> {
     try {
-      await firestore()
+      if (!receiptData.id || !receiptData.branchId) {
+        throw new Error('ID hóa đơn và ID chi nhánh là bắt buộc');
+      }
+
+      const receiptRef = firestore()
         .collection(COLLECTIONS.RECEIPTS)
         .doc(receiptData.branchId)
         .collection(COLLECTIONS.RECEIPTS)
-        .doc(receiptData.id)
-        .update({
-          ...receiptData,
-          updatedAt: firestore.FieldValue.serverTimestamp(),
-        });
-      return 'Cập nhật hoá đơn thành công';
+        .doc(receiptData.id);
+
+      const receiptDoc = await receiptRef.get();
+      if (!receiptDoc.exists) {
+        throw new Error(`Không tìm thấy hóa đơn với ID: ${receiptData.id}`);
+      }
+
+      const currentReceipt = receiptDoc.data() as Receipt;
+      if (currentReceipt.status === ReceiptStatus.CANCELLED) {
+        throw new Error('Hóa đơn đã hủy, không thể cập nhật');
+      }
+      if (currentReceipt.status === ReceiptStatus.RETURNED) {
+        throw new Error('Hóa đơn đã trả, không thể cập nhật');
+      }
+      if (currentReceipt.status === ReceiptStatus.PAID && receiptData.items) {
+        throw new Error('Hóa đơn đã thanh toán, không thể cập nhật sản phẩm');
+      }
+
+      if (receiptData.status) {
+        const validStatuses = Object.values(ReceiptStatus);
+        if (!validStatuses.includes(receiptData.status as ReceiptStatus)) {
+          throw new Error(`Trạng thái không hợp lệ: ${receiptData.status}`);
+        }
+      }
+
+      const updateData = {
+        ...receiptData,
+        updatedAt: firestore.FieldValue.serverTimestamp(),
+        updatedBy: receiptData.updatedBy || currentReceipt.updatedBy || 'unknown',
+      };
+
+      delete updateData.id;
+      delete updateData.branchId;
+
+      await receiptRef.update(updateData);
+
+      return 'Cập nhật hóa đơn thành công';
     } catch (error) {
-      console.error('>>>>>Receipt Service 100: ', error);
-      throw new Error('Lỗi khi cập nhập hoá đơn ', error as Error);
+      console.error('Receipt Service - updateReceipt:', error);
+      throw new Error('Lỗi khi cập nhật hóa đơn: ' + (error as Error).message);
     }
   }
 
@@ -162,13 +193,18 @@ class ReceiptService {
         throw new Error('ID hoá đơn, ID chi nhánh và danh sách sản phẩm trả không được để trống');
       }
 
-      // Lấy thông tin hóa đơn hiện tại
       const currentReceipt = await this.getReceiptById(receiptData.branchId, receiptData.receiptId);
       if (!currentReceipt) {
         throw new Error('Không tìm thấy hoá đơn');
       }
 
-      // Kiểm tra số lượng trả không được vượt quá số lượng mua
+      if (currentReceipt.status === ReceiptStatus.CANCELLED) {
+        throw new Error('Hóa đơn đã hủy, không thể trả hàng');
+      }
+      if (currentReceipt.status === ReceiptStatus.RETURNED) {
+        throw new Error('Hóa đơn đã trả');
+      }
+
       receiptData.items.forEach((returnItem) => {
         const originalItem = currentReceipt.items.find(
           (item) => item.productId === returnItem.productId
@@ -183,9 +219,7 @@ class ReceiptService {
         }
       });
 
-      // Bắt đầu transaction để đảm bảo tính nhất quán
       await firestore().runTransaction(async (transaction) => {
-        // Cập nhật số lượng tồn kho cho từng sản phẩm
         for (const returnItem of receiptData.items as ReceiptItem[]) {
           const productRef = firestore()
             .collection(COLLECTIONS.PRODUCTS)
@@ -198,20 +232,29 @@ class ReceiptService {
             throw new Error(`Không tìm thấy sản phẩm có ID: ${returnItem.productId}`);
           }
 
-          // Cập nhật số lượng tồn kho
           transaction.update(productRef, {
-            'inventory.current': firestore.FieldValue.increment(-returnItem.quantity),
+            'inventory.current': firestore.FieldValue.increment(returnItem.quantity),
           });
         }
 
-        // Tạo hoá đơn trả hàng mới
+        const receiptRef = firestore()
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(receiptData.branchId)
+          .collection(COLLECTIONS.RECEIPTS)
+          .doc(receiptData.receiptId);
+
+        transaction.update(receiptRef, {
+          status: ReceiptStatus.RETURNED,
+          updatedAt: firestore.FieldValue.serverTimestamp(),
+          returnedAt: firestore.FieldValue.serverTimestamp(),
+        });
+
         const returnRef = firestore()
           .collection(COLLECTIONS.RECEIPTS)
           .doc(receiptData.branchId)
           .collection(COLLECTIONS.RETURNS)
           .doc();
 
-        // Lưu thông tin hóa đơn trả hàng, bao gồm total từ receiptData.paymentInfo.total
         transaction.set(returnRef, {
           id: returnRef.id,
           receiptId: receiptData.receiptId,
@@ -219,7 +262,7 @@ class ReceiptService {
           items: receiptData.items,
           status: ReceiptStatus.RETURNED,
           paymentInfo: {
-            ...receiptData.paymentInfo, // Lưu toàn bộ paymentInfo, bao gồm total
+            ...receiptData.paymentInfo,
           },
           customerId: receiptData.customerId || null,
           updatedBy: receiptData.updatedBy || null,
@@ -228,7 +271,6 @@ class ReceiptService {
         });
       });
 
-      // Cập nhật thông tin khách hàng
       await CustomerService.updateCustomerPurchases(
         receiptData.customerId!,
         receiptData.paymentInfo?.total!,
@@ -252,16 +294,13 @@ class ReceiptService {
 
       const receiptRef = firestore().collection(COLLECTIONS.RECEIPTS).doc(branchId);
 
-      // Lấy tất cả hoá đơn đã trả
       const returnedReceipts: Receipt[] = [];
 
-      // Lấy danh sách hoá đơn và lọc theo trạng thái RETURNED
       const snapshot = await receiptRef
         .collection(COLLECTIONS.RETURNS)
         .where('status', '==', ReceiptStatus.RETURNED)
         .get();
 
-      // Duyệt qua từng document trong collection
       snapshot.forEach((doc) => {
         if (doc.exists) {
           returnedReceipts.push(doc.data() as Receipt);
@@ -310,9 +349,7 @@ class ReceiptService {
     try {
       let receipts: Receipt[] = [];
 
-      // Xác định collection dựa trên status
-      if (filters.status?.includes('returned')) {
-        // Nếu có status returned, truy vấn từ collection RETURNS
+      if (filters.status?.includes(ReceiptStatus.RETURNED)) {
         const returnsRef = firestore()
           .collection(COLLECTIONS.RECEIPTS)
           .doc(branchId)
@@ -320,7 +357,6 @@ class ReceiptService {
 
         let returnsQuery: FirebaseFirestoreTypes.Query = returnsRef;
 
-        // Chỉ áp dụng bộ lọc timeRange trên Firestore
         if (filters.timeRange) {
           returnsQuery = returnsQuery.where('createdAt', '>=', filters.timeRange.from);
           returnsQuery = returnsQuery.where('createdAt', '<=', filters.timeRange.to);
@@ -334,8 +370,8 @@ class ReceiptService {
         });
       }
 
-      // Truy vấn từ collection RECEIPTS cho các status khác
-      const receiptStatuses = filters.status?.filter((status) => status !== 'returned') || [];
+      const receiptStatuses =
+        filters.status?.filter((status) => status !== ReceiptStatus.RETURNED) || [];
       if (!filters.status || receiptStatuses.length > 0) {
         const receiptsRef = firestore()
           .collection(COLLECTIONS.RECEIPTS)
@@ -344,7 +380,6 @@ class ReceiptService {
 
         let receiptsQuery: FirebaseFirestoreTypes.Query = receiptsRef;
 
-        // Áp dụng bộ lọc timeRange và status trên Firestore
         if (filters.timeRange) {
           receiptsQuery = receiptsQuery.where('createdAt', '>=', filters.timeRange.from);
           receiptsQuery = receiptsQuery.where('createdAt', '<=', filters.timeRange.to);
@@ -362,7 +397,6 @@ class ReceiptService {
         });
       }
 
-      // Lọc bổ sung phía client cho các trường còn lại
       if (filters.paymentMethod && filters.paymentMethod.length > 0) {
         receipts = receipts.filter((receipt) =>
           filters.paymentMethod.includes(
@@ -405,7 +439,6 @@ class ReceiptService {
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const receipts = XLSX.utils.sheet_to_json(firstSheet);
 
-      // Nhóm các dòng dữ liệu theo mã hoá đơn
       const groupedReceipts = receipts.reduce(
         (acc: any, receipt: any) => {
           const invoiceId = receipt['Mã hóa đơn'];
@@ -426,7 +459,6 @@ class ReceiptService {
         const receiptGroup = groupedReceipts[invoiceId];
         const firstReceipt = receiptGroup[0];
 
-        // Chỉ kiểm tra các trường bắt buộc ở cấp độ hoá đơn
         const receiptLevelFields = ['Mã hóa đơn'];
         receiptLevelFields.forEach((field) => {
           if (!firstReceipt[field]) {
@@ -434,7 +466,6 @@ class ReceiptService {
           }
         });
 
-        // Kiểm tra các trường bắt buộc cho mỗi mục sản phẩm
         receiptGroup.forEach((item: any) => {
           const itemFields = ['Mã hàng', 'Số lượng', 'Đơn giá'];
           itemFields.forEach((field) => {
@@ -537,7 +568,6 @@ class ReceiptService {
         .doc(receiptRef)
         .set(receiptDate);
 
-      // Nếu có customerId, cập nhật thông tin mua hàng của khách
       if (receipt.customerId && receipt.paymentInfo?.total) {
         await CustomerService.updateCustomerPurchases(
           receipt.customerId,

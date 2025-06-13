@@ -52,44 +52,46 @@ export const ListOfGoods = () => {
     name: 'asc' | 'desc' | 'none';
     sellingPrice: 'asc' | 'desc' | 'none';
     star: 'asc' | 'desc' | 'favoritesFirst' | 'none';
-    createdAt: 'asc' | 'desc' | 'none'; // Thêm trạng thái sắp xếp cho cột createdAt
+    createdAt: 'asc' | 'desc' | 'none';
   }>({
     id: 'none',
     name: 'none',
     sellingPrice: 'none',
     star: 'none',
-    createdAt: 'none', // Khởi tạo trạng thái cho cột mới
+    createdAt: 'none',
   });
 
-  useEffect(() => {
-    const fetchProducts = async () => {
-      if (!branchId) {
-        setError('Không tìm thấy branchId trong thông tin người dùng');
-        return;
-      }
-      setLoading(true);
-      try {
-        const fetchedProducts = await productService.getAllProducts(branchId);
-        const validProducts = fetchedProducts.map((product) => ({
-          ...product,
-          sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
-          costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
-          createdAt: product.createdAt?.toDate
-            ? product.createdAt.toDate().toISOString()
-            : product.createdAt,
-          updatedAt: product.updatedAt?.toDate
-            ? product.updatedAt.toDate().toISOString()
-            : product.updatedAt,
-        }));
+  const fetchProducts = async () => {
+    if (!branchId) {
+      setError('Không tìm thấy branchId trong thông tin người dùng');
+      return;
+    }
+    setLoading(true);
+    try {
+      const fetchedProducts = await productService.getAllProducts(branchId);
+      const validProducts = fetchedProducts.map((product) => ({
+        ...product,
+        sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
+        costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
+        createdAt: product.createdAt?.toDate
+          ? product.createdAt.toDate().toISOString()
+          : product.createdAt,
+        updatedAt: product.updatedAt?.toDate
+          ? product.updatedAt.toDate().toISOString()
+          : product.updatedAt,
+      }));
 
-        setProducts(validProducts);
-        setOriginalProducts(validProducts);
-      } catch (error) {
-        setError('Lỗi khi lấy dữ liệu sản phẩm');
-      } finally {
-        setLoading(false);
-      }
-    };
+      setProducts(validProducts);
+      setOriginalProducts(validProducts);
+    } catch (error) {
+      console.error('Error fetching products:', error);
+      setError('Lỗi khi lấy dữ liệu sản phẩm');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchProducts();
   }, [branchId]);
 
@@ -102,7 +104,7 @@ export const ListOfGoods = () => {
   };
 
   const handleSort = (
-    column: 'id' | 'name' | 'sellingPrice' | 'star' | 'createdAt', // Thêm createdAt vào column
+    column: 'id' | 'name' | 'sellingPrice' | 'star' | 'createdAt',
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => {
     setSortState((prev) => ({
@@ -110,7 +112,7 @@ export const ListOfGoods = () => {
       name: column === 'name' ? mode : 'none',
       sellingPrice: column === 'sellingPrice' ? mode : 'none',
       star: column === 'star' ? mode : 'none',
-      createdAt: column === 'createdAt' ? mode : 'none', // Thêm logic cho cột createdAt
+      createdAt: column === 'createdAt' ? mode : 'none',
     }));
   };
 
@@ -225,21 +227,23 @@ export const ListOfGoods = () => {
     ]);
   };
 
-  const handleUpdateProduct = async (productId: string, updatedData: Partial<Product>) => {
+  const handleUpdateProduct = async (
+    productId: string,
+    updatedData: Partial<Product>,
+    fileUris?: string[]
+  ) => {
     if (!branchId) {
       setError('Không tìm thấy branchId trong thông tin người dùng');
       return;
     }
     try {
-      await productService.updateProduct(productId, updatedData);
-      const updatedProducts = products.map((product) =>
-        product.id === productId ? { ...product, ...updatedData } : product
-      );
-      setProducts(updatedProducts);
-      setOriginalProducts(updatedProducts);
+      await productService.updateProduct(productId, updatedData, fileUris);
+      console.log('Product updated, refetching data...');
+      await fetchProducts();
       Alert.alert('Thành công', 'Sản phẩm đã được cập nhật.');
     } catch (error) {
-      Alert.alert('Lỗi', 'Không thể cập nhật sản phẩm. Vui lòng thử lại.');
+      console.error('Error updating product:', error);
+      Alert.alert('Lỗi', 'Không thể cập nhật sản phẩm: ' + (error as Error).message);
     }
   };
 
@@ -267,7 +271,6 @@ export const ListOfGoods = () => {
     else if (sortState.sellingPrice === 'asc')
       updatedProducts.sort((a, b) => a.sellingPrice - b.sellingPrice);
     if (sortState.createdAt === 'asc')
-      // Thêm logic sắp xếp cho createdAt
       updatedProducts.sort(
         (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
       );
@@ -293,7 +296,12 @@ export const ListOfGoods = () => {
     <ProductDetail
       row={row}
       onDelete={() => handleDeleteProduct(row.id || '')}
-      onUpdate={(updatedData: Partial<Product>) => handleUpdateProduct(row.id || '', updatedData)}
+      onUpdate={(
+        updatedData: Partial<Product>,
+        productId: string,
+        branchSpecific: string,
+        fileUris?: string[]
+      ) => handleUpdateProduct(row.id || '', updatedData, fileUris)}
     />
   );
 
