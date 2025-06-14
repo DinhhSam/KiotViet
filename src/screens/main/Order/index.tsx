@@ -87,7 +87,6 @@ export const Order = () => {
         snapshot.forEach((doc) => {
           if (doc.exists) {
             const receipt = doc.data();
-            // Không lọc bỏ CANCELLED, chỉ lọc RETURNED nếu không cần hiển thị
             if (receipt.status !== 'RETURNED') {
               products.push({
                 ...receipt,
@@ -177,7 +176,6 @@ export const Order = () => {
         }
 
         if (filters.status) {
-          // Bao gồm CANCELLED trong danh sách trạng thái
           serverFilters.status = [filters.status];
         }
 

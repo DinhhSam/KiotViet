@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { TouchableOpacity, ScrollView, TextInput, Image, Alert } from 'react-native';
+import {
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  Image,
+  Alert,
+  Modal,
+  ActivityIndicator,
+  Dimensions,
+} from 'react-native';
 import { Block, Text } from '@components';
 import { Product } from 'firebase/types';
 import { Timestamp } from 'firebase/firestore';
@@ -47,7 +56,6 @@ const InfoRow = ({ label, value }: InfoRowProps) => {
               source={{ uri: url }}
               style={{ width: 100, height: 100, margin: 5 }}
               resizeMode="contain"
-              onError={(e) => console.log(`Error loading image ${url}:`, e.nativeEvent.error)}
             />
           ))}
         </Block>
@@ -84,16 +92,13 @@ const formatDate = (date?: Timestamp | Date | string | number) => {
     } else if (typeof date === 'string' || typeof date === 'number') {
       dateObj = new Date(date);
     } else {
-      console.warn('Định dạng ngày không hỗ trợ:', date);
       return '--';
     }
     if (isNaN(dateObj.getTime())) {
-      console.warn('Ngày không hợp lệ sau chuyển đổi:', dateObj);
       return '--';
     }
     return dateObj.toLocaleString('vi-VN');
   } catch (error) {
-    console.error('Lỗi định dạng ngày:', error, 'Giá trị:', date);
     return '--';
   }
 };
@@ -111,6 +116,7 @@ interface ProductDetailProps {
 
 const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [isProcessing, setIsProcessing] = useState<string | null>(null); // Theo dõi hành động: 'update', 'delete', hoặc null
   const [name, setName] = useState(row.name || '');
   const [type, setType] = useState(row.type || '');
   const [categoryName, setCategoryName] = useState(row.category?.name || '');
@@ -138,15 +144,6 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
   const [isDirectSales, setIsDirectSales] = useState(row.isDirectSales ? 'Có' : 'Không');
   const [isActive, setIsActive] = useState(row.isActive ? 'Hoạt động' : 'Không hoạt động');
 
-  useEffect(() => {
-    const user = auth().currentUser;
-    if (!user) {
-      console.log('No user logged in.');
-    } else {
-      console.log('User logged in:', user.uid);
-    }
-  }, []);
-
   const pickImage = () => {
     launchImageLibrary(
       {
@@ -158,16 +155,10 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
       },
       (response) => {
         if (response.didCancel) {
-          console.log('User cancelled image picker');
         } else if (response.errorCode) {
-          console.log('ImagePicker Error: ', response.errorMessage);
           Alert.alert('Lỗi', `Không thể chọn ảnh: ${response.errorMessage}`);
         } else if (response.assets) {
           setSelectedImages((prev) => [...prev, ...response.assets]);
-          console.log(
-            'Images selected: ',
-            response.assets.map((asset) => asset.uri)
-          );
         }
       }
     );
@@ -182,7 +173,9 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
   };
 
   const handleSaveEdit = async () => {
-    console.log('Saving edited product:', row.id);
+    if (isProcessing) return;
+    setIsProcessing('update');
+
     const fileUris = selectedImages.map((image) => image.uri);
     const updatedData: Partial<Product> = {
       name,
@@ -224,15 +217,27 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
       await onUpdate(updatedData, row.id, row.branchSpecific || '', fileUris);
       setIsEditing(false);
       setSelectedImages([]);
-      Alert.alert('Thành công', 'Sản phẩm đã được cập nhật.');
+      Alert.alert('Thành công', `Sản phẩm ${row.id} đã được cập nhật.`);
     } catch (error) {
-      console.error('Error updating product:', error);
       Alert.alert('Lỗi', 'Không thể cập nhật sản phẩm: ' + (error as Error).message);
+    } finally {
+      setIsProcessing(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (isProcessing) return;
+    setIsProcessing('delete');
+    try {
+      await onDelete();
+    } catch (error) {
+      Alert.alert('Lỗi', 'Không thể xóa sản phẩm: ' + (error as Error).message);
+    } finally {
+      setIsProcessing(null);
     }
   };
 
   const handleCancelEdit = () => {
-    console.log('Canceling edit for product:', row.id);
     setName(row.name || '');
     setType(row.type || '');
     setCategoryName(row.category?.name || '');
@@ -289,6 +294,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               <Block className="flex-row">
                 <TouchableOpacity
                   onPress={() => setType('GOODS')}
+                  disabled={isProcessing !== null}
                   style={{ flexDirection: 'row', alignItems: 'center', marginRight: 20 }}>
                   <Ionicons
                     name={type === 'GOODS' ? 'radio-button-on' : 'radio-button-off'}
@@ -299,6 +305,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setType('SERVICE')}
+                  disabled={isProcessing !== null}
                   style={{ flexDirection: 'row', alignItems: 'center', marginRight: 20 }}>
                   <Ionicons
                     name={type === 'SERVICE' ? 'radio-button-on' : 'radio-button-off'}
@@ -309,6 +316,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setType('COMBO')}
+                  disabled={isProcessing !== null}
                   style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Ionicons
                     name={type === 'COMBO' ? 'radio-button-on' : 'radio-button-off'}
@@ -453,7 +461,10 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               </Text>
               <TouchableOpacity
                 onPress={pickImage}
-                className="mb-2 rounded-lg border border-gray-300 bg-gray-100 px-4 py-2">
+                disabled={isProcessing !== null}
+                className={`mb-2 rounded-lg border border-gray-300 bg-gray-100 px-4 py-2 ${
+                  isProcessing ? 'opacity-50' : ''
+                }`}>
                 <Text>Chọn ảnh từ thư viện</Text>
               </TouchableOpacity>
               {imgs.length > 0 && (
@@ -467,6 +478,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
                       />
                       <TouchableOpacity
                         onPress={() => removeExistingImage(index)}
+                        disabled={isProcessing !== null}
                         className="absolute right-0 top-0 rounded-full bg-red-500 p-1">
                         <Ionicons name="close" size={16} color="white" />
                       </TouchableOpacity>
@@ -485,6 +497,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
                       />
                       <TouchableOpacity
                         onPress={() => removeImage(index)}
+                        disabled={isProcessing !== null}
                         className="absolute right-0 top-0 rounded-full bg-red-500 p-1">
                         <Ionicons name="close" size={16} color="white" />
                       </TouchableOpacity>
@@ -545,6 +558,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               <Block className="flex-row">
                 <TouchableOpacity
                   onPress={() => setIsDirectSales('Có')}
+                  disabled={isProcessing !== null}
                   style={{ flexDirection: 'row', alignItems: 'center', marginRight: 20 }}>
                   <Ionicons
                     name={isDirectSales === 'Có' ? 'radio-button-on' : 'radio-button-off'}
@@ -555,6 +569,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setIsDirectSales('Không')}
+                  disabled={isProcessing !== null}
                   style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Ionicons
                     name={isDirectSales === 'Không' ? 'radio-button-on' : 'radio-button-off'}
@@ -572,6 +587,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               <Block className="flex-row">
                 <TouchableOpacity
                   onPress={() => setIsActive('Hoạt động')}
+                  disabled={isProcessing !== null}
                   style={{ flexDirection: 'row', alignItems: 'center', marginRight: 20 }}>
                   <Ionicons
                     name={isActive === 'Hoạt động' ? 'radio-button-on' : 'radio-button-off'}
@@ -582,6 +598,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setIsActive('Không hoạt động')}
+                  disabled={isProcessing !== null}
                   style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Ionicons
                     name={isActive === 'Không hoạt động' ? 'radio-button-on' : 'radio-button-off'}
@@ -595,14 +612,20 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
             <Block className="mt-4 flex-row justify-between">
               <TouchableOpacity
                 onPress={handleSaveEdit}
-                className="mr-2 flex-1 rounded-lg bg-blue-500 py-2">
+                disabled={isProcessing !== null}
+                className={`mr-2 flex-1 rounded-lg py-2 ${
+                  isProcessing ? 'bg-gray-400' : 'bg-blue-500'
+                }`}>
                 <Text type="bold14" className="text-center text-white">
                   Lưu
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleCancelEdit}
-                className="ml-2 flex-1 rounded-lg bg-red-500 py-2">
+                disabled={isProcessing !== null}
+                className={`ml-2 flex-1 rounded-lg py-2 ${
+                  isProcessing ? 'bg-gray-400' : 'bg-red-500'
+                }`}>
                 <Text type="bold14" className="text-center text-white">
                   Hủy
                 </Text>
@@ -641,14 +664,20 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
             <Block className="mt-4 flex-row justify-between">
               <TouchableOpacity
                 onPress={() => setIsEditing(true)}
-                className="mr-2 flex-1 rounded-lg bg-green-500 py-2">
+                disabled={isProcessing !== null}
+                className={`mr-2 flex-1 rounded-lg py-2 ${
+                  isProcessing ? 'bg-gray-400' : 'bg-green-500'
+                }`}>
                 <Text type="bold14" className="text-center text-white">
                   Sửa
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={onDelete}
-                className="ml-2 flex-1 rounded-lg bg-red-500 py-2">
+                onPress={handleDelete}
+                disabled={isProcessing !== null}
+                className={`ml-2 flex-1 rounded-lg py-2 ${
+                  isProcessing ? 'bg-gray-400' : 'bg-red-500'
+                }`}>
                 <Text type="bold14" className="text-center text-white">
                   Xóa
                 </Text>
@@ -657,8 +686,28 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
           </>
         )}
       </Block>
+      {/* Full-screen loading overlay */}
+      <Modal visible={isProcessing !== null} transparent={true} animationType="fade">
+        <Block style={styles.fullScreenOverlay}>
+          <ActivityIndicator size="large" color="#ffffff" />
+          <Text type="medium14" className="mt-4 text-lg text-white">
+            Đang xử lý...
+          </Text>
+        </Block>
+      </Modal>
     </ScrollView>
   );
+};
+
+const styles = {
+  fullScreenOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: Dimensions.get('window').width,
+    height: Dimensions.get('window').height,
+  },
 };
 
 export default ProductDetail;

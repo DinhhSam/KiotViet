@@ -84,7 +84,6 @@ export const ListOfGoods = () => {
       setProducts(validProducts);
       setOriginalProducts(validProducts);
     } catch (error) {
-      console.error('Error fetching products:', error);
       setError('Lỗi khi lấy dữ liệu sản phẩm');
     } finally {
       setLoading(false);
@@ -238,11 +237,9 @@ export const ListOfGoods = () => {
     }
     try {
       await productService.updateProduct(productId, updatedData, fileUris);
-      console.log('Product updated, refetching data...');
+
       await fetchProducts();
-      Alert.alert('Thành công', 'Sản phẩm đã được cập nhật.');
     } catch (error) {
-      console.error('Error updating product:', error);
       Alert.alert('Lỗi', 'Không thể cập nhật sản phẩm: ' + (error as Error).message);
     }
   };

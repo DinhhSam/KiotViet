@@ -1,9 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Block, Text } from '@components';
-import { TouchableOpacity, Alert, ScrollView, View, StyleSheet, Modal } from 'react-native';
+import {
+  TouchableOpacity,
+  Alert,
+  ScrollView,
+  View,
+  StyleSheet,
+  Modal,
+  ActivityIndicator,
+  Dimensions,
+} from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
 import ReceiptService from 'firebase/service/receiptService';
 import { DiscountType, ReceiptStatus } from 'firebase/types/receipt';
 import firestore from '@react-native-firebase/firestore';
@@ -58,7 +66,6 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
         timeStyle: 'short',
       });
     } catch (error) {
-      console.error('Error formatting date:', error);
       return '--';
     }
   };
@@ -124,6 +131,7 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
 const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
   const [isEditModalVisible, setEditModalVisible] = useState(false);
   const [productsModalVisible, setProductsModalVisible] = useState(false);
+  const [isProcessing, setIsProcessing] = useState<string | null>(null); // Theo dõi hành động: 'return', 'cancel', 'update', hoặc null
   const [selectedProducts, setSelectedProducts] = useState<Product[]>(() => {
     return row.items.map((item: any) => ({
       id: item.productId || '',
@@ -159,12 +167,10 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
   useEffect(() => {
     if (isEditModalVisible) {
       fetchProducts();
-      // Sao chép selectedProducts vào tempSelectedProducts khi mở modal
       setTempSelectedProducts([...selectedProducts]);
     }
   }, [isEditModalVisible, selectedProducts]);
 
-  // Tính tổng tiền khi tempSelectedProducts thay đổi
   useEffect(() => {
     const calculateTotal = () => {
       return tempSelectedProducts.reduce((sum, product) => {
@@ -196,8 +202,9 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
   };
 
   const confirmUpdate = async () => {
+    if (isProcessing) return;
+    setIsProcessing('update');
     try {
-      console.log('Temp selected products before update:', tempSelectedProducts);
       const newItems = tempSelectedProducts.map((product) => {
         const item: Partial<ReceiptItem> = {
           productId: product.id,
@@ -210,7 +217,6 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
         return item as ReceiptItem;
       });
 
-      // Tính tổng tiền mới
       const newTotal = tempSelectedProducts.reduce((sum, product) => {
         const productTotal = (product.quantity || 1) * product.price;
         const discountValue =
@@ -265,23 +271,19 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
         });
       });
 
-      // Cập nhật selectedProducts với tempSelectedProducts sau khi Firestore thành công
       setSelectedProducts([...tempSelectedProducts]);
       Alert.alert('Thành công', `Cập nhật đơn hàng ${row.id} thành công`);
       setEditModalVisible(false);
-      if (fetchOrders) {
-        fetchOrders();
-      }
+      if (fetchOrders) fetchOrders();
     } catch (error) {
-      console.error('Update error:', error);
       Alert.alert('Lỗi', `Cập nhật đơn hàng ${row.id} thất bại: ${(error as Error).message}`);
+    } finally {
+      setIsProcessing(null);
     }
   };
 
   const handleCancelModal = () => {
-    // Đóng modal mà không lưu thay đổi
     setEditModalVisible(false);
-    // Không cần reset tempSelectedProducts vì nó sẽ được set lại khi mở modal lần sau
   };
 
   const confirmReturn = () => {
@@ -305,7 +307,9 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
       Alert.alert('Thông báo', 'Đơn hàng đã hủy, không thể trả hàng.');
       return;
     }
+    if (isProcessing) return;
 
+    setIsProcessing('return');
     try {
       await ReceiptService.returnReceipt({
         receiptId: row.id,
@@ -316,11 +320,11 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
         updatedBy: row.staffId || 'unknown',
       });
       Alert.alert('Thành công', `Trả hàng cho đơn hàng ${row.id} thành công`);
-      if (fetchOrders) {
-        fetchOrders();
-      }
+      if (fetchOrders) fetchOrders();
     } catch (error) {
       Alert.alert('Lỗi', `Trả hàng cho đơn hàng ${row.id} thất bại: ${(error as Error).message}`);
+    } finally {
+      setIsProcessing(null);
     }
   };
 
@@ -345,7 +349,9 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
       Alert.alert('Thông báo', 'Hóa đơn đã trả, không thể hủy.');
       return;
     }
+    if (isProcessing) return;
 
+    setIsProcessing('cancel');
     try {
       await ReceiptService.updateReceipt({
         id: row.id,
@@ -366,11 +372,11 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
         })
       );
       Alert.alert('Thành công', `Hủy bỏ đơn hàng ${row.id} thành công`);
-      if (fetchOrders) {
-        fetchOrders();
-      }
+      if (fetchOrders) fetchOrders();
     } catch (error) {
       Alert.alert('Lỗi', `Hủy bỏ đơn hàng ${row.id} thất bại: ${(error as Error).message}`);
+    } finally {
+      setIsProcessing(null);
     }
   };
 
@@ -648,7 +654,10 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
       <Block className="flex-row justify-around">
         <TouchableOpacity
           onPress={handleUpdate}
-          className="h-12 w-1/3 flex-row items-center justify-center rounded bg-blue-500">
+          disabled={isProcessing !== null}
+          className={`h-12 w-1/3 flex-row items-center justify-center rounded ${
+            isProcessing ? 'bg-gray-400' : 'bg-blue-500'
+          }`}>
           <AntDesign name="edit" size={20} color="white" style={{ marginRight: 8 }} />
           <Text type="medium14" className="text-sm text-white">
             Cập nhật
@@ -656,7 +665,10 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
         </TouchableOpacity>
         <TouchableOpacity
           onPress={confirmReturn}
-          className="h-12 w-1/3 flex-row items-center justify-center rounded bg-yellow-500">
+          disabled={isProcessing !== null}
+          className={`h-12 w-1/3 flex-row items-center justify-center rounded ${
+            isProcessing ? 'bg-gray-400' : 'bg-yellow-500'
+          }`}>
           <AntDesign name="retweet" size={20} color="white" style={{ marginRight: 8 }} />
           <Text type="medium14" className="text-sm text-white">
             Trả hàng
@@ -664,7 +676,10 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
         </TouchableOpacity>
         <TouchableOpacity
           onPress={confirmCancel}
-          className="h-12 w-1/3 flex-row items-center justify-center rounded bg-red-500">
+          disabled={isProcessing !== null}
+          className={`h-12 w-1/3 flex-row items-center justify-center rounded ${
+            isProcessing ? 'bg-gray-400' : 'bg-red-500'
+          }`}>
           <MaterialIcons name="cancel" size={20} color="white" style={{ marginRight: 8 }} />
           <Text type="medium14" className="text-sm text-white">
             Hủy
@@ -683,7 +698,8 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
           </Text>
           <TouchableOpacity
             onPress={() => setProductsModalVisible(true)}
-            className="mb-4 rounded-lg bg-blue-500 px-4 py-2">
+            disabled={isProcessing !== null}
+            className={`mb-4 rounded-lg px-4 py-2 ${isProcessing ? 'bg-gray-400' : 'bg-blue-500'}`}>
             <Text type="bold14" className="text-center text-white">
               Thêm sản phẩm
             </Text>
@@ -711,19 +727,35 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
           <Block className="mt-4 flex-row justify-end">
             <TouchableOpacity
               onPress={handleCancelModal}
-              className="mr-4 h-10 w-48 items-center justify-center rounded bg-gray-200">
+              disabled={isProcessing !== null}
+              className={`mr-4 h-10 w-48 items-center justify-center rounded ${
+                isProcessing ? 'bg-gray-200' : 'bg-gray-300'
+              }`}>
               <Text type="medium14" className="text-gray-800">
                 Hủy
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={confirmUpdate}
-              className="h-10 w-48 items-center justify-center rounded bg-blue-500">
+              disabled={isProcessing !== null}
+              className={`h-10 w-48 items-center justify-center rounded ${
+                isProcessing ? 'bg-gray-400' : 'bg-blue-500'
+              }`}>
               <Text type="medium14" className="text-white">
                 Thanh toán
               </Text>
             </TouchableOpacity>
           </Block>
+        </View>
+      </Modal>
+
+      {/* Full-screen loading overlay */}
+      <Modal visible={isProcessing !== null} transparent={true} animationType="fade">
+        <View style={styles.fullScreenOverlay}>
+          <ActivityIndicator size="large" color="#ffffff" />
+          <Text type="medium14" className="mt-4 text-lg text-white">
+            Đang xử lý...
+          </Text>
         </View>
       </Modal>
     </Block>
@@ -735,8 +767,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     padding: 16,
     borderRadius: 8,
-    maxHeight: '80%',
-    margin: 20,
+    flex: 1,
+  },
+  fullScreenOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: Dimensions.get('window').width,
+    height: Dimensions.get('window').height,
   },
 });
 
