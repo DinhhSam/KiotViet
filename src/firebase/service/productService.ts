@@ -322,8 +322,30 @@ class ProductService {
     }
   }
 
-  async updateProduct(productId: string, productData: Partial<Product>): Promise<void> {
+  async updateProduct(
+    productId: string,
+    productData: Partial<Product>,
+    fileUris?: string[]
+  ): Promise<void> {
     try {
+      if (!productData.branchSpecific) {
+        throw new Error('Chi nhánh sản phẩm không hợp lệ');
+      }
+
+      let updatedImgs = productData.imgs || [];
+      if (fileUris && fileUris.length > 0) {
+        try {
+          const uploadedUrls = await uploadMultipleFilesToCloudinary(fileUris);
+          if (!uploadedUrls.length) {
+            throw new Error('Không thể upload ảnh sản phẩm');
+          }
+          updatedImgs = [...updatedImgs, ...uploadedUrls];
+        } catch (error) {
+          console.error('Lỗi khi upload ảnh:', error);
+          throw new Error('Không thể upload ảnh sản phẩm');
+        }
+      }
+
       await firestore()
         .collection(COLLECTIONS.PRODUCTS)
         .doc(productData.branchSpecific)
@@ -331,6 +353,7 @@ class ProductService {
         .doc(productId)
         .update({
           ...productData,
+          imgs: updatedImgs,
           updatedAt: firestore.FieldValue.serverTimestamp(),
         });
     } catch (error) {

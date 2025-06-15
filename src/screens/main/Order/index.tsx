@@ -332,8 +332,12 @@ export const Order = () => {
       });
     }
 
+    if (filters.status) {
+      updatedOrders = updatedOrders.filter((order) => order.status === filters.status);
+    }
+
     return updatedOrders;
-  }, [orders, filters.searchQuery]);
+  }, [orders, filters.searchQuery, filters.status]);
 
   const sortedOrders = useMemo(() => {
     let updatedOrders = [...filteredOrders].filter(
@@ -474,7 +478,7 @@ export const Order = () => {
   });
 
   const renderRowDetail = (row: any) => {
-    return <ProductDetail row={row} />;
+    return <ProductDetail row={row} fetchOrders={fetchOrders} />;
   };
 
   if (loading) {

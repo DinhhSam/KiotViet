@@ -1,12 +1,20 @@
-import React, { useState } from 'react';
-import { TouchableOpacity, ScrollView, TextInput } from 'react-native';
-import AntDesign from '@expo/vector-icons/AntDesign';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
-import { Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  Image,
+  Alert,
+  Modal,
+  ActivityIndicator,
+  Dimensions,
+} from 'react-native';
 import { Block, Text } from '@components';
 import { Product } from 'firebase/types';
 import { Timestamp } from 'firebase/firestore';
+import { Ionicons } from '@expo/vector-icons';
+import { launchImageLibrary } from 'react-native-image-picker';
+import auth from '@react-native-firebase/auth';
 
 interface InfoRowProps {
   label: string;
@@ -32,6 +40,28 @@ const InfoRow = ({ label, value }: InfoRowProps) => {
     if (typeof val === 'string' && val === '') return '--';
     return val.toString();
   };
+
+  if (Array.isArray(value) && value.length > 0 && value.every((url) => typeof url === 'string')) {
+    return (
+      <Block className="mb-2 w-full flex-row">
+        <Block className="w-1/3">
+          <Text type="bold14" className="text-gray-600">
+            {label}
+          </Text>
+        </Block>
+        <Block className="w-2/3 flex-row flex-wrap pl-2">
+          {value.map((url, index) => (
+            <Image
+              key={index}
+              source={{ uri: url }}
+              style={{ width: 100, height: 100, margin: 5 }}
+              resizeMode="contain"
+            />
+          ))}
+        </Block>
+      </Block>
+    );
+  }
 
   return (
     <Block className="mb-2 w-full flex-row">
@@ -62,17 +92,13 @@ const formatDate = (date?: Timestamp | Date | string | number) => {
     } else if (typeof date === 'string' || typeof date === 'number') {
       dateObj = new Date(date);
     } else {
-      console.warn('Định dạng ngày không hỗ trợ:', date);
       return '--';
     }
     if (isNaN(dateObj.getTime())) {
-      console.warn('Ngày không hợp lệ sau chuyển đổi:', dateObj);
       return '--';
     }
-    const formattedDate = dateObj.toLocaleString('vi-VN');
-    return formattedDate;
+    return dateObj.toLocaleString('vi-VN');
   } catch (error) {
-    console.error('Lỗi định dạng ngày:', error, 'Giá trị:', date);
     return '--';
   }
 };
@@ -80,11 +106,17 @@ const formatDate = (date?: Timestamp | Date | string | number) => {
 interface ProductDetailProps {
   row: Product;
   onDelete: () => void;
-  onUpdate: (updatedData: Partial<Product>, productId: string, branchSpecific: string) => void;
+  onUpdate: (
+    updatedData: Partial<Product>,
+    productId: string,
+    branchSpecific: string,
+    fileUris?: string[]
+  ) => void;
 }
 
 const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [isProcessing, setIsProcessing] = useState<string | null>(null); // Theo dõi hành động: 'update', 'delete', hoặc null
   const [name, setName] = useState(row.name || '');
   const [type, setType] = useState(row.type || '');
   const [categoryName, setCategoryName] = useState(row.category?.name || '');
@@ -100,7 +132,8 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
   const [customerOrders, setCustomerOrders] = useState(row.customerOrders?.toString() || '');
   const [expectedOutOfStock, setExpectedOutOfStock] = useState(row.expectedOutOfStock || '');
   const [unit, setUnit] = useState(row.unit || '');
-  const [imgs, setImgs] = useState(row.imgs?.join(', ') || '');
+  const [imgs, setImgs] = useState<string[]>(row.imgs || []);
+  const [selectedImages, setSelectedImages] = useState<any[]>([]);
   const [weight, setWeight] = useState(row.weight?.toString() || '');
   const [description, setDescription] = useState(row.notes?.description || '');
   const [invoiceNote, setInvoiceNote] = useState(row.notes?.invoiceNote || '');
@@ -111,16 +144,39 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
   const [isDirectSales, setIsDirectSales] = useState(row.isDirectSales ? 'Có' : 'Không');
   const [isActive, setIsActive] = useState(row.isActive ? 'Hoạt động' : 'Không hoạt động');
 
-  const handleUpdate = () => Alert.alert('Cập nhật', `Cập nhật sản phẩm ${row.id}`);
-  const handleSave = () => Alert.alert('Lưu', `Lưu sản phẩm ${row.id}`);
-  const handleReturn = () => Alert.alert('Trả hàng', `Trả hàng sản phẩm ${row.id}`);
-  const handlePrint = () => Alert.alert('In', `In sản phẩm ${row.id}`);
-  const handleCopy = () => Alert.alert('Sao chép', `Sao chép sản phẩm ${row.id}`);
-  const handleCancel = () => Alert.alert('Hủy bỏ', `Hủy bỏ sản phẩm ${row.id}`);
+  const pickImage = () => {
+    launchImageLibrary(
+      {
+        mediaType: 'photo',
+        maxWidth: 1000,
+        maxHeight: 1000,
+        quality: 0.8,
+        selectionLimit: 5,
+      },
+      (response) => {
+        if (response.didCancel) {
+        } else if (response.errorCode) {
+          Alert.alert('Lỗi', `Không thể chọn ảnh: ${response.errorMessage}`);
+        } else if (response.assets) {
+          setSelectedImages((prev) => [...prev, ...response.assets]);
+        }
+      }
+    );
+  };
 
-  const handleEdit = () => setIsEditing(true);
+  const removeImage = (index: number) => {
+    setSelectedImages((prev) => prev.filter((_, i) => i !== index));
+  };
 
-  const handleSaveEdit = () => {
+  const removeExistingImage = (index: number) => {
+    setImgs((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSaveEdit = async () => {
+    if (isProcessing) return;
+    setIsProcessing('update');
+
+    const fileUris = selectedImages.map((image) => image.uri);
     const updatedData: Partial<Product> = {
       name,
       type,
@@ -143,12 +199,9 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
       customerOrders: parseFloat(customerOrders) || 0,
       expectedOutOfStock: expectedOutOfStock || '--',
       unit,
-      imgs: imgs ? imgs.split(',').map((url) => url.trim()) : [],
+      imgs,
       weight: parseFloat(weight) || 0,
-      notes: {
-        description,
-        invoiceNote,
-      },
+      notes: { description, invoiceNote },
       itemDetails: itemDetails
         ? itemDetails.split(',').map((item) => {
             const [id, quantity] = item.split('(Số lượng:').map((s) => s.trim());
@@ -159,8 +212,29 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
       isDirectSales: isDirectSales === 'Có',
       isActive: isActive === 'Hoạt động',
     };
-    onUpdate(updatedData, row.id, row.branchSpecific || '');
-    setIsEditing(false);
+
+    try {
+      await onUpdate(updatedData, row.id, row.branchSpecific || '', fileUris);
+      setIsEditing(false);
+      setSelectedImages([]);
+      Alert.alert('Thành công', `Sản phẩm ${row.id} đã được cập nhật.`);
+    } catch (error) {
+      Alert.alert('Lỗi', 'Không thể cập nhật sản phẩm: ' + (error as Error).message);
+    } finally {
+      setIsProcessing(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (isProcessing) return;
+    setIsProcessing('delete');
+    try {
+      await onDelete();
+    } catch (error) {
+      Alert.alert('Lỗi', 'Không thể xóa sản phẩm: ' + (error as Error).message);
+    } finally {
+      setIsProcessing(null);
+    }
   };
 
   const handleCancelEdit = () => {
@@ -179,7 +253,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
     setCustomerOrders(row.customerOrders?.toString() || '');
     setExpectedOutOfStock(row.expectedOutOfStock || '');
     setUnit(row.unit || '');
-    setImgs(row.imgs?.join(', ') || '');
+    setImgs(row.imgs || []);
     setWeight(row.weight?.toString() || '');
     setDescription(row.notes?.description || '');
     setInvoiceNote(row.notes?.invoiceNote || '');
@@ -191,11 +265,12 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
     setIsDirectSales(row.isDirectSales ? 'Có' : 'Không');
     setIsActive(row.isActive ? 'Hoạt động' : 'Không hoạt động');
     setIsEditing(false);
+    setSelectedImages([]);
   };
 
   return (
     <ScrollView className="bg-white">
-      <Block>
+      <Block className="p-4">
         <Text type="bold16" className="mb-4">
           Chi tiết sản phẩm
         </Text>
@@ -216,12 +291,41 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               <Text type="regular14" className="mb-1 text-gray-600">
                 Loại sản phẩm
               </Text>
-              <TextInput
-                value={type}
-                onChangeText={setType}
-                placeholder="Nhập loại sản phẩm (GOODS, SERVICE, COMBO)"
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
-              />
+              <Block className="flex-row">
+                <TouchableOpacity
+                  onPress={() => setType('GOODS')}
+                  disabled={isProcessing !== null}
+                  style={{ flexDirection: 'row', alignItems: 'center', marginRight: 20 }}>
+                  <Ionicons
+                    name={type === 'GOODS' ? 'radio-button-on' : 'radio-button-off'}
+                    size={20}
+                    color={type === 'GOODS' ? '#007AFF' : '#000'}
+                  />
+                  <Text className="ml-2">Hàng hóa</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setType('SERVICE')}
+                  disabled={isProcessing !== null}
+                  style={{ flexDirection: 'row', alignItems: 'center', marginRight: 20 }}>
+                  <Ionicons
+                    name={type === 'SERVICE' ? 'radio-button-on' : 'radio-button-off'}
+                    size={20}
+                    color={type === 'SERVICE' ? '#007AFF' : '#000'}
+                  />
+                  <Text className="ml-2">Dịch vụ</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setType('COMBO')}
+                  disabled={isProcessing !== null}
+                  style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons
+                    name={type === 'COMBO' ? 'radio-button-on' : 'radio-button-off'}
+                    size={20}
+                    color={type === 'COMBO' ? '#007AFF' : '#000'}
+                  />
+                  <Text className="ml-2">Combo</Text>
+                </TouchableOpacity>
+              </Block>
             </Block>
             <Block className="mb-3">
               <Text type="regular14" className="mb-1 text-gray-600">
@@ -287,7 +391,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               <TextInput
                 value={commissionValue}
                 onChangeText={setCommissionValue}
-                placeholder="Nhập giá trị hoa hồng (số)"
+                placeholder="Nhập giá trị hoa hồng"
                 keyboardType="numeric"
                 className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
               />
@@ -353,36 +457,54 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
             </Block>
             <Block className="mb-3">
               <Text type="regular14" className="mb-1 text-gray-600">
-                Dự kiến hết hàng
+                Hình ảnh
               </Text>
-              <TextInput
-                value={expectedOutOfStock}
-                onChangeText={setExpectedOutOfStock}
-                placeholder="Nhập dự kiến hết hàng"
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
-              />
-            </Block>
-            <Block className="mb-3">
-              <Text type="regular14" className="mb-1 text-gray-600">
-                ĐVT
-              </Text>
-              <TextInput
-                value={unit}
-                onChangeText={setUnit}
-                placeholder="Nhập đơn vị tính"
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
-              />
-            </Block>
-            <Block className="mb-3">
-              <Text type="regular14" className="mb-1 text-gray-600">
-                Hình ảnh (url1, url2, ...)
-              </Text>
-              <TextInput
-                value={imgs}
-                onChangeText={setImgs}
-                placeholder="Nhập danh sách URL hình ảnh, cách nhau bằng dấu phẩy"
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
-              />
+              <TouchableOpacity
+                onPress={pickImage}
+                disabled={isProcessing !== null}
+                className={`mb-2 rounded-lg border border-gray-300 bg-gray-100 px-4 py-2 ${
+                  isProcessing ? 'opacity-50' : ''
+                }`}>
+                <Text>Chọn ảnh từ thư viện</Text>
+              </TouchableOpacity>
+              {imgs.length > 0 && (
+                <Block className="mb-2 flex-row flex-wrap">
+                  {imgs.map((url, index) => (
+                    <Block key={index} className="relative m-1">
+                      <Image
+                        source={{ uri: url }}
+                        style={{ width: 100, height: 100 }}
+                        resizeMode="contain"
+                      />
+                      <TouchableOpacity
+                        onPress={() => removeExistingImage(index)}
+                        disabled={isProcessing !== null}
+                        className="absolute right-0 top-0 rounded-full bg-red-500 p-1">
+                        <Ionicons name="close" size={16} color="white" />
+                      </TouchableOpacity>
+                    </Block>
+                  ))}
+                </Block>
+              )}
+              {selectedImages.length > 0 && (
+                <Block className="flex-row flex-wrap">
+                  {selectedImages.map((image, index) => (
+                    <Block key={index} className="relative m-1">
+                      <Image
+                        source={{ uri: image.uri }}
+                        style={{ width: 100, height: 100 }}
+                        resizeMode="contain"
+                      />
+                      <TouchableOpacity
+                        onPress={() => removeImage(index)}
+                        disabled={isProcessing !== null}
+                        className="absolute right-0 top-0 rounded-full bg-red-500 p-1">
+                        <Ionicons name="close" size={16} color="white" />
+                      </TouchableOpacity>
+                    </Block>
+                  ))}
+                </Block>
+              )}
             </Block>
             <Block className="mb-3">
               <Text type="regular14" className="mb-1 text-gray-600">
@@ -420,17 +542,6 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
             </Block>
             <Block className="mb-3">
               <Text type="regular14" className="mb-1 text-gray-600">
-                Hàng thành phần
-              </Text>
-              <TextInput
-                value={itemDetails}
-                onChangeText={setItemDetails}
-                placeholder="Nhập danh sách thành phần (id (Số lượng: x), ...)"
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
-              />
-            </Block>
-            <Block className="mb-3">
-              <Text type="regular14" className="mb-1 text-gray-600">
                 Chi nhánh
               </Text>
               <TextInput
@@ -444,23 +555,81 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
               <Text type="regular14" className="mb-1 text-gray-600">
                 Bán trực tiếp
               </Text>
-              <TextInput
-                value={isDirectSales}
-                onChangeText={setIsDirectSales}
-                placeholder="Nhập Có/Không"
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
-              />
+              <Block className="flex-row">
+                <TouchableOpacity
+                  onPress={() => setIsDirectSales('Có')}
+                  disabled={isProcessing !== null}
+                  style={{ flexDirection: 'row', alignItems: 'center', marginRight: 20 }}>
+                  <Ionicons
+                    name={isDirectSales === 'Có' ? 'radio-button-on' : 'radio-button-off'}
+                    size={20}
+                    color={isDirectSales === 'Có' ? '#007AFF' : '#000'}
+                  />
+                  <Text className="ml-2">Có</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setIsDirectSales('Không')}
+                  disabled={isProcessing !== null}
+                  style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons
+                    name={isDirectSales === 'Không' ? 'radio-button-on' : 'radio-button-off'}
+                    size={20}
+                    color={isDirectSales === 'Không' ? '#007AFF' : '#000'}
+                  />
+                  <Text className="ml-2">Không</Text>
+                </TouchableOpacity>
+              </Block>
             </Block>
             <Block className="mb-3">
               <Text type="regular14" className="mb-1 text-gray-600">
                 Trạng thái
               </Text>
-              <TextInput
-                value={isActive}
-                onChangeText={setIsActive}
-                placeholder="Nhập Hoạt động/Không hoạt động"
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
-              />
+              <Block className="flex-row">
+                <TouchableOpacity
+                  onPress={() => setIsActive('Hoạt động')}
+                  disabled={isProcessing !== null}
+                  style={{ flexDirection: 'row', alignItems: 'center', marginRight: 20 }}>
+                  <Ionicons
+                    name={isActive === 'Hoạt động' ? 'radio-button-on' : 'radio-button-off'}
+                    size={20}
+                    color={isActive === 'Hoạt động' ? '#007AFF' : '#000'}
+                  />
+                  <Text className="ml-2">Hoạt động</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setIsActive('Không hoạt động')}
+                  disabled={isProcessing !== null}
+                  style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons
+                    name={isActive === 'Không hoạt động' ? 'radio-button-on' : 'radio-button-off'}
+                    size={20}
+                    color={isActive === 'Không hoạt động' ? '#007AFF' : '#000'}
+                  />
+                  <Text className="ml-2">Không hoạt động</Text>
+                </TouchableOpacity>
+              </Block>
+            </Block>
+            <Block className="mt-4 flex-row justify-between">
+              <TouchableOpacity
+                onPress={handleSaveEdit}
+                disabled={isProcessing !== null}
+                className={`mr-2 flex-1 rounded-lg py-2 ${
+                  isProcessing ? 'bg-gray-400' : 'bg-blue-500'
+                }`}>
+                <Text type="bold14" className="text-center text-white">
+                  Lưu
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleCancelEdit}
+                disabled={isProcessing !== null}
+                className={`ml-2 flex-1 rounded-lg py-2 ${
+                  isProcessing ? 'bg-gray-400' : 'bg-red-500'
+                }`}>
+                <Text type="bold14" className="text-center text-white">
+                  Hủy
+                </Text>
+              </TouchableOpacity>
             </Block>
           </>
         ) : (
@@ -483,23 +652,62 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
             />
             <InfoRow label="Tồn kho" value={row.inventory} />
             <InfoRow label="KH đặt" value={row.customerOrders} />
-            <InfoRow label="Dự kiến hết hàng" value={row.expectedOutOfStock} />
-            <InfoRow label="ĐVT" value={row.unit} />
             <InfoRow label="Hình ảnh" value={row.imgs} />
             <InfoRow label="Trọng lượng" value={row.weight} />
             <InfoRow label="Mô tả" value={row.notes?.description} />
             <InfoRow label="Ghi chú hóa đơn" value={row.notes?.invoiceNote} />
-            <InfoRow label="Hàng thành phần" value={row.itemDetails} />
             <InfoRow label="Chi nhánh" value={row.branchSpecific} />
             <InfoRow label="Bán trực tiếp" value={row.isDirectSales ? 'Có' : 'Không'} />
             <InfoRow label="Trạng thái" value={row.isActive ? 'Hoạt động' : 'Không hoạt động'} />
             <InfoRow label="Ngày tạo" value={formatDate(row.createdAt)} />
             <InfoRow label="Ngày cập nhật" value={formatDate(row.updatedAt)} />
+            <Block className="mt-4 flex-row justify-between">
+              <TouchableOpacity
+                onPress={() => setIsEditing(true)}
+                disabled={isProcessing !== null}
+                className={`mr-2 flex-1 rounded-lg py-2 ${
+                  isProcessing ? 'bg-gray-400' : 'bg-green-500'
+                }`}>
+                <Text type="bold14" className="text-center text-white">
+                  Sửa
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleDelete}
+                disabled={isProcessing !== null}
+                className={`ml-2 flex-1 rounded-lg py-2 ${
+                  isProcessing ? 'bg-gray-400' : 'bg-red-500'
+                }`}>
+                <Text type="bold14" className="text-center text-white">
+                  Xóa
+                </Text>
+              </TouchableOpacity>
+            </Block>
           </>
         )}
       </Block>
+      {/* Full-screen loading overlay */}
+      <Modal visible={isProcessing !== null} transparent={true} animationType="fade">
+        <Block style={styles.fullScreenOverlay}>
+          <ActivityIndicator size="large" color="#ffffff" />
+          <Text type="medium14" className="mt-4 text-lg text-white">
+            Đang xử lý...
+          </Text>
+        </Block>
+      </Modal>
     </ScrollView>
   );
+};
+
+const styles = {
+  fullScreenOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: Dimensions.get('window').width,
+    height: Dimensions.get('window').height,
+  },
 };
 
 export default ProductDetail;

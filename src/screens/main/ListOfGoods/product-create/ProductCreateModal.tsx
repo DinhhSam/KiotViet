@@ -7,6 +7,8 @@ import {
   View,
   Keyboard,
   Alert,
+  ActivityIndicator,
+  Dimensions,
 } from 'react-native';
 import { Block } from '@components/base/Block';
 import { Text } from '@components/base/Text';
@@ -41,6 +43,7 @@ const ProductCreateModal = ({
   const branchId = authState?.user?.branch || 'default_branch';
   const [activeTab, setActiveTab] = useState('info');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false); // Theo dõi trạng thái xử lý
   const [productData, setProductData] = useState<any>({ type: initialType });
 
   useEffect(() => {
@@ -112,12 +115,14 @@ const ProductCreateModal = ({
   };
 
   const handleSave = async () => {
+    if (isProcessing) return;
     const validationError = validateData();
     if (validationError) {
       Alert.alert('Lỗi', validationError);
       return;
     }
 
+    setIsProcessing(true);
     try {
       const payload = {
         ...productData,
@@ -140,6 +145,8 @@ const ProductCreateModal = ({
       onClose();
     } catch (error: any) {
       Alert.alert('Lỗi', error.message || 'Không thể tạo sản phẩm.');
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -157,8 +164,10 @@ const ProductCreateModal = ({
             }}>
             <Block className="mb-4 flex-row items-center justify-between">
               <Text type="semiBold16">Tạo sản phẩm mới</Text>
-              <TouchableOpacity onPress={onClose}>
-                <Text className="text-red-500" type="regular12">
+              <TouchableOpacity onPress={onClose} disabled={isProcessing}>
+                <Text
+                  className={`text-red-500 ${isProcessing ? 'opacity-50' : ''}`}
+                  type="regular12">
                   Đóng
                 </Text>
               </TouchableOpacity>
@@ -170,8 +179,9 @@ const ProductCreateModal = ({
                   key={tab.key}
                   className={`flex-1 items-center justify-center rounded-xl py-3 ${
                     activeTab === tab.key ? 'bg-green-500' : 'bg-gray-200'
-                  }`}
-                  onPress={() => setActiveTab(tab.key)}>
+                  } ${isProcessing ? 'opacity-50' : ''}`}
+                  onPress={() => setActiveTab(tab.key)}
+                  disabled={isProcessing}>
                   <Text
                     className={`${activeTab === tab.key ? 'text-white' : 'text-gray-700'} text-sm`}
                     type="regular12">
@@ -186,7 +196,10 @@ const ProductCreateModal = ({
             <Block className="mt-2">
               <TouchableOpacity
                 onPress={handleSave}
-                className="items-center justify-center rounded-xl bg-green-600 py-4">
+                disabled={isProcessing}
+                className={`items-center justify-center rounded-xl py-4 ${
+                  isProcessing ? 'bg-gray-400' : 'bg-green-600'
+                }`}>
                 <Text className="text-lg text-white" type="semiBold16">
                   Lưu
                 </Text>
@@ -195,6 +208,24 @@ const ProductCreateModal = ({
           </Block>
         </View>
       </KeyboardAvoidingView>
+
+      {/* Full-screen loading overlay */}
+      <Modal visible={isProcessing} transparent={true} animationType="fade">
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            width: Dimensions.get('window').width,
+            height: Dimensions.get('window').height,
+          }}>
+          <ActivityIndicator size="large" color="#ffffff" />
+          <Text type="medium14" className="mt-4 text-lg text-white">
+            Đang xử lý...
+          </Text>
+        </View>
+      </Modal>
     </Modal>
   );
 };
