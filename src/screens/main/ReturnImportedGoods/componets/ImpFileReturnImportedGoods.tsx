@@ -678,13 +678,6 @@ export const ImpFileReturnImportedGoods = ({ route }: { route: any }) => {
 
         <Block className="flex-row justify-between border-t border-gray-200 bg-white px-4 py-4">
           <TouchableOpacity
-            className="mr-2 flex-1 items-center rounded-xl bg-blue-600 py-3"
-            onPress={handleSaveDraft}>
-            <Text type="bold14" className="font-semibold text-white">
-              Lưu tạm
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
             className="ml-2 flex-1 items-center rounded-xl bg-green-600 py-3"
             onPress={handleComplete}>
             <Text type="bold14" className="font-semibold text-white">

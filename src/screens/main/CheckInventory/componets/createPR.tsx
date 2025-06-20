@@ -32,7 +32,6 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
     if (route) {
       requestCloseDrawer();
       requestNavigate(route, params);
-    } else {
     }
   };
 
@@ -46,7 +45,6 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
   const refreshCallback = route?.params?.refreshCallback;
 
   const columns = [
-    { key: 'id', title: 'Mã kiểm kê', render: (val) => <Text>{val || '---'}</Text> },
     { key: 'staffId', title: 'Mã nhân viên', render: (val) => <Text>{val || '---'}</Text> },
     { key: 'status', title: 'Trạng thái', render: (val) => <Text>{val || '---'}</Text> },
   ];
@@ -80,7 +78,8 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
         return;
       }
 
-      const requiredFields = ['id', 'stockBefore', 'stockAfter', 'productId'];
+      // THAY ĐỔI: Bỏ 'id' khỏi requiredFields
+      const requiredFields = ['stockBefore', 'stockAfter', 'productId'];
       const firstRow = jsonData[0];
       const missingColumns = requiredFields.filter((col) => !(col in firstRow));
 
@@ -113,7 +112,8 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
           const totalActual = stockAfter * unitCost;
 
           return {
-            id: row['id'] || '',
+            // THAY ĐỔI: Gán id mặc định là chuỗi rỗng hoặc bỏ trường id nếu không cần
+            id: '', // Hoặc có thể bỏ trường này nếu không cần trong excelData
             productId,
             stockBefore,
             stockAfter,
@@ -138,11 +138,10 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
         return;
       }
 
+      // THAY ĐỔI: Bỏ kiểm tra !row.id || row.id.trim() === ''
       let hasInvalidData = false;
       for (const row of validData) {
         if (
-          !row.id ||
-          row.id.trim() === '' ||
           !row.productId ||
           row.productId.trim() === '' ||
           isNaN(row.stockBefore) ||
@@ -156,7 +155,7 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
       if (hasInvalidData) {
         Alert.alert(
           'Lỗi',
-          'Dữ liệu trong file Excel không hợp lệ. Vui lòng kiểm tra lại các trường id, productId, stockBefore, stockAfter.'
+          'Dữ liệu trong file Excel không hợp lệ. Vui lòng kiểm tra lại các trường productId, stockBefore, stockAfter.'
         );
         return;
       }
@@ -215,6 +214,7 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
       // Clear bảng
       setExcelData([]);
       setIsFileSelected(false);
+      setNote('');
       setFileUri(null);
       // Gọi callback làm mới nếu có
       if (refreshCallback && typeof refreshCallback === 'function') {
@@ -237,11 +237,6 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
       );
     }
 
-    // const handleSave = () => console.log(`Lưu phiếu kiểm kho: ${row.id}`);
-    // const handlePrint = () => console.log(`In phiếu kiểm kho: ${row.id}`);
-    // const handleCopy = () => console.log(`Sao chép phiếu kiểm kho: ${row.id}`);
-    // const handleCancel = () => console.log(`Hủy bỏ phiếu kiểm kho: ${row.id}`);
-
     return (
       <Block className="bg-white">
         <Text type="bold12" className="mb-2 text-lg font-bold text-gray-800">
@@ -252,12 +247,13 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
           <Text type="bold12" className="mb-2 text-base font-bold text-gray-700">
             Thông tin
           </Text>
+          {/* THAY ĐỔI: Bỏ hiển thị Mã kiểm kho vì không còn cột id trong file Excel */}
           <Block className="mb-2 flex-row justify-between">
             <Text type="medium14" className="text-sm text-gray-600">
-              Mã kiểm kho:
+              Mã sản phẩm:
             </Text>
             <Text type="medium14" className="text-sm text-gray-800">
-              {row.id || 'N/A'}
+              {row.productId || 'N/A'}
             </Text>
           </Block>
           <Block className="mb-2 flex-row justify-between">
@@ -348,41 +344,6 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
             </Text>
           </Block>
         </Block>
-
-        {/* <Block className="flex-row justify-between">
-          <TouchableOpacity
-            onPress={handleSave}
-            className="flex-row items-center rounded bg-green-500 px-4 py-2">
-            <MaterialIcons name="save" size={20} color="white" style={{ marginRight: 8 }} />
-            <Text type="medium14" className="text-sm text-white">
-              Lưu
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handlePrint}
-            className="flex-row items-center rounded bg-gray-500 px-4 py-2">
-            <AntDesign name="printer" size={20} color="white" style={{ marginRight: 8 }} />
-            <Text type="medium14" className="text-sm text-white">
-              In
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handleCopy}
-            className="flex-row items-center rounded bg-green-500 px-4 py-2">
-            <Feather name="copy" size={20} color="white" style={{ marginRight: 8 }} />
-            <Text type="medium14" className="text-sm text-white">
-              Sao chép
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handleCancel}
-            className="flex-row items-center rounded bg-red-500 px-4 py-2">
-            <Feather name="trash-2" size={20} color="white" style={{ marginRight: 8 }} />
-            <Text type="medium14" className="text-sm text-white">
-              Hủy bỏ
-            </Text>
-          </TouchableOpacity>
-        </Block> */}
       </Block>
     );
   };
@@ -507,7 +468,7 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
               Mã kiểm kho
             </Text>
             <Block>
-              <TextInput placeholder="Mã phiếu tự động" />
+              <Text type="medium12">Mã phiếu tự động</Text>
               <Block className="w-200 mt-1 h-[1px] bg-gray-300" />
             </Block>
           </Block>
@@ -548,23 +509,7 @@ export const CreatePRScreen = ({ route }: { route: any }) => {
           </Block>
         </Block>
 
-        <Block className="border-t border-gray-200 bg-gray-50 px-4 py-3">
-          <Text type="bold14" className="mb-1 text-sm text-gray-500">
-            Kiểm gần đây
-          </Text>
-          <Block className="rounded-md border border-gray-200 bg-white p-3">
-            <Text type="bold14" className="text-sm italic text-gray-400">
-              Không có dữ liệu
-            </Text>
-          </Block>
-        </Block>
-
         <Block className="flex-row justify-between border-t border-gray-200 bg-white px-4 py-4">
-          <TouchableOpacity className="mr-2 flex-1 items-center rounded-xl bg-blue-600 py-3">
-            <Text type="bold14" className="font-semibold text-white">
-              Lưu tạm
-            </Text>
-          </TouchableOpacity>
           <TouchableOpacity
             className="ml-2 flex-1 items-center rounded-xl bg-green-600 py-3"
             onPress={handleComplete}>
