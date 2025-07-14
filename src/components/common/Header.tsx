@@ -1,19 +1,25 @@
 import React from 'react';
-import { View, TouchableOpacity, Image } from 'react-native';
-import { menu, LOGO, arrow, vietNam, diachi, mail, use } from '../../config/images';
+import { TouchableOpacity, Image } from 'react-native';
+import { menu, LOGO, diachi, mail, use } from '../../config/images';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Block } from '@components/base/Block';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 interface HeaderProps {
-  onMenuPress: () => void; 
-  onUserPress?: () => void; 
+  onMenuPress: () => void;
+  onUserPress?: () => void;
+  onInvoicePress?: () => void; // <-- hàm được truyền từ bên ngoài
 }
 
-const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
+const Header = ({ onMenuPress, onUserPress, onInvoicePress }: HeaderProps) => {
   const { top } = useSafeAreaInsets();
+
   return (
-    <Block style={{ paddingTop: top }} className="flex-row items-center justify-between bg-white ">
-      {/* Nút 3 gạch để mở menu */}
+    <Block
+      style={{ paddingTop: top }}
+      className="flex-row items-center justify-between bg-white">
+
+      {/* Nút menu */}
       <TouchableOpacity onPress={onMenuPress} className="p-[3px]">
         <Image
           source={menu}
@@ -22,22 +28,31 @@ const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
         />
       </TouchableOpacity>
 
-      {/* Logo ở giữa */}
+      {/* Logo */}
       <Image
         source={LOGO}
         style={{ width: 100, height: 40, resizeMode: 'contain' }}
         className="mx-[10px]"
       />
 
-      {/* Các biểu tượng và thông tin phía bên phải */}
+      {/* Icon bên phải */}
       <Block className="flex-row items-center">
-        {/* Lựa chọn ngôn ngữ */}
-        {/* Địa điểm */}
+        {/* Định vị */}
         <TouchableOpacity className="p-[3px]">
           <Image
             source={diachi}
             style={{ width: 18, height: 18, resizeMode: 'contain' }}
             className="m-[5px]"
+          />
+        </TouchableOpacity>
+
+        {/* Hóa đơn */}
+        <TouchableOpacity onPress={onInvoicePress} className="p-[3px]">
+          <MaterialCommunityIcons
+            name="receipt"
+            size={20}
+            color="#333"
+            style={{ margin: 5 }}
           />
         </TouchableOpacity>
 
@@ -64,4 +79,3 @@ const Header = ({ onMenuPress, onUserPress }: HeaderProps) => {
 };
 
 export default Header;
-
