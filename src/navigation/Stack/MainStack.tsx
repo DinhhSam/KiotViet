@@ -80,7 +80,10 @@ export const MainStack = () => {
           drawerStyle: { width: '70%' },
           headerShown: true,
           header: (props) => (
-            <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} />
+            <Header onMenuPress={() => navigation.openDrawer()} onUserPress={toggleRightDrawer} 
+              onInvoicePress={() => navigation.navigate(routes.ORDER)}
+            />
+            
           ),
           headerTitle: '',
         })}>

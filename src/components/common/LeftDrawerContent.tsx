@@ -21,7 +21,7 @@ interface MenuItemProps {
 }
 
 const DrawerItem = ({ icon, title, onPress, isTitle = false }: MenuItemProps) => {
-  const WrapperComponent = isTitle ? Block : TouchableOpacity;
+  const WrapperComponent = onPress ? TouchableOpacity : Block;
 
   return (
     <WrapperComponent
@@ -38,6 +38,7 @@ const DrawerItem = ({ icon, title, onPress, isTitle = false }: MenuItemProps) =>
     </WrapperComponent>
   );
 };
+
 
 const Separator = () => <Block className="mx-4 my-2 h-px bg-gray-200" />;
 
