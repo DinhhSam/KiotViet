@@ -119,11 +119,11 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
 
   return (
     <Block className="mb-2 flex-row items-center">
-      <Text type="bold16" className="mr-2 w-1/3 text-sm text-gray-600">
+      <Text type="bold12" className="mr-2 w-1/3 text-sm text-gray-600">
         {label}:
       </Text>
       <Text
-        type="medium16"
+        type="medium12"
         className={`w-2/3 flex-1 flex-wrap text-sm text-gray-800 ${statusClass}`}>
         {displayText}
       </Text>
