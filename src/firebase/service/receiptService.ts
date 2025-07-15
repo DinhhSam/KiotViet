@@ -273,7 +273,7 @@ class ReceiptService {
 
       await CustomerService.updateCustomerPurchases(
         receiptData.customerId!,
-        receiptData.paymentInfo?.total!,
+        receiptData.paymentInfo?.amountDue || receiptData.paymentInfo?.total!,
         true,
         receiptData.updatedBy!,
         receiptData.branchId!
@@ -508,6 +508,16 @@ class ReceiptService {
               value: Number(firstReceipt['Giảm giá hóa đơn']) || 0,
             },
             total: Number(firstReceipt['Tổng tiền']) || 0,
+            amountDue: (() => {
+              const total = Number(firstReceipt['Tổng tiền']) || 0;
+              const discountValue = Number(firstReceipt['Giảm giá hóa đơn']) || 0;
+              const discountType = typeof firstReceipt['Giảm giá hoá đơn'] === 'string' &&
+                firstReceipt['Giảm giá hoá đơn']?.includes('%') ? 'percent' : 'VND';
+              
+              return discountType === 'percent' 
+                ? total - (total * discountValue / 100)
+                : total - discountValue;
+            })(),
             paymentMethod: firstReceipt['Phương thức thanh toán'] || null,
           },
           noted: firstReceipt['Ghi chú'] || null,
@@ -568,10 +578,10 @@ class ReceiptService {
         .doc(receiptRef)
         .set(receiptDate);
 
-      if (receipt.customerId && receipt.paymentInfo?.total) {
+      if (receipt.customerId && receipt.paymentInfo?.amountDue) {
         await CustomerService.updateCustomerPurchases(
           receipt.customerId,
-          receipt.paymentInfo.total,
+          receipt.paymentInfo.amountDue, // Sử dụng amountDue thay vì total
           false,
           receipt.updatedBy || '',
           receipt.branchId

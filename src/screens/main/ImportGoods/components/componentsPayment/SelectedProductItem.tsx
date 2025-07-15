@@ -44,7 +44,7 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
       setDiscountError('Giá trị giảm giá không được âm.');
       return false;
     }
-    if (type === DiscountType.PERCENTAGE && value > 100) {
+    if (type === DiscountType.PERCENTANCE && value > 100) {
       setDiscountError('Giảm giá phần trăm không được vượt quá 100.');
       return false;
     }

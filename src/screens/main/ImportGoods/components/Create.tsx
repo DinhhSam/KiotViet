@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Text, TouchableOpacity, Modal, TextInput, ScrollView,View } from 'react-native';
 import productService from '../../../../firebase/service/productService';
 import SupplierService from '../../../../firebase/service/supplyService';
-import { useAppSelector } from '@hooks';
+import { useAppSelector, useRealTimeProducts } from '@hooks';
 import { HeaderSearch } from './componentsPayment/HeaderSearch';
 import { ProductListModal } from './componentsPayment/ProductListModal';
 import { SelectedProductList } from './componentsPayment/SelectedProductList';
@@ -52,30 +52,8 @@ export const CreateImportOrder = () => {
   const user = authState?.user;
   const branchId = user?.branch;
 
-  const fetchProducts = async () => {
-    if (!branchId) {
-      setError('Không tìm thấy chi nhánh. Vui lòng đăng nhập lại.');
-      setLoading(false);
-      return;
-    }
-    try {
-      const productsData = await productService.getAllProducts(branchId);
-      const mappedProducts: Product[] = productsData.map((item: any) => ({
-        id: item.id,
-        name: item.name,
-        price: item.importPrice || item.sellingPrice || 0,
-        image: item.imgs && item.imgs.length > 0 ? item.imgs[0] : '',
-      }));
-      setProducts(mappedProducts);
-      setLoading(false);
-      if (mappedProducts.length === 0) {
-        setError('Không tìm thấy sản phẩm nào cho chi nhánh này.');
-      }
-    } catch (err) {
-      setError('Không thể tải danh sách sản phẩm: ' + (err as Error).message);
-      setLoading(false);
-    }
-  };
+  // Sử dụng hook real-time products
+  const { products: realTimeProducts, loading: productsLoading, error: productsError } = useRealTimeProducts(branchId);
 
   const fetchSuppliers = async () => {
     if (!branchId) {
@@ -94,14 +72,22 @@ export const CreateImportOrder = () => {
   };
 
   useEffect(() => {
-    fetchProducts();
     fetchSuppliers();
   }, [branchId]);
+
+  // Cập nhật products từ real-time hook
+  useEffect(() => {
+    setProducts(realTimeProducts);
+    setLoading(productsLoading);
+    if (productsError) {
+      setError(productsError);
+    }
+  }, [realTimeProducts, productsLoading, productsError]);
 
   const totalQuantity = selectedProducts.reduce((sum, product) => sum + (product.quantity || 1), 0);
   const totalAmount = selectedProducts.reduce((sum, product) => {
     const productTotal = (product.quantity || 1) * (product.price || 0);
-    const discountValue = product.discount?.type === DiscountType.PERCENTAGE
+    const discountValue = product.discount?.type === DiscountType.PERCENTANCE
       ? (product.discount.value / 100) * productTotal
       : product.discount?.value || 0;
     return sum + (productTotal - discountValue);
@@ -120,7 +106,7 @@ export const CreateImportOrder = () => {
                 quantity: (item.quantity || 1) + 1,
                 total:
                   ((item.quantity || 1) + 1) * item.price -
-                  (item.discount?.type === DiscountType.PERCENTAGE
+                  (item.discount?.type === DiscountType.PERCENTANCE
                     ? ((item.discount.value || 0) / 100) * ((item.quantity || 1) + 1) * item.price
                     : item.discount?.value || 0),
               }
@@ -178,7 +164,7 @@ export const CreateImportOrder = () => {
               quantity: (product.quantity || 1) + 1,
               total:
                 ((product.quantity || 1) + 1) * product.price -
-                (product.discount?.type === DiscountType.PERCENTAGE
+                (product.discount?.type === DiscountType.PERCENTANCE
                   ? ((product.discount.value || 0) / 100) * ((product.quantity || 1) + 1) * product.price
                   : product.discount?.value || 0),
             }
@@ -196,7 +182,7 @@ export const CreateImportOrder = () => {
               quantity: (product.quantity || 1) - 1,
               total:
                 ((product.quantity || 1) - 1) * product.price -
-                (product.discount?.type === DiscountType.PERCENTAGE
+                (product.discount?.type === DiscountType.PERCENTANCE
                   ? ((product.discount.value || 0) / 100) * ((product.quantity || 1) - 1) * product.price
                   : product.discount?.value || 0),
             }
@@ -225,11 +211,11 @@ export const CreateImportOrder = () => {
               ...product,
               discount: {
                 ...discount,
-                value: Math.max(0, discount.type === DiscountType.PERCENTAGE ? Math.min(discount.value, 100) : discount.value),
+                value: Math.max(0, discount.type === DiscountType.PERCENTANCE ? Math.min(discount.value, 100) : discount.value),
               },
               total:
                 (product.quantity || 1) * product.price -
-                (discount.type === DiscountType.PERCENTAGE
+                (discount.type === DiscountType.PERCENTANCE
                   ? (Math.min(discount.value, 100) / 100) * (product.quantity || 1) * product.price
                   : discount.value),
             }
@@ -342,7 +328,6 @@ export const CreateImportOrder = () => {
           onPress={() => {
             setLoading(true);
             setError(null);
-            fetchProducts();
             fetchSuppliers();
           }}
           className="mt-4 rounded-lg bg-blue-600 px-6 py-3 shadow-md"
