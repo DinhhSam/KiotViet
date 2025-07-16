@@ -264,6 +264,7 @@ const FilterModal = forwardRef(
         return;
       }
 
+      // Fix product type mapping
       let typeFilter: ProductType | undefined;
       switch (selectedType) {
         case ProductType.GOODS:
@@ -275,6 +276,7 @@ const FilterModal = forwardRef(
         case ProductType.COMBO:
           typeFilter = ProductType.COMBO;
           break;
+        case ProductType.ALL:
         default:
           typeFilter = undefined; // "Tất cả" không áp dụng filter type
       }
@@ -322,7 +324,7 @@ const FilterModal = forwardRef(
           createdToDate
         );
       } catch (error) {
-        Alert.alert('Lỗi', error.message);
+        Alert.alert('Lỗi', (error as Error).message);
         return;
       }
 
@@ -334,7 +336,7 @@ const FilterModal = forwardRef(
           expectedOutToDate
         );
       } catch (error) {
-        Alert.alert('Lỗi', error.message);
+        Alert.alert('Lỗi', (error as Error).message);
         return;
       }
 
@@ -344,6 +346,8 @@ const FilterModal = forwardRef(
         customStockRange: customStockRange,
         createdAt:
           createdTimeFilter.type === TimeRangeType.ALL_TIME ? undefined : createdTimeFilter,
+        expectedOutOfStock:
+          expectedOutFilter.type === TimeRangeType.ALL_TIME ? undefined : expectedOutFilter,
         brandId: selectedBrand || undefined,
         directSales: directSalesFilter === DirectSalesStatus.ALL ? undefined : directSalesFilter,
         isActive:

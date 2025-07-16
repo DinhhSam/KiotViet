@@ -658,7 +658,7 @@ const ProductDetail = ({ row, onDelete, onUpdate }: ProductDetailProps) => {
             <InfoRow label="Ghi chú hóa đơn" value={row.notes?.invoiceNote} />
             <InfoRow label="Chi nhánh" value={row.branchSpecific} />
             <InfoRow label="Bán trực tiếp" value={row.isDirectSales ? 'Có' : 'Không'} />
-            <InfoRow label="Trạng thái" value={row.isActive ? 'Hoạt động' : 'Không hoạt động'} />
+            <InfoRow label="Trạng thái" value={row.isActive ? 'Hoạt động' : 'Không hoạt động'} /> 
             <InfoRow label="Ngày tạo" value={formatDate(row.createdAt)} />
             <InfoRow label="Ngày cập nhật" value={formatDate(row.updatedAt)} />
             <Block className="mt-4 flex-row justify-between">

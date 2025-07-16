@@ -12,7 +12,6 @@ interface Product {
   image: string;
   quantity?: number;
   total?: number;
-  notes?: string;
   discount?: Discount;
 }
 
@@ -23,9 +22,8 @@ interface SelectedProductItemProps {
   onIncrease: (id: string) => void;
   onDecrease: (id: string) => void;
   onRemove: (id: string) => void;
-  onUpdateNotes: (id: string, notes: string) => void;
   onUpdateDiscount: (id: string, discount: Discount) => void;
-  onUpdatePrice: (id: string, newPrice: number, newTotal: number) => void;
+  onUpdatePrice: (id: string, newPrice: number) => void;
   onEditToggle: (id: string, isEditing: boolean) => void; // Callback để thông báo editMode
 }
 
@@ -36,7 +34,6 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
   onIncrease,
   onDecrease,
   onRemove,
-  onUpdateNotes,
   onUpdateDiscount,
   onUpdatePrice,
   onEditToggle,
@@ -105,9 +102,8 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
 
   const handleSavePrice = () => {
     const newPrice = parseFloat(localPrice) || 0;
-    const newTotal = calculateTotal(newPrice, localDiscount);
     if (newPrice >= 0) {
-      onUpdatePrice(product.id, newPrice, newTotal);
+      onUpdatePrice(product.id, newPrice);
       setEditMode(false);
       onEditToggle(product.id, false); // Thông báo tắt editMode
     }
@@ -117,10 +113,9 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
     const value = parseFloat(text) || 0;
     if (localDiscount && validateDiscount(value, localDiscount.type)) {
       setLocalDiscount({ ...localDiscount, value });
-      const newTotal = calculateTotal(parseFloat(localPrice), { ...localDiscount, value });
 
       onUpdateDiscount(product.id, { ...localDiscount, value });
-      onUpdatePrice(product.id, parseFloat(localPrice), newTotal);
+      onUpdatePrice(product.id, parseFloat(localPrice));
     }
   };
 
@@ -128,10 +123,9 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
     if (localDiscount && validateDiscount(localDiscount.value, type)) {
       const updatedDiscount = { ...localDiscount, type };
       setLocalDiscount(updatedDiscount);
-      const newTotal = calculateTotal(parseFloat(localPrice), updatedDiscount);
 
       onUpdateDiscount(product.id, updatedDiscount);
-      onUpdatePrice(product.id, parseFloat(localPrice), newTotal);
+      onUpdatePrice(product.id, parseFloat(localPrice));
     }
   };
 
@@ -209,20 +203,7 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
         </TouchableOpacity>
       </View>
 
-      <View className="mt-4">
-        <Text type="regular14" className="mb-1 text-gray-600">
-          Ghi chú
-        </Text>
-        <TextInput
-          className="rounded-md border border-gray-300 p-2 text-gray-800"
-          placeholder="Nhập ghi chú (nếu có)"
-          value={product.notes || ''}
-          onChangeText={(text) => {
-            onUpdateNotes(product.id, text);
-          }}
-          placeholderTextColor="#9CA3AF"
-        />
-      </View>
+
 
       <View className="mt-4" key={localDiscount?.type || 'default'}>
         <Text type="regular14" className="mb-1 text-gray-600">

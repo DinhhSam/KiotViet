@@ -38,6 +38,8 @@ interface CheckoutModalProps {
   paymentMethod: PaymentMethod;
   setPaymentMethod: (method: PaymentMethod) => void;
   onConfirm: () => Promise<void> | void;
+  invoiceDiscountType?: DiscountType;
+  setInvoiceDiscountType?: (type: DiscountType) => void;
 }
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
@@ -55,10 +57,21 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   paymentMethod,
   setPaymentMethod,
   onConfirm,
+  invoiceDiscountType: propInvoiceDiscountType,
+  setInvoiceDiscountType: propSetInvoiceDiscountType,
 }) => {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [invoiceDiscountType, setInvoiceDiscountType] = useState<DiscountType>(DiscountType.VND);
+  const [localInvoiceDiscountType, setLocalInvoiceDiscountType] = useState<DiscountType>(DiscountType.VND);
+  
+  // Sử dụng prop nếu có, không thì dùng local state
+  const invoiceDiscountType = propInvoiceDiscountType || localInvoiceDiscountType;
+  const setInvoiceDiscountType = propSetInvoiceDiscountType || setLocalInvoiceDiscountType;
+
+  // Tính toán số tiền cần trả dựa trên loại giảm giá
+  const calculatedAmountDue = invoiceDiscountType === DiscountType.PERCENTANCE
+    ? totalAmount - totalAmount * (discount / 100)
+    : totalAmount - discount;
 
   const formatCurrency = (amount: number) =>
     amount.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
@@ -71,7 +84,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   ];
 
   const handleConfirm = async () => {
-    if (amountDue < 0) {
+    if (calculatedAmountDue < 0) {
       setError('Số tiền phải trả không hợp lệ.');
       return;
     }
@@ -178,11 +191,22 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     value={discount.toString()}
                     onChangeText={(text) => {
                       const value = parseFloat(text) || 0;
-                      if (value >= 0 && value <= totalAmount) {
-                        setDiscount(value);
-                        setError(null);
+                      if (invoiceDiscountType === DiscountType.PERCENTANCE) {
+                        // Khi giảm giá theo phần trăm, giá trị phải từ 0-100
+                        if (value >= 0 && value <= 100) {
+                          setDiscount(value);
+                          setError(null);
+                        } else {
+                          setError('Phần trăm giảm giá phải từ 0-100%.');
+                        }
                       } else {
-                        setError('Giảm giá không hợp lệ.');
+                        // Khi giảm giá theo VND, giá trị không được vượt quá tổng tiền
+                        if (value >= 0 && value <= totalAmount) {
+                          setDiscount(value);
+                          setError(null);
+                        } else {
+                          setError('Giảm giá không hợp lệ.');
+                        }
                       }
                     }}
                     placeholder="0"
@@ -193,23 +217,39 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   </Text>
                   <Picker
                     selectedValue={invoiceDiscountType}
-                    onValueChange={(value) => setInvoiceDiscountType(value)}
+                    onValueChange={(value) => {
+                      setInvoiceDiscountType(value);
+                      // Reset discount khi chuyển đổi loại giảm giá
+                      setDiscount(0);
+                      setError(null);
+                    }}
                     style={{ width: 80 }}>
                     <Picker.Item label="VND" value={DiscountType.VND} />
                     <Picker.Item label="%" value={DiscountType.PERCENTANCE} />
                   </Picker>
                 </View>
               </Block>
+              {/* Hiển thị số tiền giảm giá thực tế */}
+              {discount > 0 && (
+                <Block className="mb-2 flex-row justify-between">
+                  <Text type="regular12" className="text-gray-600">
+                    Số tiền giảm giá:
+                  </Text>
+                  <Text type="regular12" className="text-gray-600">
+                    {formatCurrency(
+                      invoiceDiscountType === DiscountType.PERCENTANCE
+                        ? totalAmount * (discount / 100)
+                        : discount
+                    )}
+                  </Text>
+                </Block>
+              )}
               <Block className="mb-2 flex-row justify-between">
                 <Text type="bold16" className="text-gray-800">
                   Khách cần trả:
                 </Text>
                 <Text type="bold16" className="text-gray-800">
-                  {formatCurrency(
-                    invoiceDiscountType === DiscountType.PERCENTANCE
-                      ? totalAmount - totalAmount * (discount / 100)
-                      : totalAmount - discount
-                  )}
+                  {formatCurrency(calculatedAmountDue)}
                 </Text>
               </Block>
             </Block>
@@ -264,7 +304,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <TouchableOpacity
               onPress={handleConfirm}
               className="rounded-lg bg-blue-500 px-4 py-3"
-              disabled={amountDue < 0 || !!error || isLoading}>
+              disabled={calculatedAmountDue < 0 || !!error || isLoading}>
               {isLoading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
