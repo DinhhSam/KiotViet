@@ -18,7 +18,7 @@ import { Block, Text } from '@components';
 import AntDesign from '@expo/vector-icons/AntDesign';
 
 // Máy in
-const PRINTER_IP = '192.168.10.100';
+const PRINTER_IP = '192.168.1.177';
 const PRINTER_PORT = 9100;
 const CUT_PAPER = Buffer.from([0x1D, 0x56, 0x00]); // Auto cut ESC/POS
 
