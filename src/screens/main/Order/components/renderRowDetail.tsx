@@ -27,7 +27,6 @@ interface Product {
   image: string;
   quantity?: number;
   total?: number;
-  notes?: string;
   discount?: { type: DiscountType; value: number };
 }
 
@@ -44,6 +43,10 @@ interface ProductDetailProps {
   row: any;
   fetchOrders?: () => void;
 }
+
+const isPercentageDiscount = (discountType: any): boolean => {
+  return discountType === DiscountType.PERCENTANCE || discountType === 'percent';
+};
 
 const InfoRow = ({ label, value }: { label: string; value: any }) => {
   const formatDate = (date: any) => {
@@ -75,7 +78,7 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
     if (val instanceof Date || typeof val.toDate === 'function') return formatDate(val);
     if (typeof val === 'object') {
       if ('type' in val && 'value' in val) {
-        return `${val.value}${val.type === DiscountType.PERCENTAGE ? '%' : ' VND'}`;
+        return `${val.value}${isPercentageDiscount(val.type) ? '%' : ' VND'}`;
       }
       return JSON.stringify(val);
     }
@@ -116,11 +119,11 @@ const InfoRow = ({ label, value }: { label: string; value: any }) => {
 
   return (
     <Block className="mb-2 flex-row items-center">
-      <Text type="bold16" className="mr-2 w-1/3 text-sm text-gray-600">
+      <Text type="bold12" className="mr-2 w-1/3 text-sm text-gray-600">
         {label}:
       </Text>
       <Text
-        type="medium16"
+        type="medium12"
         className={`w-2/3 flex-1 flex-wrap text-sm text-gray-800 ${statusClass}`}>
         {displayText}
       </Text>
@@ -174,12 +177,7 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
   useEffect(() => {
     const calculateTotal = () => {
       return tempSelectedProducts.reduce((sum, product) => {
-        const productTotal = (product.quantity || 1) * product.price;
-        const discountValue =
-          product.discount?.type === DiscountType.PERCENTAGE
-            ? (product.discount.value / 100) * productTotal
-            : product.discount?.value || 0;
-        return sum + (productTotal - discountValue);
+        return sum + calculateProductTotal(product);
       }, 0);
     };
     setTotalAmount(calculateTotal());
@@ -212,19 +210,17 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
           quantity: product.quantity || 1,
           totalPrice: product.total || product.price * (product.quantity || 1),
         };
-        if (product.notes) item.notes = product.notes;
+
         if (product.discount?.value) item.discount = product.discount;
         return item as ReceiptItem;
       });
 
       const newTotal = tempSelectedProducts.reduce((sum, product) => {
-        const productTotal = (product.quantity || 1) * product.price;
-        const discountValue =
-          product.discount?.type === DiscountType.PERCENTAGE
-            ? (product.discount.value / 100) * productTotal
-            : product.discount?.value || 0;
-        return sum + (productTotal - discountValue);
+        return sum + calculateProductTotal(product);
       }, 0);
+
+      // Tính toán số tiền phải trả mới
+      const newAmountDue = calculateAmountDue(newTotal);
 
       await firestore().runTransaction(async (transaction) => {
         for (const oldItem of row.items) {
@@ -266,12 +262,17 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
         transaction.update(receiptRef, {
           items: newItems,
           'paymentInfo.total': newTotal,
+          'paymentInfo.amountDue': newAmountDue,
           updatedAt: firestore.FieldValue.serverTimestamp(),
           updatedBy: row.staffId || 'unknown',
         });
       });
 
       setSelectedProducts([...tempSelectedProducts]);
+      // Cập nhật row data để hiển thị ngay lập tức
+      row.items = newItems;
+      row.paymentInfo.total = newTotal;
+      row.paymentInfo.amountDue = newAmountDue;
       Alert.alert('Thành công', `Cập nhật đơn hàng ${row.id} thành công`);
       setEditModalVisible(false);
       if (fetchOrders) fetchOrders();
@@ -411,6 +412,28 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
   const totalQuantity =
     row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
 
+  // Helper function to calculate product total with discount
+  const calculateProductTotal = (product: Product): number => {
+    const productTotal = (product.quantity || 1) * product.price;
+    const discountValue =
+      product.discount && isPercentageDiscount(product.discount.type)
+        ? Math.min((product.discount.value / 100) * productTotal, productTotal)
+        : Math.min(product.discount?.value || 0, productTotal);
+    return Math.max(0, productTotal - discountValue);
+  };
+
+  // Helper function to calculate amount due with invoice discount
+  const calculateAmountDue = (total: number): number => {
+    const invoiceDiscount = row?.paymentInfo?.discount;
+    if (invoiceDiscount) {
+      const discountValue = isPercentageDiscount(invoiceDiscount.type)
+        ? Math.min((invoiceDiscount.value / 100) * total, total)
+        : Math.min(invoiceDiscount.value, total);
+      return Math.max(0, total - discountValue);
+    }
+    return total;
+  };
+
   const addSelectedProducts = (newProducts: Product[]) => {
     newProducts.forEach((product) => {
       const existingProduct = tempSelectedProducts.find((item) => item.id === product.id);
@@ -421,13 +444,10 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
               ? {
                   ...item,
                   quantity: (item.quantity || 1) + 1,
-                  total:
-                    ((item.quantity || 1) + 1) * item.price -
-                    (item.discount?.type === DiscountType.PERCENTAGE
-                      ? ((item.discount?.value || 0) / 100) *
-                        ((item.quantity || 1) + 1) *
-                        item.price
-                      : item.discount?.value || 0),
+                  total: calculateProductTotal({
+                    ...item,
+                    quantity: (item.quantity || 1) + 1,
+                  }),
                 }
               : item
           )
@@ -439,7 +459,6 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
             ...product,
             quantity: 1,
             total: product.price,
-            notes: '',
             discount: { type: DiscountType.VND, value: 0 },
           },
         ]);
@@ -455,13 +474,10 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
           ? {
               ...product,
               quantity: (product.quantity || 1) + 1,
-              total:
-                ((product.quantity || 1) + 1) * product.price -
-                (product.discount?.type === DiscountType.PERCENTAGE
-                  ? ((product.discount?.value || 0) / 100) *
-                    ((product.quantity || 1) + 1) *
-                    product.price
-                  : product.discount?.value || 0),
+              total: calculateProductTotal({
+                ...product,
+                quantity: (product.quantity || 1) + 1,
+              }),
             }
           : product
       )
@@ -475,13 +491,10 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
           ? {
               ...product,
               quantity: (product.quantity || 1) - 1,
-              total:
-                ((product.quantity || 1) - 1) * product.price -
-                (product.discount?.type === DiscountType.PERCENTAGE
-                  ? ((product.discount?.value || 0) / 100) *
-                    ((product.quantity || 1) - 1) *
-                    product.price
-                  : product.discount?.value || 0),
+              total: calculateProductTotal({
+                ...product,
+                quantity: (product.quantity || 1) - 1,
+              }),
             }
           : product
       )
@@ -492,11 +505,7 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
     setTempSelectedProducts((prev) => prev.filter((product) => product.id !== id));
   };
 
-  const updateNotes = (id: string, notes: string) => {
-    setTempSelectedProducts((prev) =>
-      prev.map((product) => (product.id === id ? { ...product, notes } : product))
-    );
-  };
+
 
   const updateDiscount = (id: string, discount: { type: DiscountType; value: number }) => {
     setTempSelectedProducts((prev) =>
@@ -505,29 +514,32 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
           ? {
               ...product,
               discount: {
-                ...discount,
-                value: Math.max(
-                  0,
-                  discount.type === DiscountType.PERCENTAGE
-                    ? Math.min(discount.value, 100)
-                    : discount.value
-                ),
+                type: discount.type,
+                value: Math.max(0, discount.value),
               },
-              total:
-                (product.quantity || 1) * product.price -
-                (discount.type === DiscountType.PERCENTAGE
-                  ? (Math.min(discount.value, 100) / 100) * (product.quantity || 1) * product.price
-                  : discount.value),
+              total: calculateProductTotal({
+                ...product,
+                discount: {
+                  type: discount.type,
+                  value: Math.max(0, discount.value),
+                },
+              }),
             }
           : product
       )
     );
   };
 
-  const updatePrice = (id: string, newPrice: number, newTotal: number) => {
+  const updatePrice = (id: string, newPrice: number) => {
     setTempSelectedProducts((prev) =>
       prev.map((product) =>
-        product.id === id ? { ...product, price: newPrice, total: newTotal } : product
+        product.id === id 
+          ? { 
+              ...product, 
+              price: newPrice, 
+              total: calculateProductTotal({ ...product, price: newPrice })
+            } 
+          : product
       )
     );
   };
@@ -547,7 +559,7 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
           <Block className="flex-1">
             <InfoRow label="Mã hóa đơn" value={row?.id} />
             <InfoRow label="Thời gian tạo" value={row?.createdAt} />
-            <InfoRow label="Khách hàng (ID)" value={row?.customer} />
+          
             <InfoRow
               label="Phương thức thanh toán"
               value={formatPaymentMethod(
@@ -558,13 +570,11 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
             <InfoRow label="Chi nhánh" value={row?.branchId} />
             <InfoRow label="Người tạo" value={row?.createdBy} />
             <InfoRow label="Người bán (ID)" value={row?.staffId} />
-            <InfoRow label="Kênh bán (ID)" value={row?.chanelId} />
-            <InfoRow label="Kênh bán" value={row?.chanelSaleName || row?.chanelName} />
             <InfoRow label="Ghi chú" value={row?.noted} />
             <InfoRow label="Thời gian cập nhật" value={row?.updatedAt} />
             <InfoRow label="Người cập nhật" value={row?.updatedBy} />
-            <InfoRow label="Thời gian trả hàng" value={row?.returnedAt} />
-            <InfoRow label="Tổng tiền" value={row?.paymentInfo?.total} />
+            <InfoRow label="Tổng tiền hàng" value={row?.paymentInfo?.total} />
+            <InfoRow label="Số tiền phải trả" value={row?.paymentInfo?.amountDue || calculateAmountDue(row?.paymentInfo?.total || 0)} />
             <InfoRow label="Giảm giá hóa đơn" value={row?.paymentInfo?.discount} />
           </Block>
         </ScrollView>
@@ -585,7 +595,7 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
           }}>
           <Block className="min-w-full rounded-lg border border-gray-200">
             <Block className="flex-row items-center border-b border-gray-300 bg-blue-100 py-3">
-              {['Mã hàng', 'Tên hàng', 'Số lượng', 'Giảm giá', 'Ghi chú', 'Thành tiền'].map(
+              {['Mã hàng', 'Tên hàng', 'Số lượng', 'Giảm giá', 'Thành tiền'].map(
                 (title, idx) => (
                   <Text
                     key={idx}
@@ -617,12 +627,9 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
                   <Text className="w-[200px] text-center text-sm text-gray-600" type="regular12">
                     {item.discount
                       ? `${item.discount.value}${
-                          item.discount.type === DiscountType.PERCENTAGE ? '%' : ' VND'
+                          isPercentageDiscount(item.discount.type) ? '%' : ' VND'
                         }`
                       : '--'}
-                  </Text>
-                  <Text className="w-[200px] text-center text-sm text-gray-600" type="regular12">
-                    {item.notes || '--'}
                   </Text>
                   <Text
                     className="w-[200px] text-center text-sm font-semibold text-gray-800"
@@ -648,7 +655,8 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
         </Text>
         <InfoRow label="Tổng số lượng" value={totalQuantity} />
         <InfoRow label="Tổng mặt hàng" value={row?.items?.length || 0} />
-        <InfoRow label="Tổng tiền" value={row?.paymentInfo?.total} />
+        <InfoRow label="Tổng tiền hàng" value={row?.paymentInfo?.total} />
+        <InfoRow label="Số tiền phải trả" value={row?.paymentInfo?.amountDue || calculateAmountDue(row?.paymentInfo?.total || 0)} />
       </Block>
 
       <Block className="flex-row justify-around">
@@ -715,13 +723,15 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
             onIncrease={increaseQuantity}
             onDecrease={decreaseQuantity}
             onRemove={removeProduct}
-            onUpdateNotes={updateNotes}
             onUpdateDiscount={updateDiscount}
             onUpdatePrice={updatePrice}
           />
           <Block className="mt-4">
             <Text type="bold14" className="text-gray-800">
-              Tổng tiền: {formatCurrency(totalAmount)}
+              Tổng tiền hàng: {formatCurrency(totalAmount)}
+            </Text>
+            <Text type="bold14" className="mt-1 text-gray-800">
+              Số tiền phải trả: {formatCurrency(calculateAmountDue(totalAmount))}
             </Text>
           </Block>
           <Block className="mt-4 flex-row justify-end">

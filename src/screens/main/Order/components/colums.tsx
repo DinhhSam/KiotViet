@@ -20,15 +20,11 @@ type TableColumnsProps = {
     column:
       | 'id'
       | 'time'
-      | 'customer'
       | 'status'
       | 'branchId'
       | 'staffId'
-      | 'chanelId'
-      | 'chanelName'
       | 'noted'
       | 'updatedAt'
-      | 'returnedAt'
       | 'total'
       | 'paymentMethod'
       | 'discount'
@@ -40,15 +36,11 @@ type TableColumnsProps = {
   sortState: {
     id: 'asc' | 'desc' | 'none';
     time: 'asc' | 'desc' | 'none';
-    customer: 'asc' | 'desc' | 'none';
     status: 'asc' | 'desc' | 'none';
     branchId: 'asc' | 'desc' | 'none';
     staffId: 'asc' | 'desc' | 'none';
-    chanelId: 'asc' | 'desc' | 'none';
-    chanelName: 'asc' | 'desc' | 'none';
     noted: 'asc' | 'desc' | 'none';
     updatedAt: 'asc' | 'desc' | 'none';
-    returnedAt: 'asc' | 'desc' | 'none';
     total: 'asc' | 'desc' | 'none';
     paymentMethod: 'asc' | 'desc' | 'none';
     discount: 'asc' | 'desc' | 'none';
@@ -179,7 +171,7 @@ export const TableColumns = ({
           )}
         </TouchableOpacity>
       ),
-      render: (value: string) => <Text>{value || 'N/A'}</Text>,
+      render: (value: string) => <Text type="regular12">{value || 'N/A'}</Text>,
     },
     {
       key: 'time',
@@ -198,7 +190,7 @@ export const TableColumns = ({
           )}
         </TouchableOpacity>
       ),
-      render: (value: string) => <Text>{value || '--'}</Text>,
+      render: (value: string) => <Text type="regular12">{value || '--'}</Text>,
     },
   ];
 };

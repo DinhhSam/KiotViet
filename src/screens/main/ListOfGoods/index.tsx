@@ -1,3 +1,4 @@
+import React from 'react';
 import { Block, Table, Text } from '@components';
 import { TableColumns } from './components/colums';
 import ProductHeader from './components/ProductHeader';
@@ -8,7 +9,7 @@ import productService from 'firebase/service/productService';
 import { useAppSelector } from '@hooks';
 import FilterModal from './Filter/FilterModal';
 import { TouchableOpacity } from 'react-native';
-import { InventoryFilterOptions } from 'firebase/service/productService';
+import { InventoryFilterOptions, ProductType } from 'firebase/service/productService';
 import { Alert } from 'react-native';
 
 export const ListOfGoods = () => {
@@ -24,7 +25,8 @@ export const ListOfGoods = () => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [currentFilters, setCurrentFilters] = useState<InventoryFilterOptions | null>(null);
 
-  const [selectedType, setSelectedType] = useState<string>('Hàng hóa');
+  // Fix initial state values to match ProductType enum
+  const [selectedType, setSelectedType] = useState<string>(ProductType.ALL);
   const [selectedStock, setSelectedStock] = useState<string>('Tất cả');
   const [customStockMin, setCustomStockMin] = useState<string>('');
   const [customStockTarget, setCustomStockTarget] = useState<string>('');
@@ -73,11 +75,11 @@ export const ListOfGoods = () => {
         ...product,
         sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
         costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
-        createdAt: product.createdAt?.toDate
-          ? product.createdAt.toDate().toISOString()
+        createdAt: product.createdAt && typeof product.createdAt === 'object' && 'toDate' in product.createdAt
+          ? product.createdAt.toDate()
           : product.createdAt,
-        updatedAt: product.updatedAt?.toDate
-          ? product.updatedAt.toDate().toISOString()
+        updatedAt: product.updatedAt && typeof product.updatedAt === 'object' && 'toDate' in product.updatedAt
+          ? product.updatedAt.toDate()
           : product.updatedAt,
       }));
 
@@ -107,16 +109,16 @@ export const ListOfGoods = () => {
     mode: 'asc' | 'desc' | 'favoritesFirst' | 'none'
   ) => {
     setSortState((prev) => ({
-      id: column === 'id' ? mode : 'none',
-      name: column === 'name' ? mode : 'none',
-      sellingPrice: column === 'sellingPrice' ? mode : 'none',
+      id: column === 'id' ? (mode === 'favoritesFirst' ? 'none' : mode) : 'none',
+      name: column === 'name' ? (mode === 'favoritesFirst' ? 'none' : mode) : 'none',
+      sellingPrice: column === 'sellingPrice' ? (mode === 'favoritesFirst' ? 'none' : mode) : 'none',
       star: column === 'star' ? mode : 'none',
-      createdAt: column === 'createdAt' ? mode : 'none',
+      createdAt: column === 'createdAt' ? (mode === 'favoritesFirst' ? 'none' : mode) : 'none',
     }));
   };
 
   const resetFilters = () => {
-    setSelectedType('Hàng hóa');
+    setSelectedType(ProductType.ALL);
     setSelectedStock('Tất cả');
     setCustomStockMin('');
     setCustomStockTarget('');
@@ -130,6 +132,8 @@ export const ListOfGoods = () => {
     setSelectedDisplayOption('Tất cả');
     setSearchName('');
     setCurrentFilters(null);
+    // Khôi phục lại danh sách sản phẩm về ban đầu
+    setProducts(originalProducts);
   };
 
   const handleApplyFilters = async (options: InventoryFilterOptions) => {
@@ -139,11 +143,7 @@ export const ListOfGoods = () => {
     }
     setLoading(true);
     try {
-      if (!options.productType) {
-        applyDefault();
-        return;
-      }
-
+      // Remove the early return condition - allow filtering even without productType
       const filterOptions: InventoryFilterOptions = {
         name: options.name || undefined,
         stockStatus: options.stockStatus,
@@ -167,11 +167,11 @@ export const ListOfGoods = () => {
         ...product,
         sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
         costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
-        createdAt: product.createdAt?.toDate
-          ? product.createdAt.toDate().toISOString()
+        createdAt: product.createdAt && typeof product.createdAt === 'object' && 'toDate' in product.createdAt
+          ? product.createdAt.toDate()
           : product.createdAt,
-        updatedAt: product.updatedAt?.toDate
-          ? product.updatedAt.toDate().toISOString()
+        updatedAt: product.updatedAt && typeof product.updatedAt === 'object' && 'toDate' in product.updatedAt
+          ? product.updatedAt.toDate()
           : product.updatedAt,
       }));
 
@@ -246,15 +246,16 @@ export const ListOfGoods = () => {
 
   const sortedProducts = useMemo(() => {
     let updatedProducts = [...products];
-    if (sortState.star === 'asc') updatedProducts.sort((a, b) => (a.star || 0) - (b.star || 0));
-    else if (sortState.star === 'desc')
-      updatedProducts.sort((a, b) => (b.star || 0) - (a.star || 0));
-    else if (sortState.star === 'favoritesFirst')
+    
+    // Handle favorites sorting (only for star column)
+    if (sortState.star === 'favoritesFirst')
       updatedProducts.sort((a, b) => {
         const aIsFavorite = favorites.includes(a.id || '') ? -1 : 1;
         const bIsFavorite = favorites.includes(b.id || '') ? -1 : 1;
         return aIsFavorite - bIsFavorite;
       });
+    
+    // Handle other sorting
     if (sortState.id === 'asc')
       updatedProducts.sort((a, b) => (a.id || '').localeCompare(b.id || ''));
     else if (sortState.id === 'desc')
@@ -268,13 +269,25 @@ export const ListOfGoods = () => {
     else if (sortState.sellingPrice === 'asc')
       updatedProducts.sort((a, b) => a.sellingPrice - b.sellingPrice);
     if (sortState.createdAt === 'asc')
-      updatedProducts.sort(
-        (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
-      );
+      updatedProducts.sort((a, b) => {
+        const aDate = typeof a.createdAt === 'object' && a.createdAt && 'toDate' in a.createdAt 
+          ? a.createdAt.toDate() 
+          : new Date(a.createdAt || 0);
+        const bDate = typeof b.createdAt === 'object' && b.createdAt && 'toDate' in b.createdAt 
+          ? b.createdAt.toDate() 
+          : new Date(b.createdAt || 0);
+        return aDate.getTime() - bDate.getTime();
+      });
     else if (sortState.createdAt === 'desc')
-      updatedProducts.sort(
-        (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-      );
+      updatedProducts.sort((a, b) => {
+        const aDate = typeof a.createdAt === 'object' && a.createdAt && 'toDate' in a.createdAt 
+          ? a.createdAt.toDate() 
+          : new Date(a.createdAt || 0);
+        const bDate = typeof b.createdAt === 'object' && b.createdAt && 'toDate' in b.createdAt 
+          ? b.createdAt.toDate() 
+          : new Date(b.createdAt || 0);
+        return bDate.getTime() - aDate.getTime();
+      });
 
     return updatedProducts;
   }, [sortState, favorites, products]);
