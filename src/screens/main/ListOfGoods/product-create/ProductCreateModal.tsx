@@ -124,6 +124,7 @@ const ProductCreateModal = ({
 
     setIsProcessing(true);
     try {
+      // TẠO PAYLOAD GỐC
       const payload = {
         ...productData,
         branchSpecific: productData.branchSpecific || branchId,
@@ -136,6 +137,11 @@ const ProductCreateModal = ({
             ? await uploadMultipleFilesToCloudinary(productData.imgs)
             : [],
       };
+
+      // Nếu không có brand, gán nó là một chuỗi rỗng hoặc null để backend không báo lỗi
+      if (!payload.brand) {
+        payload.brand = null; 
+      }
 
       const newId = await productService.createProduct(payload, payload.imgs);
 
