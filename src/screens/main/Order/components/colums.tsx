@@ -3,6 +3,7 @@ import { TouchableOpacity } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { Text } from '@components/base/Text';
 import { CheckBox } from '@components';
+import { Block } from '@components/base/Block';
 
 type Column = {
   key: string;
@@ -118,20 +119,27 @@ export const TableColumns = ({
     {
       key: 'checkbox',
       title: (
-        <CheckBox
-          value={selected.length === orders.length}
-          onValueChange={() => {
-            if (selected.length === orders.length) {
-              selected.forEach((id) => toggleSelect(id));
-            } else {
-              orders.forEach((p) => {
-                if (!selected.includes(p.id)) {
-                  toggleSelect(p.id);
-                }
-              });
-            }
-          }}
-        />
+        <Block className="flex-row items-center">
+          <CheckBox
+            value={selected.length === orders.length && orders.length > 0}
+            onValueChange={() => {
+              if (selected.length === orders.length) {
+                selected.forEach((id) => toggleSelect(id));
+              } else {
+                orders.forEach((p) => {
+                  if (!selected.includes(p.id)) {
+                    toggleSelect(p.id);
+                  }
+                });
+              }
+            }}
+          />
+          {selected.length > 0 && (
+            <Text type="regular12" className="ml-2 text-gray-600">
+              {selected.length}/{orders.length}
+            </Text>
+          )}
+        </Block>
       ),
       render: (_: any, row: any) => (
         <CheckBox value={selected.includes(row.id)} onValueChange={() => toggleSelect(row.id)} />

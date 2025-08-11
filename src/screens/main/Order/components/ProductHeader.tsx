@@ -7,6 +7,7 @@ import { filter, magnify } from '@config/images';
 import ImportExcel from './ImportExcel';
 import ExportExcel from './ExportExcel';
 import FilterModal from '../Filter/FilterModal';
+import DeleteMultipleOrders from './DeleteMultipleOrders';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Feather from '@expo/vector-icons/Feather';
@@ -23,6 +24,8 @@ const ProductHeader = ({
   branchId,
   currentFilters,
   fetchOrders,
+  deleteMultipleOrders,
+  selectedCount = 0,
 }: any) => {
   const [showMenu, setShowMenu] = useState(false);
   const [showFile, setShowFile] = useState(false);
@@ -118,7 +121,7 @@ const ProductHeader = ({
             <TouchableOpacity
               className="border-b border-gray-200 px-6 py-4"
               onPress={() => navigateTo(routes.PAYMENT)}>
-              <Text className="text-lg text-gray-800" type={'regular14'}>
+              <Text className="text-lg text-gray-800" type="regular14">
                 Thêm hoá đơn
               </Text>
             </TouchableOpacity>
@@ -153,6 +156,13 @@ const ProductHeader = ({
           </Block>
         )}
       </Block>
+
+      {/* Nút xóa nhiều hóa đơn */}
+      <DeleteMultipleOrders
+        selectedCount={selectedCount}
+        onDelete={deleteMultipleOrders}
+        disabled={false}
+      />
 
       {/* Nút menu mở rộng */}
       {/* <TouchableOpacity
