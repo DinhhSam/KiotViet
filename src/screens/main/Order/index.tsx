@@ -65,6 +65,57 @@ export const Order = () => {
     }>
   >({});
 
+  const deleteMultipleOrders = async () => {
+    if (selected.length === 0) {
+      Alert.alert('Thông báo', 'Vui lòng chọn ít nhất một hóa đơn để xóa');
+      return;
+    }
+
+    Alert.alert(
+      'Xác nhận xóa',
+      `Bạn có chắc chắn muốn xóa ${selected.length} hóa đơn đã chọn?`,
+      [
+        {
+          text: 'Hủy',
+          style: 'cancel',
+        },
+        {
+          text: 'Xóa',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setLoading(true);
+              
+              // Xóa từng hóa đơn
+              for (const orderId of selected) {
+                await firestore()
+                  .collection(COLLECTIONS.RECEIPTS)
+                  .doc(branchId)
+                  .collection(COLLECTIONS.RECEIPTS)
+                  .doc(orderId)
+                  .delete();
+              }
+
+              // Xóa khỏi danh sách local
+              setOrders(prev => prev.filter(order => !selected.includes(order.id)));
+              setOriginalOrders(prev => prev.filter(order => !selected.includes(order.id)));
+              
+              // Reset selection
+              setSelected([]);
+              
+              Alert.alert('Thành công', `Đã xóa ${selected.length} hóa đơn`);
+            } catch (error) {
+              console.error('Lỗi khi xóa hóa đơn:', error);
+              Alert.alert('Lỗi', 'Có lỗi xảy ra khi xóa hóa đơn');
+            } finally {
+              setLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const fetchOrders = () => {
     if (!branchId) {
       setError('Không tìm thấy branchId trong thông tin người dùng');
@@ -482,6 +533,8 @@ export const Order = () => {
           applyFilters={applyFilters}
           currentFilters={filters}
           fetchOrders={fetchOrders}
+          deleteMultipleOrders={deleteMultipleOrders}
+          selectedCount={selected.length}
         />
         <Table
           columns={columns}
