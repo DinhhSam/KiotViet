@@ -48,6 +48,28 @@ const isPercentageDiscount = (discountType: any): boolean => {
   return discountType === DiscountType.PERCENTANCE || discountType === 'percent';
 };
 
+// Tính lại đơn giá gốc từ tổng tiền sau giảm và thông tin giảm giá
+const computeOriginalUnitPrice = (item: any): number => {
+  const quantity = item.quantity || 1;
+  const finalTotal = item.totalPrice || 0;
+  if (quantity <= 0) return 0;
+
+  const discount = item.discount;
+  if (discount && typeof discount.value === 'number') {
+    if (isPercentageDiscount(discount.type)) {
+      const percent = Math.min(Math.max(discount.value || 0, 0), 100);
+      const factor = 1 - percent / 100;
+      if (factor <= 0) return 0;
+      return (finalTotal / factor) / quantity;
+    }
+    const originalTotal = finalTotal + Math.max(0, discount.value || 0);
+    return originalTotal / quantity;
+  }
+
+  // Không có giảm giá -> đơn giá gốc = tổng/SL
+  return finalTotal / quantity;
+};
+
 const InfoRow = ({ label, value }: { label: string; value: any }) => {
   const formatDate = (date: any) => {
     if (!date) return '--';
@@ -139,7 +161,8 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
     return row.items.map((item: any) => ({
       id: item.productId || '',
       name: item.productName || 'N/A',
-      price: item.totalPrice / (item.quantity || 1) || 0,
+      // Lấy đơn giá gốc để tránh bị giảm giá hai lần khi cập nhật lại
+      price: computeOriginalUnitPrice(item) || 0,
       image: '',
       quantity: item.quantity || 1,
       total: item.totalPrice || 0,
@@ -412,6 +435,8 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
   const totalQuantity =
     row?.items?.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0) || 0;
 
+  
+
   // Helper function to calculate product total with discount
   const calculateProductTotal = (product: Product): number => {
     const productTotal = (product.quantity || 1) * product.price;
@@ -433,6 +458,33 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
     }
     return total;
   };
+
+  // Danh sách thông tin hóa đơn để render 2 cột
+  const infoItems = [
+    { label: 'Mã hóa đơn', value: row?.id },
+    { label: 'Thời gian tạo', value: row?.createdAt },
+    {
+      label: 'Phương thức thanh toán',
+      value: formatPaymentMethod(
+        row?.paymentInfo?.paymentMethod || row?.paymentInfo?.method
+      ),
+    },
+    { label: 'Trạng thái', value: row?.status },
+    { label: 'Chi nhánh', value: row?.branchId },
+    { label: 'Người tạo', value: row?.createdBy },
+    { label: 'Người bán (ID)', value: row?.staffId },
+    { label: 'Ghi chú', value: row?.noted },
+    { label: 'Thời gian cập nhật', value: row?.updatedAt },
+    { label: 'Người cập nhật', value: row?.updatedBy },
+    { label: 'Tổng tiền hàng', value: row?.paymentInfo?.total },
+    {
+      label: 'Số tiền phải trả',
+      value:
+        row?.paymentInfo?.amountDue ||
+        calculateAmountDue(row?.paymentInfo?.total || 0),
+    },
+    { label: 'Giảm giá hóa đơn', value: row?.paymentInfo?.discount },
+  ];
 
   const addSelectedProducts = (newProducts: Product[]) => {
     newProducts.forEach((product) => {
@@ -551,33 +603,27 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
       </Text>
 
       <Block className="mb-4">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={true}
-          className="w-full"
-          contentContainerStyle={{ flexGrow: 1 }}>
-          <Block className="flex-1">
-            <InfoRow label="Mã hóa đơn" value={row?.id} />
-            <InfoRow label="Thời gian tạo" value={row?.createdAt} />
-          
-            <InfoRow
-              label="Phương thức thanh toán"
-              value={formatPaymentMethod(
-                row?.paymentInfo?.paymentMethod || row?.paymentInfo?.method
-              )}
-            />
-            <InfoRow label="Trạng thái" value={row?.status} />
-            <InfoRow label="Chi nhánh" value={row?.branchId} />
-            <InfoRow label="Người tạo" value={row?.createdBy} />
-            <InfoRow label="Người bán (ID)" value={row?.staffId} />
-            <InfoRow label="Ghi chú" value={row?.noted} />
-            <InfoRow label="Thời gian cập nhật" value={row?.updatedAt} />
-            <InfoRow label="Người cập nhật" value={row?.updatedBy} />
-            <InfoRow label="Tổng tiền hàng" value={row?.paymentInfo?.total} />
-            <InfoRow label="Số tiền phải trả" value={row?.paymentInfo?.amountDue || calculateAmountDue(row?.paymentInfo?.total || 0)} />
-            <InfoRow label="Giảm giá hóa đơn" value={row?.paymentInfo?.discount} />
-          </Block>
-        </ScrollView>
+        <Block className="w-full flex-row">
+          {(() => {
+            const mid = Math.ceil(infoItems.length / 2);
+            const left = infoItems.slice(0, mid);
+            const right = infoItems.slice(mid);
+            return (
+              <>
+                <Block className="w-1/2 pr-2">
+                  {left.map((item, idx) => (
+                    <InfoRow key={`left-${idx}`} label={item.label} value={item.value} />
+                  ))}
+                </Block>
+                <Block className="w-1/2 pl-2">
+                  {right.map((item, idx) => (
+                    <InfoRow key={`right-${idx}`} label={item.label} value={item.value} />
+                  ))}
+                </Block>
+              </>
+            );
+          })()}
+        </Block>
       </Block>
 
       <Block className="mb-4">
@@ -631,16 +677,44 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
                         }`
                       : '--'}
                   </Text>
-                  <Text
-                    className="w-[200px] text-center text-sm font-semibold text-gray-800"
-                    type="regular12">
-                    {formatCurrency(item.totalPrice || 0)}
-                  </Text>
+                  <Block className="w-[200px] items-center justify-center">
+                    {(() => {
+                      const finalTotal = item.totalPrice || 0;
+                      const hasDiscount = !!(item.discount && item.discount.value);
+                      let originalTotal = finalTotal;
+                      if (hasDiscount) {
+                        if (isPercentageDiscount(item.discount.type)) {
+                          const percent = Math.min(Math.max(item.discount.value || 0, 0), 100);
+                          const factor = 1 - percent / 100;
+                          originalTotal = factor > 0 ? finalTotal / factor : finalTotal;
+                        } else {
+                          originalTotal = finalTotal + (item.discount.value || 0);
+                        }
+                      }
+                      return hasDiscount ? (
+                        <Block className="flex-row items-center justify-center">
+                          <Text
+                            type="regular12"
+                            className="text-gray-500 mr-2"
+                            style={{ textDecorationLine: 'line-through' }}>
+                            {formatCurrency(originalTotal)}
+                          </Text>
+                          <Text type="regular12" className="mt-1 font-semibold text-green-700">
+                            {formatCurrency(finalTotal)}
+                          </Text>
+                        </Block>
+                      ) : (
+                        <Text type="regular12" className="font-semibold text-gray-800">
+                          {formatCurrency(finalTotal)}
+                        </Text>
+                      );
+                    })()}
+                  </Block>
                 </Block>
               ))
             ) : (
               <Block className="px-4 py-2">
-                <Text className="text-center text-sm text-gray-600">
+                <Text type="regular12" className="text-center text-sm text-gray-600">
                   Không có sản phẩm trong đơn hàng này.
                 </Text>
               </Block>
@@ -697,8 +771,7 @@ const ProductDetail = ({ row, fetchOrders }: ProductDetailProps) => {
 
       <Modal
         visible={isEditModalVisible}
-        animationIn="slideInUp"
-        animationOut="slideOutDown"
+        animationType="slide"
         transparent={true}>
         <View style={styles.modalContent}>
           <Text type="bold16" className="mb-4 text-lg text-gray-800">

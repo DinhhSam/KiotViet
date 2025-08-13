@@ -236,7 +236,11 @@ export const ListOfGoods = () => {
       return;
     }
     try {
-      await productService.updateProduct(productId, updatedData, fileUris);
+      const payload: Partial<Product> = {
+        ...updatedData,
+        branchSpecific: updatedData.branchSpecific || branchId,
+      };
+      await productService.updateProduct(productId, payload, fileUris);
 
       await fetchProducts();
     } catch (error) {

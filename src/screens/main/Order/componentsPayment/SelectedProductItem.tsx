@@ -137,6 +137,12 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
       handleSavePrice();
     }
   };
+  const formatCurrencyVND = (num: number) => `${(num || 0).toLocaleString()} VND`;
+  const getDiscountedUnitPrice = () => {
+    const qty = product.quantity || 1;
+    const totalAfter = calculateTotal(parseFloat(localPrice) || 0, localDiscount);
+    return qty > 0 ? totalAfter / qty : totalAfter;
+  };
   return (
     <Block
       className={`mx-4 my-2 rounded-lg bg-white p-4 shadow-sm ${
@@ -165,9 +171,25 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
             autoFocus={true}
           />
         ) : (
-          <Text type="regular14" className="flex-1 text-gray-800">
-            {parseFloat(localPrice).toLocaleString()} VND
-          </Text>
+          <View className="flex-1 flex-row items-center">
+            {localDiscount && localDiscount.value > 0 ? (
+              <>
+                <Text
+                  type="regular14"
+                  className="text-gray-500"
+                  style={{ textDecorationLine: 'line-through' }}>
+                  {formatCurrencyVND(parseFloat(localPrice) || 0)}
+                </Text>
+                <Text type="bold14" className="ml-2 text-green-700">
+                  {formatCurrencyVND(getDiscountedUnitPrice())}
+                </Text>
+              </>
+            ) : (
+              <Text type="regular14" className="text-gray-800">
+                {formatCurrencyVND(parseFloat(localPrice) || 0)}
+              </Text>
+            )}
+          </View>
         )}
         <TouchableOpacity onPress={handleEditToggle} className="ml-2">
           <AntDesign
@@ -201,15 +223,12 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
           className="h-8 w-8 items-center justify-center rounded-full bg-gray-100">
           <AntDesign name="plus" size={16} color="#374151" />
         </TouchableOpacity>
-      </View>
 
-
-
-      <View className="mt-4" key={localDiscount?.type || 'default'}>
-        <Text type="regular14" className="mb-1 text-gray-600">
-          Giảm giá
-        </Text>
-        <View className="flex-row items-center">
+        {/* Discount controls placed on the same row as quantity */}
+        <View className="ml-6 flex-row items-center" key={localDiscount?.type || 'default'}>
+          <Text type="regular14" className="mr-2 text-gray-600">
+            Giảm giá
+          </Text>
           <TextInput
             className="mr-2 w-20 rounded-md border border-gray-300 p-2 text-gray-800"
             placeholder="Giá trị giảm"
@@ -229,12 +248,12 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
             <Picker.Item label="%" value={DiscountType.PERCENTANCE} />
           </Picker>
         </View>
-        {discountError && (
-          <Text type="regular12" className="mt-1 text-red-500">
-            {discountError}
-          </Text>
-        )}
       </View>
+      {discountError && (
+        <Text type="regular12" className="mt-1 text-red-500">
+          {discountError}
+        </Text>
+      )}
     </Block>
   );
 };
