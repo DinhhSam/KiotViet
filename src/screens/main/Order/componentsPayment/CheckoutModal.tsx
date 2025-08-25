@@ -61,7 +61,14 @@ interface CheckoutModalProps {
   invoiceDiscountType?: DiscountType;
   setInvoiceDiscountType?: (type: DiscountType) => void;
 }
-
+const calcDiscountedPrice = (item: Product) => {
+  if (!item.discount) return item.price;
+  if (item.discount.type === DiscountType.PERCENTANCE) {
+    return item.price - item.price * (item.discount.value / 100);
+  } else {
+    return item.price - item.discount.value;
+  }
+};
 // Hàm chuyển số thành chữ tiếng Việt
 function toVietnamese(number: number) {
   const ChuSo = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
@@ -380,10 +387,38 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     <Text className="font-bold text-lg text-left" type={'regular24'}>{item.name}</Text>
                     {/* Dòng số liệu, sát dưới, không cách hàng */}
                     <View className="flex-row py-1 items-center border-b border-gray-300">
-                      <Text className="flex-2 text-lg text-left" type={'regular24'}>{item.price.toLocaleString('vi-VN')}</Text>
-                      <Text className="flex-1 text-lg text-center" type={'regular24'}>{item.quantity}</Text>
-                      <Text className="flex-2 text-lg text-right" type={'regular24'}>{item.total.toLocaleString('vi-VN')}</Text>
+                      <Text className="flex-2 text-lg text-left" type={'regular24'}>
+                        {item.discount ? (
+                          <>
+                           <Text className="flex-2 text-lg text-left flex-row" type={'regular24'}>
+                              {item.discount ? (
+                                <>
+                                  <Text className="line-through text-gray-500 text-sm" type={'regular24'}>
+                                    {item.price.toLocaleString('vi-VN')}
+                                  </Text>
+                                  {"   "}
+                                  <Text className="text-red-600 font-bold" type={'regular24'}>
+                                    {calcDiscountedPrice(item).toLocaleString('vi-VN')}
+                                  </Text>
+                                </>
+                              ) : (
+                                item.price.toLocaleString('vi-VN')
+                              )}
+                            </Text>
+                          </>
+                        ) : (
+                          item.price.toLocaleString('vi-VN')
+                        )}
+                      </Text>
+
+                      <Text className="flex-1 text-lg text-center" type={'regular24'}>
+                        {item.quantity}
+                      </Text>
+                      <Text className="flex-2 text-lg text-right" type={'regular24'}>
+                        {item.total.toLocaleString('vi-VN')}
+                      </Text>
                     </View>
+
                   </View>
                 ))}
                 {/* ---- TỔNG TIỀN ---- */}
