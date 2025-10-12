@@ -387,29 +387,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     <Text className="font-bold text-lg text-left" type={'regular24'}>{item.name}</Text>
                     {/* Dòng số liệu, sát dưới, không cách hàng */}
                     <View className="flex-row py-1 items-center border-b border-gray-300">
-                      <Text className="flex-2 text-lg text-left" type={'regular24'}>
-                        {item.discount ? (
+                    <Text className="flex-2 text-lg text-left" type={'regular24'}>
+                        {item.discount && item.discount.value > 0 ? (
                           <>
-                           <Text className="flex-2 text-lg text-left flex-row" type={'regular24'}>
-                              {item.discount ? (
-                                <>
-                                  <Text className="line-through text-gray-500 text-sm" type={'regular24'}>
-                                    {item.price.toLocaleString('vi-VN')}
-                                  </Text>
-                                  {"   "}
-                                  <Text className="text-red-600 font-bold" type={'regular24'}>
-                                    {calcDiscountedPrice(item).toLocaleString('vi-VN')}
-                                  </Text>
-                                </>
-                              ) : (
-                                item.price.toLocaleString('vi-VN')
-                              )}
+                            <Text className="line-through text-gray-500 text-sm" type={'regular24'}>
+                              {item.price.toLocaleString('vi-VN')}
+                            </Text>
+                            {"   "}
+                            <Text className="text-red-600 font-bold" type={'regular24'}>
+                              {calcDiscountedPrice(item).toLocaleString('vi-VN')}
                             </Text>
                           </>
                         ) : (
-                          item.price.toLocaleString('vi-VN')
+                          <Text type={'regular24'}>
+                            {item.price.toLocaleString('vi-VN')}
+                          </Text>
                         )}
-                      </Text>
+                    </Text>
+
 
                       <Text className="flex-1 text-lg text-center" type={'regular24'}>
                         {item.quantity}
