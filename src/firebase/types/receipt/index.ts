@@ -47,8 +47,9 @@ export interface Receipt {
 
   // thông tin thanh toán
   paymentInfo: {
-    discount?: Discount; // giảm giá
-    total: number; // tổng tiền
+    discount?: Discount; // giảm giá hóa đơn
+    total: number; // tổng tiền hàng (trước khi trừ giảm giá hóa đơn)
+    amountDue?: number; // số tiền khách phải trả (sau khi trừ giảm giá hóa đơn)
     paymentMethod: PaymentMethod; // phương thức thanh toán
   };
 

@@ -241,7 +241,7 @@ class ProductService {
       // Duyệt qua từng document trong collection
       snapshot.forEach((doc) => {
         if (doc.exists) {
-          products.push(doc.data() as Product);
+          products.push({ id: doc.id, ...(doc.data() as Product) });
         }
       });
 
@@ -332,6 +332,26 @@ class ProductService {
         throw new Error('Chi nhánh sản phẩm không hợp lệ');
       }
 
+      // Remove any undefined fields recursively to satisfy Firestore constraints
+      const removeUndefinedDeep = (value: any): any => {
+        if (Array.isArray(value)) {
+          return value.map((v) => removeUndefinedDeep(v)).filter((v) => v !== undefined);
+        }
+        if (value && typeof value === 'object') {
+          const result: any = {};
+          Object.keys(value).forEach((key) => {
+            const sanitized = removeUndefinedDeep((value as any)[key]);
+            if (sanitized !== undefined) {
+              result[key] = sanitized;
+            }
+          });
+          return result;
+        }
+        return value === undefined ? undefined : value;
+      };
+
+      const sanitizedProductData = removeUndefinedDeep(productData) as Partial<Product>;
+
       let updatedImgs = productData.imgs || [];
       if (fileUris && fileUris.length > 0) {
         try {
@@ -348,11 +368,11 @@ class ProductService {
 
       await firestore()
         .collection(COLLECTIONS.PRODUCTS)
-        .doc(productData.branchSpecific)
+        .doc(sanitizedProductData.branchSpecific)
         .collection(COLLECTIONS.PRODUCTS)
         .doc(productId)
         .update({
-          ...productData,
+          ...sanitizedProductData,
           imgs: updatedImgs,
           updatedAt: firestore.FieldValue.serverTimestamp(),
         });

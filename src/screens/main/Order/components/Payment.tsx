@@ -3,7 +3,7 @@ import { Text, TouchableOpacity } from 'react-native';
 import { Timestamp } from '@react-native-firebase/firestore';
 import productService from '../../../../firebase/service/productService';
 import customerService from '../../../../firebase/service/customerService';
-import { useAppSelector } from '@hooks';
+import { useAppSelector, useRealTimeProducts } from '@hooks';
 import { HeaderSearch } from '../componentsPayment/HeaderSearch';
 import { ProductListModal } from '../componentsPayment/ProductListModal';
 import { SelectedProductList } from '../componentsPayment/SelectedProductList';
@@ -56,30 +56,8 @@ export const Payment = () => {
   const user = authState?.user;
   const branchId = user?.branch;
 
-  const fetchProducts = async () => {
-    if (!branchId) {
-      setError('Không tìm thấy chi nhánh. Vui lòng đăng nhập lại.');
-      setLoading(false);
-      return;
-    }
-    try {
-      const productsData = await productService.getAllProducts(branchId);
-      const mappedProducts: Product[] = productsData.map((item: any) => ({
-        id: item.id,
-        name: item.name,
-        price: item.sellingPrice,
-        image: item.imgs && item.imgs.length > 0 ? item.imgs[0] : '',
-      }));
-      setProducts(mappedProducts);
-      setLoading(false);
-      if (mappedProducts.length === 0) {
-        setError('Không tìm thấy sản phẩm nào cho chi nhánh này.');
-      }
-    } catch (err) {
-      setError('Không thể tải danh sách sản phẩm. Vui lòng thử lại.');
-      setLoading(false);
-    }
-  };
+  // Sử dụng hook real-time products
+  const { products: realTimeProducts, loading: productsLoading, error: productsError } = useRealTimeProducts(branchId);
 
   const fetchCustomers = async () => {
     if (!branchId) {
@@ -108,9 +86,17 @@ export const Payment = () => {
   };
 
   useEffect(() => {
-    fetchProducts();
     fetchCustomers();
   }, [branchId]);
+
+  // Cập nhật products từ real-time hook
+  useEffect(() => {
+    setProducts(realTimeProducts);
+    setLoading(productsLoading);
+    if (productsError) {
+      setError(productsError);
+    }
+  }, [realTimeProducts, productsLoading, productsError]);
 
   const calculateTotalAmount = () => {
     return selectedProducts.reduce((sum, product) => {
@@ -125,7 +111,12 @@ export const Payment = () => {
   };
 
   const [totalAmount, setTotalAmount] = useState(calculateTotalAmount());
-  const amountDue = totalAmount - discount;
+  const [invoiceDiscountType, setInvoiceDiscountType] = useState<DiscountType>(DiscountType.VND);
+  
+  // Tính toán số tiền cần trả dựa trên loại giảm giá
+  const amountDue = invoiceDiscountType === DiscountType.PERCENTANCE
+    ? totalAmount - totalAmount * (discount / 100)
+    : totalAmount - discount;
 
   useEffect(() => {
     setTotalAmount(calculateTotalAmount());
@@ -278,14 +269,21 @@ export const Payment = () => {
     );
   };
 
-  const onUpdatePrice = (id: string, newPrice: number, newTotal: number) => {
+  const onUpdatePrice = (id: string, newPrice: number) => {
     setSelectedProducts((prevProducts) =>
       prevProducts.map((product) =>
         product.id === id
           ? {
               ...product,
               price: newPrice,
-              total: newTotal,
+              total: (() => {
+                const productTotal = (product.quantity || 1) * newPrice;
+                const discountValue =
+                  product.discount?.type === DiscountType.PERCENTANCE
+                    ? Math.min((product.discount.value / 100) * productTotal, productTotal)
+                    : Math.min(product.discount?.value || 0, productTotal);
+                return Math.max(0, productTotal - discountValue);
+              })(),
             }
           : product
       )
@@ -338,13 +336,15 @@ export const Payment = () => {
       const paymentInfo: {
         method: PaymentMethod;
         total: number;
+        amountDue: number;
         discount?: Discount;
       } = {
         method: paymentMethod,
-        total: amountDue,
+        total: totalAmount, // Lưu tổng tiền trước khi trừ giảm giá hóa đơn
+        amountDue: amountDue, // Lưu số tiền khách phải trả
       };
       if (discount > 0) {
-        paymentInfo.discount = { type: DiscountType.VND, value: discount };
+        paymentInfo.discount = { type: invoiceDiscountType, value: discount };
       }
 
       const now = Timestamp.now();
@@ -369,6 +369,7 @@ export const Payment = () => {
       setSelectedProducts([]);
       setCheckoutModalVisible(false);
       setDiscount(0);
+      setInvoiceDiscountType(DiscountType.VND);
       setNoted('');
       setPaymentMethod(PaymentMethod.CASH);
       setSelectedCustomer({ fullName: 'Khách lẻ', currentDebt: 0 });
@@ -416,7 +417,6 @@ export const Payment = () => {
           onPress={() => {
             setLoading(true);
             setError(null);
-            fetchProducts();
             fetchCustomers();
           }}
           className="mt-4 rounded-lg bg-blue-500 px-4 py-2">
@@ -474,9 +474,17 @@ export const Payment = () => {
         paymentMethod={paymentMethod}
         setPaymentMethod={setPaymentMethod}
         onConfirm={confirmCheckout}
+        invoiceDiscountType={invoiceDiscountType}
+        setInvoiceDiscountType={setInvoiceDiscountType}
       />
       {selectedProducts.length > 0 && (
-        <FooterSummary totalAmount={totalAmount} onCheckout={handleCheckout} />
+        <FooterSummary 
+          totalAmount={totalAmount} 
+          amountDue={amountDue}
+          discount={discount}
+          invoiceDiscountType={invoiceDiscountType}
+          onCheckout={handleCheckout} 
+        />
       )}
     </Block>
   );

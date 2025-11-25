@@ -23,6 +23,19 @@ interface ProductHeaderProps {
   setCurrentFilters: (filters: InventoryFilterOptions | null) => void;
 }
 
+// Helper function để xử lý createdAt và updatedAt
+const processProductDates = (product: any) => ({
+  ...product,
+  sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
+  costPrice: typeof product.costPrice === 'number' ? product.costPrice : 0,
+  createdAt: product.createdAt && typeof product.createdAt === 'object' && 'toDate' in product.createdAt
+    ? product.createdAt.toDate().toISOString()
+    : product.createdAt,
+  updatedAt: product.updatedAt && typeof product.updatedAt === 'object' && 'toDate' in product.updatedAt
+    ? product.updatedAt.toDate().toISOString()
+    : product.updatedAt,
+});
+
 const ProductHeader = forwardRef(
   (
     {
@@ -60,8 +73,9 @@ const ProductHeader = forwardRef(
     }, []);
 
     const handleProductSaved = (newProduct: any) => {
-      setProducts((prev: any[]) => [newProduct, ...prev]);
-      setOriginalProducts((prev: any[]) => [newProduct, ...prev]);
+      const processedProduct = processProductDates(newProduct);
+      setProducts([processedProduct, ...products]);
+      setOriginalProducts([processedProduct, ...originalProducts]);
     };
 
     const handleSearch = async (value: string) => {
@@ -74,17 +88,56 @@ const ProductHeader = forwardRef(
           return;
         }
 
+        // If search is empty, apply current filters without name filter
+        if (!value.trim()) {
+          if (currentFilters) {
+            const updatedFilters: InventoryFilterOptions = {
+              ...currentFilters,
+              name: undefined,
+            };
+            try {
+              const filteredProducts = await productService.filterProductsByUIOptions(
+                branchId,
+                updatedFilters
+              );
+              const validProducts = filteredProducts.map((product) => processProductDates(product));
+              setProducts(validProducts);
+            } catch (error) {
+              console.error('Error during search:', error);
+            }
+          } else {
+            // If no filters, get all products
+            try {
+              const allProducts = await productService.getAllProducts(branchId);
+              const validProducts = allProducts.map((product) => processProductDates(product));
+              setProducts(validProducts);
+            } catch (error) {
+              console.error('Error getting all products:', error);
+            }
+          }
+          return;
+        }
+
+        // Apply search with current filters
         const updatedFilters: InventoryFilterOptions = {
-          ...currentFilters,
+          ...(currentFilters || {}),
           name: value.trim() || undefined,
         };
 
         try {
+          if (!branchId) {
+            console.error('BranchId is missing');
+            return;
+          }
           const filteredProducts = await productService.filterProductsByUIOptions(
-            branchId,
+            branchId!,
             updatedFilters
           );
-          setProducts(filteredProducts);
+          
+          // Xử lý createdAt giống như trong fetchProducts ban đầu
+          const validProducts = filteredProducts.map((product) => processProductDates(product));
+          
+          setProducts(validProducts);
         } catch (error) {
           console.error('Error during search:', error);
         }
@@ -103,8 +156,12 @@ const ProductHeader = forwardRef(
       }
       try {
         const allProducts = await productService.getAllProducts(branchId);
-        setProducts(allProducts);
-        setOriginalProducts([...allProducts]);
+        
+        // Xử lý createdAt giống như trong fetchProducts ban đầu
+        const validProducts = allProducts.map((product) => processProductDates(product));
+        
+        setProducts(validProducts);
+        setOriginalProducts([...validProducts]);
         setCurrentFilters(null);
         setSearchQuery('');
       } catch (error) {

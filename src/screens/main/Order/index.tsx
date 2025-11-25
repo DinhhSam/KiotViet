@@ -22,11 +22,8 @@ export const Order = () => {
     status: 'none',
     branchId: 'none',
     staffId: 'none',
-    chanelId: 'none',
-    chanelName: 'none',
     noted: 'none',
     updatedAt: 'none',
-    returnedAt: 'none',
     total: 'none',
     paymentMethod: 'none',
     discount: 'none',
@@ -67,6 +64,57 @@ export const Order = () => {
       searchQuery: string;
     }>
   >({});
+
+  const deleteMultipleOrders = async () => {
+    if (selected.length === 0) {
+      Alert.alert('Thông báo', 'Vui lòng chọn ít nhất một hóa đơn để xóa');
+      return;
+    }
+
+    Alert.alert(
+      'Xác nhận xóa',
+      `Bạn có chắc chắn muốn xóa ${selected.length} hóa đơn đã chọn?`,
+      [
+        {
+          text: 'Hủy',
+          style: 'cancel',
+        },
+        {
+          text: 'Xóa',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setLoading(true);
+              
+              // Xóa từng hóa đơn
+              for (const orderId of selected) {
+                await firestore()
+                  .collection(COLLECTIONS.RECEIPTS)
+                  .doc(branchId)
+                  .collection(COLLECTIONS.RECEIPTS)
+                  .doc(orderId)
+                  .delete();
+              }
+
+              // Xóa khỏi danh sách local
+              setOrders(prev => prev.filter(order => !selected.includes(order.id)));
+              setOriginalOrders(prev => prev.filter(order => !selected.includes(order.id)));
+              
+              // Reset selection
+              setSelected([]);
+              
+              Alert.alert('Thành công', `Đã xóa ${selected.length} hóa đơn`);
+            } catch (error) {
+              console.error('Lỗi khi xóa hóa đơn:', error);
+              Alert.alert('Lỗi', 'Có lỗi xảy ra khi xóa hóa đơn');
+            } finally {
+              setLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const fetchOrders = () => {
     if (!branchId) {
@@ -120,13 +168,10 @@ export const Order = () => {
             status: receipt.status || 'Không xác định',
             branchId: receipt.branchId || 'Không xác định',
             staffId: receipt.staffId || 'Không xác định',
-            chanelId: receipt.chanelId || 'Không xác định',
-            chanelName: receipt.chanelName || 'Không xác định',
             paymentInfo: receipt.paymentInfo || {},
             noted: receipt.noted || '',
-            createdAt: formattedTime,
+            createdAt: receipt.createdAt, // Giữ lại dữ liệu gốc để sort
             updatedAt: receipt.updatedAt,
-            returnedAt: receipt.returnedAt,
             items: receipt.items || [],
             createdBy: receipt.createdBy || 'Không xác định',
             updatedBy: receipt.updatedBy || 'Không xác định',
@@ -232,13 +277,10 @@ export const Order = () => {
             status: receipt.status || 'Không xác định',
             branchId: receipt.branchId || 'Không xác định',
             staffId: receipt.staffId || 'Không xác định',
-            chanelId: receipt.chanelId || 'Không xác định',
-            chanelName: receipt.chanelName || 'Không xác định',
             paymentInfo: receipt.paymentInfo || {},
             noted: receipt.noted || '',
-            createdAt: formattedTime,
+            createdAt: receipt.createdAt, // Giữ lại dữ liệu gốc để sort
             updatedAt: receipt.updatedAt,
-            returnedAt: receipt.returnedAt,
             items: receipt.items || [],
             createdBy: receipt.createdBy || 'Không xác định',
             updatedBy: receipt.updatedBy || 'Không xác định',
@@ -281,11 +323,8 @@ export const Order = () => {
       | 'status'
       | 'branchId'
       | 'staffId'
-      | 'chanelId'
-      | 'chanelName'
       | 'noted'
       | 'updatedAt'
-      | 'returnedAt'
       | 'total'
       | 'paymentMethod'
       | 'discount'
@@ -301,11 +340,8 @@ export const Order = () => {
       status: column === 'status' ? mode : 'none',
       branchId: column === 'branchId' ? mode : 'none',
       staffId: column === 'staffId' ? mode : 'none',
-      chanelId: column === 'chanelId' ? mode : 'none',
-      chanelName: column === 'chanelName' ? mode : 'none',
       noted: column === 'noted' ? mode : 'none',
       updatedAt: column === 'updatedAt' ? mode : 'none',
-      returnedAt: column === 'returnedAt' ? mode : 'none',
       total: column === 'total' ? mode : 'none',
       paymentMethod: column === 'paymentMethod' ? mode : 'none',
       discount: column === 'discount' ? mode : 'none',
@@ -359,9 +395,17 @@ export const Order = () => {
     }
 
     if (sortState.time === 'asc') {
-      updatedOrders.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+      updatedOrders.sort((a, b) => {
+        const aTime = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt).getTime();
+        const bTime = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt).getTime();
+        return aTime - bTime;
+      });
     } else if (sortState.time === 'desc') {
-      updatedOrders.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
+      updatedOrders.sort((a, b) => {
+        const aTime = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt).getTime();
+        const bTime = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt).getTime();
+        return bTime - aTime;
+      });
     }
 
     if (sortState.customer === 'asc') {
@@ -388,18 +432,6 @@ export const Order = () => {
       updatedOrders.sort((a, b) => b.staffId.localeCompare(a.staffId));
     }
 
-    if (sortState.chanelId === 'asc') {
-      updatedOrders.sort((a, b) => a.chanelId?.localeCompare(b.chanelId || '') || 0);
-    } else if (sortState.chanelId === 'desc') {
-      updatedOrders.sort((a, b) => b.chanelId?.localeCompare(a.chanelId || '') || 0);
-    }
-
-    if (sortState.chanelName === 'asc') {
-      updatedOrders.sort((a, b) => a.chanelName?.localeCompare(b.chanelName || '') || 0);
-    } else if (sortState.chanelName === 'desc') {
-      updatedOrders.sort((a, b) => b.chanelName?.localeCompare(a.chanelName || '') || 0);
-    }
-
     if (sortState.noted === 'asc') {
       updatedOrders.sort((a, b) => (a.noted || '').localeCompare(b.noted || ''));
     } else if (sortState.noted === 'desc') {
@@ -415,7 +447,7 @@ export const Order = () => {
     if (sortState.updatedBy === 'asc') {
       updatedOrders.sort((a, b) => a.updatedBy?.localeCompare(b.updatedBy || '') || 0);
     } else if (sortState.updatedBy === 'desc') {
-      updatedOrders.sort((a, b) => b.updatedBy?.localeCompare(a.createdBy || '') || 0);
+      updatedOrders.sort((a, b) => b.updatedBy?.localeCompare(a.updatedBy || '') || 0);
     }
 
     if (sortState.updatedAt === 'asc') {
@@ -425,16 +457,6 @@ export const Order = () => {
     } else if (sortState.updatedAt === 'desc') {
       updatedOrders.sort(
         (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
-      );
-    }
-
-    if (sortState.returnedAt === 'asc') {
-      updatedOrders.sort(
-        (a, b) => new Date(a.returnedAt || 0).getTime() - new Date(b.returnedAt || 0).getTime()
-      );
-    } else if (sortState.returnedAt === 'desc') {
-      updatedOrders.sort(
-        (a, b) => new Date(b.returnedAt || 0).getTime() - new Date(a.returnedAt || 0).getTime()
       );
     }
 
@@ -511,6 +533,8 @@ export const Order = () => {
           applyFilters={applyFilters}
           currentFilters={filters}
           fetchOrders={fetchOrders}
+          deleteMultipleOrders={deleteMultipleOrders}
+          selectedCount={selected.length}
         />
         <Table
           columns={columns}

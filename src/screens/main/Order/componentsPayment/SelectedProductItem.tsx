@@ -12,7 +12,6 @@ interface Product {
   image: string;
   quantity?: number;
   total?: number;
-  notes?: string;
   discount?: Discount;
 }
 
@@ -23,9 +22,8 @@ interface SelectedProductItemProps {
   onIncrease: (id: string) => void;
   onDecrease: (id: string) => void;
   onRemove: (id: string) => void;
-  onUpdateNotes: (id: string, notes: string) => void;
   onUpdateDiscount: (id: string, discount: Discount) => void;
-  onUpdatePrice: (id: string, newPrice: number, newTotal: number) => void;
+  onUpdatePrice: (id: string, newPrice: number) => void;
   onEditToggle: (id: string, isEditing: boolean) => void; // Callback để thông báo editMode
 }
 
@@ -36,7 +34,6 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
   onIncrease,
   onDecrease,
   onRemove,
-  onUpdateNotes,
   onUpdateDiscount,
   onUpdatePrice,
   onEditToggle,
@@ -105,9 +102,8 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
 
   const handleSavePrice = () => {
     const newPrice = parseFloat(localPrice) || 0;
-    const newTotal = calculateTotal(newPrice, localDiscount);
     if (newPrice >= 0) {
-      onUpdatePrice(product.id, newPrice, newTotal);
+      onUpdatePrice(product.id, newPrice);
       setEditMode(false);
       onEditToggle(product.id, false); // Thông báo tắt editMode
     }
@@ -117,10 +113,9 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
     const value = parseFloat(text) || 0;
     if (localDiscount && validateDiscount(value, localDiscount.type)) {
       setLocalDiscount({ ...localDiscount, value });
-      const newTotal = calculateTotal(parseFloat(localPrice), { ...localDiscount, value });
 
       onUpdateDiscount(product.id, { ...localDiscount, value });
-      onUpdatePrice(product.id, parseFloat(localPrice), newTotal);
+      onUpdatePrice(product.id, parseFloat(localPrice));
     }
   };
 
@@ -128,10 +123,9 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
     if (localDiscount && validateDiscount(localDiscount.value, type)) {
       const updatedDiscount = { ...localDiscount, type };
       setLocalDiscount(updatedDiscount);
-      const newTotal = calculateTotal(parseFloat(localPrice), updatedDiscount);
 
       onUpdateDiscount(product.id, updatedDiscount);
-      onUpdatePrice(product.id, parseFloat(localPrice), newTotal);
+      onUpdatePrice(product.id, parseFloat(localPrice));
     }
   };
 
@@ -142,6 +136,12 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
     } else {
       handleSavePrice();
     }
+  };
+  const formatCurrencyVND = (num: number) => `${(num || 0).toLocaleString()} VND`;
+  const getDiscountedUnitPrice = () => {
+    const qty = product.quantity || 1;
+    const totalAfter = calculateTotal(parseFloat(localPrice) || 0, localDiscount);
+    return qty > 0 ? totalAfter / qty : totalAfter;
   };
   return (
     <Block
@@ -171,9 +171,25 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
             autoFocus={true}
           />
         ) : (
-          <Text type="regular14" className="flex-1 text-gray-800">
-            {parseFloat(localPrice).toLocaleString()} VND
-          </Text>
+          <View className="flex-1 flex-row items-center">
+            {localDiscount && localDiscount.value > 0 ? (
+              <>
+                <Text
+                  type="regular14"
+                  className="text-gray-500"
+                  style={{ textDecorationLine: 'line-through' }}>
+                  {formatCurrencyVND(parseFloat(localPrice) || 0)}
+                </Text>
+                <Text type="bold14" className="ml-2 text-green-700">
+                  {formatCurrencyVND(getDiscountedUnitPrice())}
+                </Text>
+              </>
+            ) : (
+              <Text type="regular14" className="text-gray-800">
+                {formatCurrencyVND(parseFloat(localPrice) || 0)}
+              </Text>
+            )}
+          </View>
         )}
         <TouchableOpacity onPress={handleEditToggle} className="ml-2">
           <AntDesign
@@ -207,28 +223,12 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
           className="h-8 w-8 items-center justify-center rounded-full bg-gray-100">
           <AntDesign name="plus" size={16} color="#374151" />
         </TouchableOpacity>
-      </View>
 
-      <View className="mt-4">
-        <Text type="regular14" className="mb-1 text-gray-600">
-          Ghi chú
-        </Text>
-        <TextInput
-          className="rounded-md border border-gray-300 p-2 text-gray-800"
-          placeholder="Nhập ghi chú (nếu có)"
-          value={product.notes || ''}
-          onChangeText={(text) => {
-            onUpdateNotes(product.id, text);
-          }}
-          placeholderTextColor="#9CA3AF"
-        />
-      </View>
-
-      <View className="mt-4" key={localDiscount?.type || 'default'}>
-        <Text type="regular14" className="mb-1 text-gray-600">
-          Giảm giá
-        </Text>
-        <View className="flex-row items-center">
+        {/* Discount controls placed on the same row as quantity */}
+        <View className="ml-6 flex-row items-center" key={localDiscount?.type || 'default'}>
+          <Text type="regular14" className="mr-2 text-gray-600">
+            Giảm giá
+          </Text>
           <TextInput
             className="mr-2 w-20 rounded-md border border-gray-300 p-2 text-gray-800"
             placeholder="Giá trị giảm"
@@ -248,12 +248,12 @@ export const SelectedProductItem: React.FC<SelectedProductItemProps> = ({
             <Picker.Item label="%" value={DiscountType.PERCENTANCE} />
           </Picker>
         </View>
-        {discountError && (
-          <Text type="regular12" className="mt-1 text-red-500">
-            {discountError}
-          </Text>
-        )}
       </View>
+      {discountError && (
+        <Text type="regular12" className="mt-1 text-red-500">
+          {discountError}
+        </Text>
+      )}
     </Block>
   );
 };
